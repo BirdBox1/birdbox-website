@@ -220,7 +220,8 @@ async function buildPdf(course, cert) {
   const plain = await doc.embedFont(StandardFonts.Helvetica);
   let display = await doc.embedFont(StandardFonts.HelveticaBold);
   if (nameFont) {
-    try { display = await doc.embedFont(nameFont, { subset: false }); }
+    // calt off: stops the gap after "q" (see certificates-send.mjs).
+    try { display = await doc.embedFont(nameFont, { subset: false, features: { calt: false } }); }
     catch (e) { console.warn("Name font could not be embedded:", e.message); }
   }
 

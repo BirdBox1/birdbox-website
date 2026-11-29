@@ -620,10 +620,13 @@ export async function buildPdf({ artwork, layout, nameFont, name, awardedText, r
 
   // subset: false keeps the whole character set, so an accented name
   // like Nürnberg or São Paulo does not come out as blanks.
+  // calt off: the name font swaps "q" for a long-tailed q before a
+  // letter, and pdf-lib spaces it as the wider glyph, so "Enríquez"
+  // printed as "Enríq uez" (Nathan, 29 Nov 2026).
   let display = bold;
   if (nameFont) {
     try {
-      display = await doc.embedFont(nameFont, { subset: false });
+      display = await doc.embedFont(nameFont, { subset: false, features: { calt: false } });
     } catch (err) {
       console.warn("Could not embed the name font; using Helvetica Bold.", err.message);
     }
