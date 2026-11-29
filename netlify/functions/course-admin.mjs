@@ -10,7 +10,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
-import { sendConfirmation, recordInstalmentPaid } from "./stripe-webhook.mjs";
+import { sendConfirmation, recordInstalmentPaid, invoiceIntent } from "./stripe-webhook.mjs";
 import { secondHost } from "./course-email-send.mjs";
 
 const supabase = createClient(
@@ -352,10 +352,11 @@ async function cancelPlan(courseId) {
 
   const { data: pays, error: pErr } = await supabase
     .from("payments")
-    .select("id, registration_id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, refunded_at")
+    .select("id, registration_id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at")
     .in("registration_id", active.map((r) => r.id));
 
   if (pErr) throw new Error("payments: " + pErr.message);
+  await fillMissingIntents(pays);
 
   const byReg = {};
   for (const p of pays || []) (byReg[p.registration_id] = byReg[p.registration_id] || []).push(p);
@@ -396,6 +397,28 @@ async function cancelPlan(courseId) {
       cancelIds: toCancel.map((p) => p.id),
     };
   });
+}
+
+// Plan payments taken from about 20 Oct 2026 until this fix were saved
+// without their Stripe reference, so refunds skipped them. Before any
+// refund, look up the missing ones from their Stripe invoice and save
+// them, so the money can be given back automatically.
+async function fillMissingIntents(rows) {
+  for (const p of rows || []) {
+    if (!p.charged_at || p.stripe_payment_intent_id || !p.stripe_invoice_id) continue;
+    if (p.refunded_at || p.status === "refunded") continue;
+    try {
+      const inv = await stripe.invoices.retrieve(p.stripe_invoice_id);
+      if (inv.status !== "paid") continue;
+      const pi = await invoiceIntent(inv);
+      if (!pi) continue;
+      await supabase.from("payments").update({ stripe_payment_intent_id: pi }).eq("id", p.id);
+      p.stripe_payment_intent_id = pi;
+    } catch (err) {
+      console.error("Could not find the Stripe payment for", p.stripe_invoice_id, err.message);
+    }
+  }
+  return rows;
 }
 
 async function cancelPreview({ courseId }) {
@@ -653,10 +676,10 @@ async function refundRegistration({ courseId, registrationId, reason }, me) {
   // money moved; status is only a label. Never refund what was not taken.
   const { data: pays } = await supabase
     .from("payments")
-    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, refunded_at")
+    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at")
     .eq("registration_id", reg.id);
 
-  const rows = pays || [];
+  const rows = await fillMissingIntents(pays || []);
   const wasTaken = (p) => !!p.charged_at && p.status !== "refunded" && !p.refunded_at;
   const toRefund = rows.filter((p) => wasTaken(p) && p.stripe_payment_intent_id);
   const toCancel = rows.filter((p) => !p.charged_at && p.status !== "refunded" && p.status !== "cancelled");
@@ -789,9 +812,10 @@ async function partialRefund({ courseId, registrationId, percent, amount, reason
 
   const { data: pays } = await supabase
     .from("payments")
-    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, refunded_at, refunded_cents")
+    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at, refunded_cents")
     .eq("registration_id", reg.id)
     .order("sequence", { ascending: false });
+  await fillMissingIntents(pays);
   const takenRows = (pays || []).filter((p) => p.charged_at && p.stripe_payment_intent_id && !p.refunded_at && p.status !== "refunded");
   const left = (p) => (p.amount_cents || 0) - (p.refunded_cents || 0);
   const paid = takenRows.reduce((n, p) => n + left(p), 0);
@@ -879,10 +903,11 @@ async function reconcilePayments(b) {
   const BATCH = 15;
   let q = supabase
     .from("payments")
-    .select("id, stripe_invoice_id")
+    .select("id, stripe_invoice_id, stripe_payment_intent_id, refunded_at")
     .gt("sequence", 1)
     .not("stripe_invoice_id", "is", null)
-    .is("paid_cents", null)
+    // not yet recorded, or recorded without its Stripe reference
+    .or("paid_cents.is.null,stripe_payment_intent_id.is.null")
     .in("status", ["pending", "failed", "paid"])
     .lte("due_date", new Date().toISOString().slice(0, 10))
     .order("id")
@@ -891,7 +916,7 @@ async function reconcilePayments(b) {
   const { data: rows, error } = await q;
   if (error) return json({ error: error.message }, 500);
 
-  const out = { checked: 0, recorded: 0, recorded_cents: 0, unpaid: 0, problems: [] };
+  const out = { checked: 0, recorded: 0, recorded_cents: 0, unpaid: 0, refs_fixed: 0, problems: [] };
   for (const row of rows || []) {
     out.checked++;
     try {
@@ -899,6 +924,15 @@ async function reconcilePayments(b) {
       if (inv.status === "paid") {
         const r = await recordInstalmentPaid(inv);
         if (r.recorded) { out.recorded++; out.recorded_cents += r.amount; }
+        // Paid before the reference fix: save the Stripe payment so a
+        // refund can find it.
+        if (!r.recorded && !row.stripe_payment_intent_id && !row.refunded_at) {
+          const pi = await invoiceIntent(inv);
+          if (pi) {
+            await supabase.from("payments").update({ stripe_payment_intent_id: pi }).eq("id", row.id);
+            out.refs_fixed++;
+          }
+        }
       } else {
         out.unpaid++;
       }

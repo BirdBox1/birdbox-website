@@ -4983,7 +4983,7 @@ async function reconcilePlanPayments() {
   if (!window.confirm("Check every due balance and monthly payment against Stripe, and record the ones that have been paid?\n\nNothing is charged or refunded. Safe to run more than once.")) return;
   const btn = $("reconcilebtn");
   btn.disabled = true;
-  const total = { checked: 0, recorded: 0, recorded_cents: 0, unpaid: 0, problems: [] };
+  const total = { checked: 0, recorded: 0, recorded_cents: 0, unpaid: 0, refs_fixed: 0, problems: [] };
   let after = null;
   try {
     for (let i = 0; i < 100; i++) {
@@ -4991,6 +4991,7 @@ async function reconcilePlanPayments() {
       const r = await callAdmin({ action: "reconcile_payments", after });
       total.checked += r.checked; total.recorded += r.recorded;
       total.recorded_cents += r.recorded_cents; total.unpaid += r.unpaid;
+      total.refs_fixed += r.refs_fixed || 0;
       total.problems.push(...(r.problems || []));
       if (r.done) break;
       after = r.next;
@@ -4998,7 +4999,8 @@ async function reconcilePlanPayments() {
     window.alert(
       `Checked ${total.checked} payment${total.checked === 1 ? "" : "s"} with Stripe.\n\n` +
       `${total.recorded} had been paid and are now recorded.\n` +
-      `${total.unpaid} ${total.unpaid === 1 ? "is" : "are"} not paid in Stripe.` +
+      `${total.unpaid} ${total.unpaid === 1 ? "is" : "are"} not paid in Stripe.\n` +
+      `${total.refs_fixed} paid ${total.refs_fixed === 1 ? "one was" : "ones were"} missing the Stripe reference refunds need, now saved.` +
       (total.problems.length ? `\n\nCould not check:\n${total.problems.slice(0, 10).join("\n")}` : "")
     );
     loadCourses();

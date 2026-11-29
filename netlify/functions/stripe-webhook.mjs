@@ -730,17 +730,32 @@ export async function recordInstalmentPaid(invoice) {
   return { recorded: true, amount };
 }
 
-// Newer Stripe API versions moved the payment intent off the invoice.
-async function invoiceIntent(invoice) {
+// Newer Stripe API versions moved the payment intent off the invoice and
+// into "invoice payments". The stripe package here is older than that
+// (it has no stripe.invoicePayments), so the earlier version of this
+// threw, the error was swallowed, and from about 20 Oct 2026 every plan
+// payment was saved without its Stripe reference. Refunds then could
+// not find the money ("refund it by hand"). Ask the API directly.
+export async function invoiceIntent(invoice) {
   const direct = invoice.payment_intent;
   if (direct) return typeof direct === "string" ? direct : direct.id;
   try {
-    const list = await stripe.invoicePayments.list({ invoice: invoice.id, limit: 5 });
+    const r = await fetch(
+      "https://api.stripe.com/v1/invoice_payments?limit=5&invoice=" + encodeURIComponent(invoice.id),
+      { headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` } });
+    if (!r.ok) {
+      console.error("invoice_payments lookup failed", invoice.id, r.status);
+      return null;
+    }
+    const list = await r.json();
     for (const p of list.data || []) {
+      if (p.status && p.status !== "paid") continue;
       const pi = p.payment && p.payment.payment_intent;
       if (pi) return typeof pi === "string" ? pi : pi.id;
     }
-  } catch (_) { /* older API without invoice payments */ }
+  } catch (err) {
+    console.error("invoice_payments lookup failed", invoice.id, err.message);
+  }
   return null;
 }
 
