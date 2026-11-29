@@ -8,6 +8,9 @@
 // Counts: any live seminar, any way of paying (card, deposit, plan, group
 // invoice, gift card). Does not count: workshops, transfers from another
 // course, free places, and places paid with a course credit.
+// Group invoices count by the date the invoice was paid, not the date the
+// names were added (Nathan, 29 Nov 2026): a host who paid before 27 Nov and
+// sent the names during the offer gets no hoodie.
 
 import { db } from "./directory.mjs";
 
@@ -45,15 +48,25 @@ export async function hoodieBookings(email) {
   const e = String(email || "").trim().toLowerCase();
   if (!e) return [];
   const { data: regs, error } = await db.from("registrations")
-    .select("id, email, first_name, last_name, created_at, payment_status, amount_paid_cents, transferred_from_course_id, courses!inner(id, title, type, brand, city, starts_at)")
+    .select("id, email, first_name, last_name, created_at, payment_status, amount_paid_cents, transferred_from_course_id, invoice_id, courses!inner(id, title, type, brand, city, starts_at)")
     .ilike("email", e)
     .eq("status", "active")
     .eq("courses.type", "live_seminar")
     .gte("created_at", HOODIE_FROM.toISOString())
     .lte("created_at", HOODIE_TO.toISOString());
   if (error) throw error;
-  const live = (regs || []).filter((r) => !r.transferred_from_course_id);
+  let live = (regs || []).filter((r) => !r.transferred_from_course_id);
   if (!live.length) return [];
+
+  // group invoice places: the invoice must have been paid inside the offer
+  const invIds = [...new Set(live.map((r) => r.invoice_id).filter(Boolean))];
+  if (invIds.length) {
+    const { data: invs, error: invErr } = await db.from("invoices").select("id, paid_at").in("id", invIds);
+    if (invErr) throw invErr;
+    const before = new Set((invs || []).filter((i) => i.paid_at && new Date(i.paid_at) < HOODIE_FROM).map((i) => i.id));
+    live = live.filter((r) => !before.has(r.invoice_id));
+    if (!live.length) return [];
+  }
 
   const ids = live.map((r) => r.id);
   const [{ data: uses }, { data: claims }] = await Promise.all([
