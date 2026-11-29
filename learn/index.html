@@ -2802,9 +2802,12 @@ async function loadProgramming() {
   const blocksOf = (b) => d.blocks.filter((x) => x.brand === b);
   // open on the course they pay for, then one given or on trial, then a
   // block, else TGC; even a course whose plans are not on sale yet
-  // (Nathan, 7 Nov 2026)
+  // (Nathan, 7 Nov 2026). A one-to-one place waiting to be started comes
+  // first, so the plans under its card are that course's, not TGC's
+  // (Nathan, 29 Nov 2026)
   const paid = d.plans.find((x) => x.subscription && !x.trial);
-  const first = (paid || d.plans[0] || d.blocks[0] || { brand: "tgc" }).brand || "tgc";
+  const waitingPlace = d.one_to_one && !d.one_to_one.paid ? d.one_to_one : null;
+  const first = (waitingPlace || paid || d.plans[0] || d.blocks[0] || { brand: "tgc" }).brand || "tgc";
   let current = ["tgc", "tcc", "tec", "twc"].includes(first) ? first : "tgc";
   const bar = document.createElement("div"); bar.className = "ctabs"; bar.setAttribute("role", "tablist");
   const panel = document.createElement("div");
