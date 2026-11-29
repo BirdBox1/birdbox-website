@@ -155,6 +155,13 @@ $("l-link").addEventListener("click", async () => {
 
 let session, course, version, attempt, api;
 let ownerId = null, lapsed = false;
+// Opened again after passing ("Review course"): look, but never save.
+// Relaunching made the course report "incomplete" again and that save
+// overwrote the pass, which then blocked the certificate (Ulrike
+// Mendler, 27 Nov 2026; Nathan, 29 Nov 2026).
+let reviewOnly = false;
+const passedRow = (a) => !!a && (a.success_status === "passed" ||
+  (a.success_status !== "failed" && a.completion_status === "completed"));
 let started = false, starting = null;
 
 start();
@@ -194,8 +201,9 @@ async function boot() {
   version = { id: v.version_id, launch_path: v.launch_path };
 
   const { data: a } = await db.from("learn_attempts")
-    .select("cmi, completed_at, version_id").eq("user_id", session.user.id).eq("course_id", c.id).maybeSingle();
+    .select("cmi, completed_at, version_id, success_status, completion_status").eq("user_id", session.user.id).eq("course_id", c.id).maybeSingle();
   attempt = a;
+  reviewOnly = passedRow(a);
 
   started = true;
   ownerId = session.user.id;
@@ -278,6 +286,11 @@ function row() {
   return r;
 }
 
+function showReviewOnly() {
+  $("saved").className = "s ok";
+  $("saved").innerHTML = 'Passed ✓ Reviewing <a href="/learn/" style="color:inherit;border:0;padding:0;text-transform:none;letter-spacing:0;font-size:12px;text-decoration:underline">Get your certificate</a>';
+}
+
 function queueSave() {
   clearTimeout(timer);
   timer = setTimeout(saveNow, 1500);
@@ -286,6 +299,7 @@ function queueSave() {
 async function saveNow() {
   clearTimeout(timer);
   if (!api || !course) return;
+  if (reviewOnly) { showReviewOnly(); return; }
   if (saving) { again = true; return; }
   if (lapsed) return;
   saving = true;
@@ -384,7 +398,7 @@ $("r-link").addEventListener("click", async () => {
 
 // Last-chance save when the tab closes (supabase-js can't send keepalive requests).
 function beacon() {
-  if (!api || !course || !session || lapsed) return;
+  if (!api || !course || !session || lapsed || reviewOnly) return;
   try {
     fetch(SUPABASE_URL + "/rest/v1/learn_attempts?on_conflict=user_id,course_id", {
       method: "POST",
