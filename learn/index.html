@@ -874,6 +874,8 @@ $("login-form").addEventListener("submit", async (e) => {
 
 // From the welcome email's link (?welcome=1) or an expired one (?expired=1).
 const params = new URLSearchParams(location.search);
+// read once on arrival: other steps tidy the address bar later
+const COURSE_LINK = (params.get("course") || "").toLowerCase();
 if (params.get("expired")) {
   $("expired-note").classList.remove("hidden");
   const hashEmail = location.hash.startsWith("#e=") ? decodeURIComponent(location.hash.slice(3)) : "";
@@ -2807,7 +2809,10 @@ async function loadProgramming() {
   // (Nathan, 29 Nov 2026)
   const paid = d.plans.find((x) => x.subscription && !x.trial);
   const waitingPlace = d.one_to_one && !d.one_to_one.paid ? d.one_to_one : null;
-  const first = (waitingPlace || paid || d.plans[0] || d.blocks[0] || { brand: "tgc" }).brand || "tgc";
+  // a link that names the course (?course=tcc) opens that tab for whoever
+  // clicks it, so an email can send someone straight to TCC (Nathan, 29 Nov 2026)
+  const linked = ["tgc", "tcc", "tec", "twc"].includes(COURSE_LINK) ? { brand: COURSE_LINK } : null;
+  const first = (linked || waitingPlace || paid || d.plans[0] || d.blocks[0] || { brand: "tgc" }).brand || "tgc";
   let current = ["tgc", "tcc", "tec", "twc"].includes(first) ? first : "tgc";
   const bar = document.createElement("div"); bar.className = "ctabs"; bar.setAttribute("role", "tablist");
   const panel = document.createElement("div");
