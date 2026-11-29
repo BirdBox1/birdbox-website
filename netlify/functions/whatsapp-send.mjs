@@ -44,11 +44,13 @@ const GRAPH = "https://graph.facebook.com/v21.0";
 // Premium chat, from the training app's call-publish-reminder (10 Nov 2026)
 // "community": a member posted or replied in a community chat, to the
 // coaches who asked for it (Barney, 20 Nov 2026); never at night, see QUIET
-const SEND_KINDS = ["message", "allocation", "cancelled", "invoice_paid", "health", "call_recording", "community"];
+// "coach_message": an athlete wrote to their own coach in the training app,
+// one per chat until the coach replies (Nathan, 29 Nov 2026); quiet at night
+const SEND_KINDS = ["message", "allocation", "cancelled", "invoice_paid", "health", "call_recording", "community", "coach_message"];
 
 // Kinds that wait for the morning: between 22:00 and 07:00 Irish time they
 // stay queued and go at 07:00 (the email has already gone, silently).
-const QUIET = new Set(["community"]);
+const QUIET = new Set(["community", "coach_message"]);
 const quietNow = () => {
   const h = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Dublin", hour: "2-digit", hour12: false }));
   return h >= 22 || h < 7;
