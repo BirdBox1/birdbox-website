@@ -115,6 +115,7 @@
     background:#fff}
   .filebox .name{font-size:0.82rem;color:var(--muted);margin-top:0.35rem}
   .filebox .name.on{color:var(--good);font-weight:600}
+  .filebox .name.warn{color:var(--ink);font-weight:700}
 
   .msg{font-size:0.85rem;margin-top:0.9rem;min-height:1.2em}
   .msg.err{color:var(--bad)}
@@ -878,7 +879,8 @@ function blockEditor(b, i) {
       if (!file) return;
       const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
       if (!isPdf) {
-        name.className = "name";
+        // dark and bold, never pale grey: easy to miss otherwise (Nathan, 29 Nov 2026)
+        name.className = "name warn";
         name.textContent = "Please upload a PDF. Other files (Word and so on) cannot go on a post.";
         input.value = "";
         return;
@@ -891,7 +893,7 @@ function blockEditor(b, i) {
         if (!b.label) { b.label = file.name; label.value = file.name; }
         showFile();
       } catch (err) {
-        name.className = "name";
+        name.className = "name warn";
         name.textContent = "Could not upload: " + err.message;
       }
       input.value = "";
