@@ -247,13 +247,16 @@ export async function userFrom(req) {
   return data.user;
 }
 
-export async function sendMail({ to, subject, text, html, replyTo }) {
+// onceKey: Resend sends at most one email per key in 24 hours (used by the
+// hourly health check, which Netlify sometimes runs twice).
+export async function sendMail({ to, subject, text, html, replyTo, onceKey }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn("No Resend key; email not sent to", to, subject); return false; }
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json",
+        ...(onceKey ? { "Idempotency-Key": onceKey } : {}) },
       body: JSON.stringify({
         from: `BirdBox Coaching <${FROM}>`, to: [to], reply_to: replyTo || OFFICE, subject, text, html,
       }),
