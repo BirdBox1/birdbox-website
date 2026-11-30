@@ -148,7 +148,8 @@ function build() {
     if (l.train) {
       a.addEventListener("click", (e) => {
         e.preventDefault();
-        import("/portal/switch.js").then((m) => m.openTrain(a));
+        const tab = window.open("", "_blank"); // must open on the click itself
+        import("/portal/switch.js").then((m) => m.openTrain(a, tab));
       });
     }
     // Query strings never mark the page you are on — only real paths.
