@@ -470,6 +470,9 @@ function say(t, cls) {
 }
 const brandClass = (b) => ["tcc","tgc","tec","twc"].includes(b) ? "b-"+b : "b-none";
 const lvl = (l) => String(l || "").replace(/[^0-9]/g, "");
+// set before the page first draws (the start-up below waits for the
+// sign-in, then draws straight away), or the schedule stops at Loading (30 Nov)
+const STATE_WORD = { held: "held", cancelled: "cancelled", draft: "draft", onsale: "on sale" };
 
 /* ---------- load ---------- */
 
@@ -644,7 +647,6 @@ function courseState(c) {
   if (last && new Date(last) < new Date() && c.status !== "draft") return "held";
   return c.status === "draft" ? "draft" : "onsale";
 }
-const STATE_WORD = { held: "held", cancelled: "cancelled", draft: "draft", onsale: "on sale" };
 
 function items() {
   const brand = $("brand").value;
