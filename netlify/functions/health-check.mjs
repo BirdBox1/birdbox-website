@@ -313,7 +313,10 @@ const __watched = async () => {
     `<p><strong>${esc(a)}</strong></p><ul>${list.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`).join("")}
 <p>Nothing has been changed. Tell Claude and it will look into it. This repeats each hour while it is still wrong.</p>`;
   console.error("health-check:", JSON.stringify(problems));
-  await sendMail({ to: OFFICE, subject, text, html });
+  // Netlify retries the run when it takes over ~15s, so both runs would
+  // email. One key per hour means Resend sends only the first.
+  const hour = new Date().toISOString().slice(0, 13);
+  await sendMail({ to: OFFICE, subject, text, html, onceKey: `health-check/${hour}` });
 };
 
 export const config = { schedule: "7 * * * *" };
