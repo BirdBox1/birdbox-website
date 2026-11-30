@@ -438,10 +438,19 @@ $("f-place").addEventListener("input", () => {
   clearTimeout(lookT);
   const q = $("f-place").value.trim();
   if (q.length < 4) { $("places").classList.add("hidden"); return; }
+  // waits for a pause in typing (the map search allows about one lookup a
+  // second), and only the latest answer is shown (30 Nov 2026)
   lookT = setTimeout(async () => {
+    const mine = lookT;
     try {
       const r = await fetch("/.netlify/functions/geocode?lang=en&q=" + encodeURIComponent(q));
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
+      if (mine !== lookT) return;
+      if (!r.ok) {
+        $("places").innerHTML = `<button type="button" disabled>${esc(d.error || "The map search is busy. Wait a few seconds and try again.")}</button>`;
+        $("places").classList.remove("hidden");
+        return;
+      }
       const hits = d.results || [];
       $("places").innerHTML = hits.length ? hits.map((h, i) => `<button type="button" data-i="${i}">${esc(h.label)}</button>`).join("")
         : `<button type="button" disabled>No match. Try the town and country.</button>`;
@@ -455,7 +464,7 @@ $("f-place").addEventListener("input", () => {
         drawPicked();
       };
     } catch (e) {}
-  }, 450);
+  }, 900);
 });
 
 // ---------- photo ----------

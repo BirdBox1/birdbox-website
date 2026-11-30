@@ -1352,7 +1352,8 @@ function showNear(box) {
     where.textContent = "Looking it up…";
     try {
       const r = await fetch("/.netlify/functions/geocode?lang=en&q=" + encodeURIComponent(q));
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { where.textContent = d.error || "The map search is busy. Wait a few seconds and try again."; return; }
       const hit = (d.results || [])[0];
       if (!hit) { where.textContent = "We could not find that place. Try the town and country, e.g. Lisbon, Portugal."; return; }
       near.place = { lat: hit.latitude, lng: hit.longitude, name: [hit.city, hit.country_name].filter(Boolean).join(", ") || hit.label };
