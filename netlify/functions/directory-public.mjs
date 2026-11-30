@@ -8,6 +8,7 @@
 // See netlify/lib/directory.mjs for who counts as live.
 
 import { db, json, PROFILE_FIELDS, qualificationsFor, statusOf, publicProfile, readAll } from "../lib/directory.mjs";
+import { watch } from "../lib/watch.mjs";
 
 // browsers ask every time (Netlify answers from its own copy, below), so
 // a coach who just saved never gets their old page from their own phone
@@ -22,7 +23,7 @@ const CDN_CACHE = "public, durable, s-maxage=300, stale-while-revalidate=86400";
 // saved and still saw her old page). See directory-me.mjs.
 const TAG = "directory";
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "GET") return json({ error: "Use GET" }, 405);
   const slug = (new URL(req.url).searchParams.get("slug") || "").trim().toLowerCase();
 
@@ -59,3 +60,5 @@ export default async (req) => {
     return json({ error: "The directory could not be loaded." }, 500);
   }
 };
+
+export default watch("directory-public", __watched);

@@ -6,8 +6,9 @@
 // code itself, so nobody can check balances by guessing codes here.
 
 import { db, json } from "../lib/directory.mjs";
+import { watch } from "../lib/watch.mjs";
 
-export default async (req) => {
+const __watched = async (req) => {
   const t = new URL(req.url).searchParams.get("t") || "";
   if (!/^[a-f0-9]{36}$/.test(t)) return json({ error: "This gift card link isn't complete" }, 400);
 
@@ -33,3 +34,5 @@ export default async (req) => {
     message: card.kind === "bonus" ? "Thank you for your gift card. Here is a bonus for you, to use from 1 January to 31 March 2027." : card.message,
   });
 };
+
+export default watch("gift-card-view", __watched);

@@ -23,8 +23,9 @@
 
 import { db, json, userFrom, qualTitle } from "../lib/directory.mjs";
 import { layoutFor, loadArtwork, loadNameFont, buildPdf } from "./certificates-send.mjs";
+import { watch } from "../lib/watch.mjs";
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
 
@@ -191,3 +192,5 @@ async function downloadPast(id, emails) {
   if (error || !data?.signedUrl) return json({ error: "The certificate could not be fetched. Try again shortly." }, 500);
   return json({ url: data.signedUrl, filename });
 }
+
+export default watch("learn-live-courses", __watched);

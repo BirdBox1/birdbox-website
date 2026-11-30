@@ -16,6 +16,7 @@
 import { createClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
 import { signLearnLink } from "./learnworlds.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -23,7 +24,7 @@ const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_R
 
 const go = (url) => new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });
 
-export default async (req) => {
+const __watched = async (req) => {
   const url = new URL(req.url);
   const origin = url.origin;
   const email = String(url.searchParams.get("e") || "").trim().toLowerCase();
@@ -67,3 +68,5 @@ export default async (req) => {
 };
 
 export const config = { path: "/learn/start" };
+
+export default watch("learn-start", __watched);

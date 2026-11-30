@@ -24,6 +24,7 @@ import {
   BONUS, bonusOn, bonusFor,
 } from "../lib/gift-cards.mjs";
 import { currencyForCountry } from "./online-checkout.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -31,7 +32,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const clip = (s, n) => String(s || "").trim().slice(0, n);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   if (req.method === "GET") {
     let country = null;
     try { country = context?.geo?.country?.code || null; } catch (e) { country = null; }
@@ -135,3 +136,5 @@ export default async (req, context) => {
     return json({ error: err.message || "Could not start checkout" }, 500);
   }
 };
+
+export default watch("gift-checkout", __watched);

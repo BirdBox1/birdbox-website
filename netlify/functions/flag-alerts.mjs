@@ -7,6 +7,7 @@
 // The person sees nothing different.
 
 import { db, sendMail, esc, OFFICE } from "../lib/directory.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const SOURCE = {
   "public.registrations": "booked a seminar",
@@ -43,7 +44,7 @@ function when(iso) {
   return new Date(iso).toLocaleString("en-IE", { timeZone: "Europe/Dublin", dateStyle: "medium", timeStyle: "short" });
 }
 
-export default async () => {
+const __watched = async () => {
   const { data: events, error } = await db.from("flag_events")
     .select("id, flagged_id, matched_on, source, action, detail, at, flagged_people(full_name, email, reason)")
     .is("emailed_at", null).order("at").limit(200);
@@ -81,3 +82,5 @@ export default async () => {
 };
 
 export const config = { schedule: "*/15 * * * *" };
+
+export default watch("flag-alerts", __watched);

@@ -12,8 +12,9 @@
 
 import { json } from "../lib/directory.mjs";
 import { shopFor } from "../lib/programming-shop.mjs";
+import { watch } from "../lib/watch.mjs";
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   if (req.method !== "GET") return json({ error: "Use GET" }, 405);
   try {
     const chosen = String(new URL(req.url).searchParams.get("country") || "").toUpperCase();
@@ -24,3 +25,5 @@ export default async (req, context) => {
     return json({ error: "Prices could not load." }, 500);
   }
 };
+
+export default watch("programming-shop", __watched);

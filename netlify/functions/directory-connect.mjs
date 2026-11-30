@@ -23,6 +23,7 @@ import {
   sendMail, esc, SITE_URL,
 } from "../lib/directory.mjs";
 import { sign } from "./directory-contact.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const PAGE = 20;
 const PER_DAY = 5;
@@ -44,7 +45,7 @@ const km = (a, b) => {
   return 6371 * 2 * Math.asin(Math.sqrt(x));
 };
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
   try {
@@ -147,3 +148,5 @@ Don't want messages from other coaches? <a href="${manage}">Switch it off on you
 </div>`,
   });
 }
+
+export default watch("directory-connect", __watched);

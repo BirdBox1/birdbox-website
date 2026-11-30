@@ -10,6 +10,7 @@
 //   -> { ok }   saves once; the learner sees the scores in their portfolio.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -45,7 +46,7 @@ async function load(token) {
   return { inv, qualities, first: first || "Your coach" };
 }
 
-export default async (req) => {
+const __watched = async (req) => {
   try {
     if (req.method === "GET") {
       const t = new URL(req.url).searchParams.get("t");
@@ -86,3 +87,5 @@ export default async (req) => {
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
+
+export default watch("learn-rate", __watched);

@@ -35,6 +35,7 @@ import { isOnlineSale, onOnlineSaleCompleted, onlinePlanMeta, onOnlinePlanFailed
 import { isGiftSale, onGiftSaleCompleted, redeemCard } from "../lib/gift-cards.mjs";
 import { bookingEarnsHoodie } from "../lib/hoodie.mjs";
 import { learnerHistory, welcomeBack } from "../lib/learner-history.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -96,7 +97,7 @@ export function fromTrainApp(obj) {
     || app(obj.parent?.subscription_details?.metadata));
 }
 
-export default async (req) => {
+const __watched = async (req) => {
   const signature = req.headers.get("stripe-signature");
   const rawBody = await req.text(); // must be the raw string, not parsed JSON
 
@@ -2201,3 +2202,5 @@ function today() {
 }
 
 export const config = { path: "/api/stripe-webhook" };
+
+export default watch("stripe-webhook", __watched);

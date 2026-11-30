@@ -21,8 +21,9 @@ import {
   userFrom, sendMail, esc, photoUrl, RELEASED, readAll, qualTitle,
 } from "../lib/directory.mjs";
 import { emailCoach } from "./directory-contact.mjs";
+import { watch } from "../lib/watch.mjs";
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please sign in again." }, 401);
   const { data: staff } = await db.from("staff").select("id, role, active").eq("id", user.id).maybeSingle();
@@ -391,3 +392,5 @@ async function tellCoach(p, outcome, note) {
 <p>Hi ${esc(first)},</p>${body.map((x) => `<p>${esc(x)}</p>`).join("")}<p>BirdBox Coaching</p></div>`,
   });
 }
+
+export default watch("directory-admin", __watched);

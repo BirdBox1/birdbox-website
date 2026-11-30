@@ -1,3 +1,4 @@
+import { watch } from "../lib/watch.mjs";
 // netlify/functions/geocode.mjs
 //
 // Turns an address into coordinates for the seminar planner.
@@ -10,7 +11,7 @@
 
 const CONTACT = process.env.GEOCODE_CONTACT || "info@birdboxcoaching.com";
 
-export default async (req) => {
+const __watched = async (req) => {
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") || "").trim();
 
@@ -74,3 +75,5 @@ function json(body, status = 200) {
     },
   });
 }
+
+export default watch("geocode", __watched);

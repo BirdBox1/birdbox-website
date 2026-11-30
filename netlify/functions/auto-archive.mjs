@@ -8,6 +8,7 @@
 // under the archived tab.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -15,7 +16,7 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 );
 
-export default async () => {
+const __watched = async () => {
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
   // A course finishes at ends_at where there is one, otherwise at
@@ -59,3 +60,5 @@ export default async () => {
 };
 
 export const config = { schedule: "@daily" };
+
+export default watch("auto-archive", __watched);

@@ -25,6 +25,7 @@ import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -45,7 +46,7 @@ const LANGUAGE_NAMES = {
 
 const US_CURRENCIES = ["USD", "CAD"];
 
-export default async (req) => {
+const __watched = async (req) => {
   // Everything below runs after the reply has gone back, so any
   // failure has to be recorded in the draft row rather than returned.
   let registrationId = null;
@@ -563,3 +564,5 @@ function greetingFor(timezone) {
   if (hour < 18) return "Good afternoon";
   return "Good evening";
 }
+
+export default watch("feedback-draft-background", __watched);

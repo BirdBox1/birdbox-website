@@ -12,6 +12,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -23,7 +24,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const SITE_URL = (process.env.SITE_URL || "https://warm-beijinho-9a5b1c.netlify.app").replace(/\/+$/, "");
 const TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async (request) => {
+const __watched = async (request) => {
   try {
     if (request.method === "GET") {
       const t = new URL(request.url).searchParams.get("t") || "";
@@ -149,3 +150,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
+
+export default watch("plan-public", __watched);

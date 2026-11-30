@@ -13,6 +13,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { grantOnlineCourse } from "./learnworlds.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -20,7 +21,7 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 );
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
   }
@@ -116,3 +117,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("grant-online-course", __watched);

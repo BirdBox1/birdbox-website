@@ -46,6 +46,7 @@
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -61,7 +62,7 @@ const ALERT_EMAIL = "info@birdboxcoaching.com";
 const REPLY_TO = "info@birdboxcoaching.com";
 const LMS_URL = "https://www.birdboxacademy.com";
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -807,3 +808,5 @@ async function ourCourses() {
   }
   return out;
 }
+
+export default watch("online-invoice", __watched);

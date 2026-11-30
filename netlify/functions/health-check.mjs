@@ -1,3 +1,4 @@
+import { watch } from "../lib/watch.mjs";
 // netlify/functions/health-check.mjs
 //
 // The hourly health check (Nathan, 30 Nov 2026). Faults like the hoodie
@@ -31,6 +32,8 @@
 //   6. Background jobs             drip and weekly emails, trial endings,
 //                                  WhatsApp, Brevo list updates
 //   7. Emails                      emails that bounced or failed to send
+//   8. Server functions            crashes and server errors recorded by
+//                                  every function (lib/watch.mjs)
 
 // Every database call made by the shared code goes through this, so an
 // error is seen even when the code itself swallows it. It must be in
@@ -56,7 +59,7 @@ const ANON = process.env.SUPABASE_ANON_KEY || "sb_publishable_GOrQSPEuHhbKLQMgqs
 const HOUR = 3600000;
 const ago = (ms) => new Date(Date.now() - ms).toISOString();
 
-export default async () => {
+const __watched = async () => {
   const { db, sendMail, esc, OFFICE } = await import("../lib/directory.mjs");
   const problems = [];
   const add = (area, what) => problems.push({ area, what: String(what).slice(0, 600) });
@@ -262,6 +265,21 @@ export default async () => {
     if (calls.length >= 3) fail(`${calls.length} calls from the database (Brevo lists and the like) failed in the last hour (${calls[0].status || "no answer"}: ${calls[0].error || ""})`);
   });
 
+  // 8. Server functions -----------------------------------------------------
+  // Every function records its crashes and server errors (lib/watch.mjs).
+  // The last hour's, grouped by function.
+  await run("Server functions (crashes and server errors)", async (fail) => {
+    const { data } = await db.from("function_errors").select("fn, status, message, path, at")
+      .gte("at", ago(HOUR)).order("at", { ascending: false }).limit(500);
+    const byFn = new Map();
+    for (const e of data || []) { if (!byFn.has(e.fn)) byFn.set(e.fn, []); byFn.get(e.fn).push(e); }
+    for (const [fn, list] of byFn) {
+      const e = list[0];
+      const first = String(e.message || "").split("\n")[0].slice(0, 250);
+      fail(`${fn}: ${list.length} time${list.length === 1 ? "" : "s"} in the last hour (${e.status ? "answered " + e.status : "crashed"}${first ? ": " + first : ""})`);
+    }
+  });
+
   // 7. Emails ---------------------------------------------------------------
   await run("Emails (bounced or failed)", async (fail) => {
     const key = process.env.RESEND_API_KEY;
@@ -292,3 +310,5 @@ export default async () => {
 };
 
 export const config = { schedule: "7 * * * *" };
+
+export default watch("health-check", __watched);

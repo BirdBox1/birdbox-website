@@ -19,6 +19,7 @@
 // matching the follow-up emails.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -76,7 +77,7 @@ function brandMark(brand) {
   return BRAND_MARKS[key] || BRAND_MARKS.birdbox;
 }
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
@@ -567,3 +568,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("feedback-send", __watched);

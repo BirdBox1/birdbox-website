@@ -13,12 +13,13 @@
 
 import { db, json, userFrom, sendMail, esc, OFFICE } from "../lib/directory.mjs";
 import { hoodieBookings, hoodieCatalogue, hoodieVariant, placeHoodieOrder } from "../lib/hoodie.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const clean = (v, max = 100) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 // Printful needs a state for these countries
 const NEEDS_STATE = new Set(["US", "CA", "AU", "JP"]);
 
-export default async (req) => {
+const __watched = async (req) => {
   // the hoodies on offer, as in the public shop (no login needed; used to check the Printful link)
   if (req.method === "GET" && new URL(req.url).searchParams.get("catalogue") === "1") {
     try { return json({ hoodies: await hoodieCatalogue() }); }
@@ -123,3 +124,5 @@ export default async (req) => {
     return json({ error: "Something went wrong. Please try again, or write to info@birdboxcoaching.com." }, 500);
   }
 };
+
+export default watch("learn-hoodie", __watched);

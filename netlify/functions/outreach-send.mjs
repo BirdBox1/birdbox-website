@@ -1,3 +1,4 @@
+import { watch } from "../lib/watch.mjs";
 // netlify/functions/outreach-send.mjs
 //
 // Cold outreach sender. Multiple named campaigns live in this one file.
@@ -221,7 +222,7 @@ async function sendOne(r) {
   return data.id || "sent";
 }
 
-export default async (request) => {
+const __watched = async (request) => {
   const url = new URL(request.url);
   const expected = process.env.OUTREACH_KEY;
   if (!expected || url.searchParams.get("key") !== expected) {
@@ -314,3 +315,5 @@ export default async (request) => {
     results
   });
 };
+
+export default watch("outreach-send", __watched);

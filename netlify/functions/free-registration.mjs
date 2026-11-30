@@ -18,6 +18,7 @@ import { priceWithDiscount } from "./validate-discount.mjs";
 import { withLocalPrice } from "../lib/local-price.mjs";
 import { sendConfirmation } from "./stripe-webhook.mjs";
 import { redeemCard, seminarVat } from "../lib/gift-cards.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -31,7 +32,7 @@ const WAIVER_VERSION = "2026-08-v1";
 const OFFICE = "info@birdboxcoaching.com";
 const FROM = process.env.ALERT_FROM || OFFICE;
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -271,3 +272,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("free-registration", __watched);

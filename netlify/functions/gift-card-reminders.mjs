@@ -7,10 +7,11 @@
 
 import { db, OFFICE, sendMail } from "../lib/directory.mjs";
 import { sendExpiryReminder, money, niceDate } from "../lib/gift-cards.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const DAYS = 30;
 
-export default async () => {
+const __watched = async () => {
   const now = new Date();
   const until = new Date(now.getTime() + DAYS * 86400000);
   const { data: due, error } = await db
@@ -48,3 +49,5 @@ export default async () => {
 
 // 08:00 UTC, after the 07:00 gift card sends.
 export const config = { schedule: "0 8 * * *" };
+
+export default watch("gift-card-reminders", __watched);

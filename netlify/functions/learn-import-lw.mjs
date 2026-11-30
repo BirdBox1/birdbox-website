@@ -17,6 +17,7 @@
 //      already enrolled are left as they are.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -112,7 +113,7 @@ async function courseMap() {
   return map;
 }
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const t = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
@@ -201,3 +202,5 @@ export default async (req) => {
     return json({ error: String((err && err.message) || err) }, 500);
   }
 };
+
+export default watch("learn-import-lw", __watched);

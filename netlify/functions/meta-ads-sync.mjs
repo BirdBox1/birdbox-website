@@ -16,6 +16,7 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const SUPABASE_URL = "https://yvdmazpxtpuvidlcifnq.supabase.co";
 
@@ -85,7 +86,7 @@ async function insights(objectId, token) {
   };
 }
 
-export default async () => {
+const __watched = async () => {
   const key = serviceKey();
   if (!key) {
     return new Response(JSON.stringify({
@@ -183,3 +184,5 @@ export default async () => {
 export const config = {
   schedule: "10 3 * * *",
 };
+
+export default watch("meta-ads-sync", __watched);

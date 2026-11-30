@@ -18,6 +18,7 @@
 // one-off send is done.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -31,7 +32,7 @@ const FROM = process.env.ALERT_FROM || "alerts@send.birdboxcoaching.com";
 const OFFICE = "info@birdboxcoaching.com";
 const SITE = (process.env.SITE_URL || "https://birdboxcoaching.com").replace(/\/+$/, "");
 
-export default async (request) => {
+const __watched = async (request) => {
   const url = new URL(request.url);
   if (!TOKEN || url.searchParams.get("t") !== TOKEN) {
     return new Response("forbidden", { status: 403 });
@@ -193,3 +194,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
 }
+
+export default watch("host-link-change", __watched);
