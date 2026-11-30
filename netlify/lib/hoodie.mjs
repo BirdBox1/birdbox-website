@@ -48,7 +48,7 @@ export async function hoodieBookings(email) {
   const e = String(email || "").trim().toLowerCase();
   if (!e) return [];
   const { data: regs, error } = await db.from("registrations")
-    .select("id, email, first_name, last_name, created_at, payment_status, amount_paid_cents, transferred_from_course_id, invoice_id, courses!inner(id, title, type, brand, city, starts_at)")
+    .select("id, email, first_name, last_name, created_at, payment_status, amount_paid_cents, transferred_from_course_id, invoice_id, courses!registrations_course_id_fkey!inner(id, title, type, brand, city, starts_at)")
     .ilike("email", e)
     .eq("status", "active")
     .eq("courses.type", "live_seminar")
