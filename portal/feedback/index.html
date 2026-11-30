@@ -108,6 +108,15 @@
   .notes .n:last-child{margin-bottom:0}
   .notes .a{font-size:0.75rem;color:var(--muted);font-weight:650}
   .notes .b{white-space:pre-wrap}
+  .notes .a{display:flex;justify-content:space-between;align-items:center;gap:0.5rem}
+  .notes .ed{background:none;border:0;padding:0;color:var(--muted);font:inherit;
+    font-size:0.75rem;text-decoration:underline;cursor:pointer}
+  .notes .ed:hover{color:var(--ink,#111)}
+  .notes textarea{width:100%;min-height:7rem;font:inherit;font-size:0.88rem;padding:0.5rem;
+    border:1px solid var(--rule);border-radius:4px;box-sizing:border-box;resize:vertical}
+  .notes:has(textarea){max-height:none}
+  .notes .row{display:flex;gap:0.5rem;align-items:center;margin-top:0.4rem;flex-wrap:wrap}
+  .notes .row .m{font-size:0.8rem;color:var(--bad)}
 
   .msg{font-size:0.85rem;margin-top:0.9rem;min-height:1.2em}
   .msg.err{color:var(--bad)}
@@ -774,26 +783,19 @@ async function openDraft(reg) {
   }
 
   const { data: notes } = await db.from("participant_notes")
-    .select("body, created_at, staff ( full_name )")
+    .select("id, body, created_at, updated_at, staff ( full_name )")
     .eq("registration_id", reg.id)
     .order("created_at");
+
+  current = { reg, draft: drafts[reg.id] || null, notes: notes || [] };
 
   const box = $("p-notes");
   box.innerHTML = "";
   if (!notes || !notes.length) {
     box.innerHTML = '<p style="margin:0;color:var(--muted)">Nothing written for this participant.</p>';
   } else {
-    for (const n of notes) {
-      const el = document.createElement("div");
-      el.className = "n";
-      el.innerHTML = '<div class="a"></div><div class="b"></div>';
-      el.querySelector(".a").textContent = n.staff?.full_name || "Coach";
-      el.querySelector(".b").textContent = n.body;
-      box.append(el);
-    }
+    for (const n of notes) box.append(noteEl(n));
   }
-
-  current = { reg, draft: drafts[reg.id] || null, notes: notes || [] };
 
   renderLimitations(reg);
 
@@ -809,6 +811,85 @@ async function openDraft(reg) {
   }
 
   renderDraft();
+}
+
+/* ---------------- editing a note here ---------------- */
+
+// Coaches can fix a note on this step instead of going back to the
+// participants list (Mel, 23 Nov 2026). Only the lead coach and admins
+// reach this page, and both may edit any note on the course. Once the
+// email has been sent the notes are left as they were.
+function noteEl(n) {
+  const el = document.createElement("div");
+  el.className = "n";
+  el.innerHTML = '<div class="a"><span></span></div><div class="b"></div>';
+  el.querySelector(".a span").textContent = n.staff?.full_name || "Coach";
+  el.querySelector(".b").textContent = n.body;
+  if (current.draft?.status !== "sent") {
+    const ed = document.createElement("button");
+    ed.type = "button";
+    ed.className = "ed";
+    ed.textContent = "Edit";
+    ed.addEventListener("click", () => editNote(el, n));
+    el.querySelector(".a").append(ed);
+  }
+  return el;
+}
+
+function editNote(el, n) {
+  const b = el.querySelector(".b");
+  const ed = el.querySelector(".ed");
+  if (ed) ed.classList.add("hidden");
+  b.innerHTML = '<textarea></textarea><div class="row">' +
+    '<button class="btn small" type="button" data-k="save">Save note</button>' +
+    '<button class="btn ghost small" type="button" data-k="cancel">Cancel</button>' +
+    '<span class="m"></span></div>';
+  const ta = b.querySelector("textarea");
+  const m = b.querySelector(".m");
+  ta.value = n.body;
+  ta.focus();
+
+  const done = () => {
+    b.textContent = n.body;
+    if (ed) ed.classList.remove("hidden");
+  };
+  b.querySelector('[data-k="cancel"]').addEventListener("click", done);
+  b.querySelector('[data-k="save"]').addEventListener("click", async (e) => {
+    const next = ta.value.trim();
+    if (!next) { m.textContent = "A note cannot be empty."; return; }
+    if (next === n.body) { done(); return; }
+    e.target.disabled = true;
+    m.textContent = "";
+    // Only if nobody has changed it since it was loaded, so a colleague's
+    // edit on the participants list is never overwritten unseen.
+    let q = db.from("participant_notes")
+      .update({ body: next, updated_at: new Date().toISOString() })
+      .eq("id", n.id);
+    q = n.updated_at ? q.eq("updated_at", n.updated_at) : q.is("updated_at", null);
+    const { data, error } = await q.select("body, updated_at").maybeSingle();
+    e.target.disabled = false;
+    if (error) { m.textContent = "Could not save: " + error.message; return; }
+    if (!data) {
+      const { data: now } = await db.from("participant_notes")
+        .select("body, updated_at").eq("id", n.id).maybeSingle();
+      if (now) { n.body = now.body; n.updated_at = now.updated_at; ta.value = now.body; }
+      m.textContent = now
+        ? "Someone else changed this note just now. Their version is shown; edit again and save."
+        : "This note has been deleted.";
+      return;
+    }
+    n.body = data.body;
+    n.updated_at = data.updated_at;
+    done();
+    if (current.draft?.body && current.draft.status !== "sent") {
+      $("gen-msg").className = "msg";
+      $("gen-msg").textContent =
+        "Note saved. The draft below was written before this change — rewrite it from the notes to include it.";
+    } else {
+      $("gen-msg").className = "msg ok";
+      $("gen-msg").textContent = "Note saved.";
+    }
+  });
 }
 
 /* ---------------- limitations ---------------- */
