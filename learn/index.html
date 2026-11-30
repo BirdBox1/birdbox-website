@@ -1665,7 +1665,8 @@ async function showLive(session, ownedOnline, finishedOnline) {
       const offer = brands.size ? { brands, percent: disc.percent || 50, pass: async (brand) => {
         const r = await account("", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "seminar_pass", brand }) });
-        if (r.pass) sessionStorage.setItem("bb-learn-pass", r.pass);
+        if (!r.pass) throw new Error("no pass");
+        sessionStorage.setItem("bb-learn-pass", r.pass);
       } } : null;
       return whenShown("seminars", () => m.seminarMap(db, $("sm-map"), $("sm-map-note"), $("sm-key"), offer));
     })
