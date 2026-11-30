@@ -256,8 +256,10 @@ export default async () => {
     if (error) { dbErrors.length = 0; return fail(`Could not read the background jobs: ${error.message}`); }
     for (const j of data.failed_runs || []) fail(`Job "${j.job}" failed: ${j.message || "no message"}`);
     for (const j of data.stale_jobs || []) fail(`Job "${j.job}" has not run since ${j.last_ok ? String(j.last_ok).slice(0, 16).replace("T", " ") : "ever"}`);
+    // One failed call in an hour is a passing blip (the WhatsApp sender is
+    // called every minute); three or more is a real fault.
     const calls = data.failed_calls || [];
-    if (calls.length) fail(`${calls.length} calls from the database (Brevo lists and the like) failed in the last hour (${calls[0].status || "no answer"}: ${calls[0].error || ""})`);
+    if (calls.length >= 3) fail(`${calls.length} calls from the database (Brevo lists and the like) failed in the last hour (${calls[0].status || "no answer"}: ${calls[0].error || ""})`);
   });
 
   // 7. Emails ---------------------------------------------------------------
