@@ -1778,8 +1778,17 @@ async function recordAbandoned(session, reason, fallbackEmail) {
 // email would drift apart within a month.
 // Returns "sent", "skipped" (no copy for this brand) or "failed", so
 // the portal can say what happened. The checkout ignores the result.
+// A booking whose confirmation could not even be attempted, or crashed
+// part way: the person is registered but has not been told (step 4C,
+// 30 Nov 2026). Resend refusing it already alerts below.
+async function confirmationNotSent(email, courseId, why) {
+  await alert("Confirmation email not sent",
+    `The booking confirmation to ${email || "(no email address)"} for course ${courseId} was not sent: ${why}. ` +
+    `They are registered, but have not been told. Send it from the portal or by hand.`);
+}
+
 export async function sendConfirmation({ courseId, email, firstName, option, balanceCents, online, planMonths }) {
-  if (!email) return "failed";
+  if (!email) { await confirmationNotSent(email, courseId, "the booking has no email address"); return "failed"; }
 
   try {
     const { data: course } = await supabase
@@ -1790,6 +1799,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
 
     if (!course) {
       console.warn("No course found for confirmation email", courseId);
+      await confirmationNotSent(email, courseId, "the course could not be found");
       return "failed";
     }
 
@@ -1807,6 +1817,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     const key = process.env.RESEND_API_KEY;
     if (!key) {
       console.warn("No RESEND_API_KEY — confirmation not sent to", email);
+      await confirmationNotSent(email, courseId, "the email service is not set up (no key)");
       return "failed";
     }
 
@@ -2125,6 +2136,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     return "sent";
   } catch (err) {
     console.error("Could not send confirmation email", email, err);
+    await confirmationNotSent(email, courseId, `the email could not be built or sent (${String(err?.message || err).slice(0, 200)})`);
     return "failed";
   }
 }
