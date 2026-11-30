@@ -29,15 +29,24 @@ const __watched = async (req) => {
       "?format=jsonv2&limit=3&addressdetails=1&q=" + encodeURIComponent(q) +
       (lang ? "&accept-language=" + lang : "");
 
-    const res = await fetch(target, {
+    const ask = () => fetch(target, {
       headers: {
         "User-Agent": `BirdBoxCoaching/1.0 (${CONTACT})`,
         "Accept": "application/json",
       },
     });
 
+    let res = await ask();
+    // OpenStreetMap allows about one lookup a second and answers 429 or
+    // 629 when typing goes faster: wait a moment and ask once more
+    // (30 Nov 2026, someone typing "Palma Mallorca" was refused 10 times).
+    if ([429, 503, 629].includes(res.status)) {
+      await new Promise((r) => setTimeout(r, 1200));
+      res = await ask();
+    }
+
     if (!res.ok) {
-      return json({ error: "The lookup service refused the request." }, 502);
+      return json({ error: "The map search is busy. Wait a few seconds and try again.", busy: true }, 502);
     }
 
     const hits = await res.json();
@@ -66,12 +75,14 @@ const __watched = async (req) => {
   }
 };
 
+// Answers are kept for a day; refusals never, or a busy moment would
+// stick to that address for 24 hours.
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json",
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": status === 200 ? "public, max-age=86400" : "no-store",
     },
   });
 }
