@@ -122,7 +122,10 @@ export async function seminarMap(db, mapEl, noteEl, keyEl, offer) {
     if (!a) return;
     e.preventDefault();
     const label = a.textContent; a.textContent = "Opening…";
-    try { await offer.pass(a.dataset.pass); } catch (err) { /* the normal price, never stuck */ }
+    // never stuck: on a failure they still go, and the booking page says
+    // the discount is not applied (step 4C, 30 Nov 2026)
+    try { await offer.pass(a.dataset.pass); }
+    catch (err) { try { sessionStorage.setItem("bb-learn-pass-failed", "1"); } catch (e2) {} }
     a.textContent = label;
     location.href = a.getAttribute("href");
   });

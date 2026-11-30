@@ -1274,17 +1274,35 @@ async function applyCode() {
 // leaves a one-day pass in this tab; it only works on a Level 1 live
 // seminar of the same course, books the seat in their own name and
 // email, and is checked again when they pay. Codes cannot be added to it.
+// If the 50% cannot be applied on a Level 1 live seminar, the person is
+// told before they pay, instead of quietly seeing the full price (step
+// 4C, 30 Nov 2026). On other courses a pass left in the tab stays silent.
+function passProblem(text) {
+  const lvl = String(state.course.level == null ? "" : state.course.level).replace(/\D/g, "");
+  if (state.course.type !== "live_seminar" || lvl !== "1") return;
+  const msg = $("promomsg");
+  msg.className = "promo-msg err";
+  msg.textContent = "Your online student discount is not applied: " + text +
+    " If you think it should be, write to info@birdboxcoaching.com before booking.";
+}
+
 async function applyLearnPass() {
   let pass = new URLSearchParams(location.search).get("pass");
   try { pass = pass || sessionStorage.getItem("bb-learn-pass"); } catch (e) {}
-  if (!pass) return;
+  // the Learn map could not get a pass for this click
+  let failed = null;
+  try { failed = sessionStorage.getItem("bb-learn-pass-failed"); sessionStorage.removeItem("bb-learn-pass-failed"); } catch (e) {}
+  if (!pass) {
+    if (failed) passProblem("we could not get it from your BirdBox Learn page. Open My offers in BirdBox Learn and try again.");
+    return;
+  }
   try {
     const res = await fetch("/.netlify/functions/validate-discount", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slug: state.course.slug, pass }),
     });
     const data = await res.json();
-    if (!data.ok) return;   // another course, or out of date: the normal price
+    if (!data.ok) { passProblem(data.error || "it could not be checked."); return; }
     state.pass = pass; state.code = null; state.giftCode = null; state.giftCode2 = null; state.gift = null;
     state.codeOff = data.code_discount_cents; state.discount = data.discount_cents;
     state.total = data.total_cents;
@@ -1297,7 +1315,9 @@ async function applyLearnPass() {
     $("promotoggle").classList.add("hidden");
     $("promorow").classList.add("hidden");
     renderBuyBox();
-  } catch (e) {}
+  } catch (e) {
+    passProblem("it could not be checked just now. Refresh this page to try again.");
+  }
 }
 
 // What is left on a gift card, in the card's own currency: a euro card
