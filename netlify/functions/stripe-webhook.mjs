@@ -707,6 +707,15 @@ export async function recordInstalmentPaid(invoice) {
   if (error) throw new Error("payments: " + error.message);
   if (!claimed || !claimed.length) return { recorded: false, reason: "already recorded" };
 
+  // Saved without its Stripe reference, a refund would skip this payment
+  // (the 20 Oct problem). A course cancel tries to look it up again, but
+  // the office should know now (step 4C, 30 Nov 2026).
+  if (!intentId) {
+    await alert("Plan payment saved without its Stripe reference",
+      `A monthly plan payment of ${(amount / 100).toFixed(2)} ${String(invoice.currency || "").toUpperCase()} (Stripe invoice ${invoice.number || invoice.id}) ` +
+      `was recorded, but Stripe did not say which payment it was. If this person is refunded, check this payment is included. Tell Claude and it will look into it.`);
+  }
+
   const registrationId = row.registration_id;
   const { data: reg } = await supabase
     .from("registrations").select("amount_paid_cents").eq("id", registrationId).single();
