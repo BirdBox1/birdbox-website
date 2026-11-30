@@ -13,11 +13,11 @@
 // imported from Community Box, or set up by the office, picks up the
 // profile that was already waiting for them.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import {
   db, json, OFFICE, SITE_URL, BRANDS, PROFILE_FIELDS, qualificationsFor, statusOf,
   uniqueSlug, userFrom, sendMail, esc, photoUrl, qualTitle,
 } from "../lib/directory.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const MAX_PENDING_COURSES = 20;
 

@@ -7,8 +7,8 @@
 // all stay exactly where they are and remain readable in the portal
 // under the archived tab.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

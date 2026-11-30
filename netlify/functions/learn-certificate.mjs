@@ -18,12 +18,12 @@
 // from learn_courses, so the artwork carries no course-specific numbers
 // except the paragraph.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { allLessonsFinished } from "../lib/rise-progress.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { directoryInvite } from "../lib/directory.mjs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },

@@ -14,8 +14,8 @@
 // offered to help, and that is exactly what dressing it up would
 // destroy.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

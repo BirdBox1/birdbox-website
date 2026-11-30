@@ -20,10 +20,10 @@
 //   POST { registration_id, mark_attended }    tick them attended first
 //   POST { registration_id, resend }           send it again
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { BRAND_LOGO, senderFor, withOffer, sendEmail } from "./course-email-send.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

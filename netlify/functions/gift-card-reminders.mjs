@@ -5,9 +5,9 @@
 // netlify/lib/gift-cards.mjs), to the recipient if we emailed it to
 // someone, otherwise the buyer. expiry_reminded_at stops a second one.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, OFFICE, sendMail } from "../lib/directory.mjs";
 import { sendExpiryReminder, money, niceDate } from "../lib/gift-cards.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const DAYS = 30;
 

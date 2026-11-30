@@ -6,8 +6,8 @@
 // about anything new, every 15 minutes. One email per person per sweep.
 // The person sees nothing different.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, sendMail, esc, OFFICE } from "../lib/directory.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const SOURCE = {
   "public.registrations": "booked a seminar",

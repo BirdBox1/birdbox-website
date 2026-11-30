@@ -14,8 +14,8 @@
 // people can reach, because that would mean either of them deleting it
 // out from under the other.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

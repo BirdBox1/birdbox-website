@@ -20,11 +20,11 @@
 // left, and the portal calls again until there are none. Anyone who
 // already has theirs is skipped, so calling twice can never send twice.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { directoryInvite, certificateSavedNote } from "../lib/directory.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

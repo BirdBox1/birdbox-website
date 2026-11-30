@@ -12,8 +12,8 @@
 // Runs on the schedule at the foot of this file. Can also be called by
 // hand with ?key=<BACKUP_TOKEN> to test it.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

@@ -10,9 +10,9 @@
 // The country is the one the visitor chose ("Change country"); without
 // it, where they are browsing from.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { json } from "../lib/directory.mjs";
 import { shopFor } from "../lib/programming-shop.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const __watched = async (req, context) => {
   if (req.method !== "GET") return json({ error: "Use GET" }, 405);

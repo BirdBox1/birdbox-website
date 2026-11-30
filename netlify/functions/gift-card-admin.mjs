@@ -13,9 +13,9 @@
 //
 // Everything done here is written to gift_card_events with who did it.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { sendRecipientEmail, sendBuyerEmail, money } from "../lib/gift-cards.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FIELDS = "id, code, token, amount_cents, balance_cents, currency, expires_at, status, buyer_name, buyer_email, " +

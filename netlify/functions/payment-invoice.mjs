@@ -29,9 +29,9 @@
 //   POST { action: "create", registration_id, name, business_name, vat_number,
 //          line1, line2, city, postcode, country }           make one, then email it
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

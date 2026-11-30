@@ -5,8 +5,8 @@
 // The token is the long random one from the card's email link, not the
 // code itself, so nobody can check balances by guessing codes here.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json } from "../lib/directory.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const __watched = async (req) => {
   const t = new URL(req.url).searchParams.get("t") || "";

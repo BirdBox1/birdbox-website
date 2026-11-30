@@ -21,9 +21,9 @@
 // and passes at 8. Scored here rather than in the browser, so the page can be
 // edited without changing anybody's result.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

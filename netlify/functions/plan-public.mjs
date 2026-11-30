@@ -10,9 +10,9 @@
 //   POST { t, name, agree: true } record the agreement, return the
 //                                 Stripe Checkout address
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

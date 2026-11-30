@@ -1,4 +1,4 @@
-import { watch } from "../lib/watch.mjs";
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 // netlify/functions/outreach-send.mjs
 //
 // Cold outreach sender. Multiple named campaigns live in this one file.

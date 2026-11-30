@@ -20,8 +20,8 @@
 // Consent is only ever set here, never cleared. Unsubscribing is Brevo's job
 // and has to keep working independently of this.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

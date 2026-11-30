@@ -17,6 +17,7 @@
 // No VAT is charged here: a card that can be spent on things taxed at
 // different rates is a multi-purpose voucher, taxed when it is spent.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { json } from "../lib/directory.mjs";
 import {
@@ -24,7 +25,6 @@ import {
   BONUS, bonusOn, bonusFor,
 } from "../lib/gift-cards.mjs";
 import { currencyForCountry } from "./online-checkout.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 

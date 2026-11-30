@@ -8,11 +8,11 @@
 // no public read policy on purpose — if the browser could query it,
 // anyone could list every live code.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { looksLikeGift, findCard, applyCard, seminarVatPercent } from "../lib/gift-cards.mjs";
 import { readPass, passUsed, passCode, PASS_PERCENT } from "../lib/learn-pass.mjs";
 import { withLocalPrice, fxRate } from "../lib/local-price.mjs";
-import { watch } from "../lib/watch.mjs";
 
 // Said wherever a code is refused on a rand (local price) course.
 const LOCAL_NO_CODES = "This course is already at its lowest price, so discount codes can't be used. A gift card or course credit still works.";

@@ -8,10 +8,10 @@
 // amount and nothing else personal beyond a first name — never the
 // email, phone or address.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { hoodieOfferOn } from "../lib/hoodie.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 

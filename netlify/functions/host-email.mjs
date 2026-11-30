@@ -8,9 +8,9 @@
 // discount_codes table has no public read policy — if it did, anyone
 // could list every live code.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { localDiscountPercent } from "../lib/local-price.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

@@ -15,8 +15,8 @@
 // Only active staff can use it. The token is single-use and expires
 // with Supabase's normal link lifetime.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

@@ -18,10 +18,10 @@
 //   book              { kind, starts_at, mentorship_id? , mentee_name?, mentee_email?, note? }
 //   update_booking    { id, status?, starts_at?, record?, transcribe?, cancel_reason? }
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { canUseMentor } from "../../portal/mentor/access.js";
 import { openSlots, clashes, DEFAULT_SETTINGS, zonedToUtc, mondayOf, addDays, utcToZoned } from "../../portal/mentor/slots.js";
-import { watch } from "../lib/watch.mjs";
 
 async function whoIs(req) {
   const user = await userFrom(req);

@@ -1,4 +1,4 @@
-import { watch } from "../lib/watch.mjs";
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 // netlify/functions/geo.mjs
 //
 // Tells the page which country the visitor is in, so consent.js knows

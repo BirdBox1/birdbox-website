@@ -13,9 +13,9 @@
 // had been telling people the opposite of their result. The wording below is
 // Nathan's, carried over verbatim; only the scoring is rebuilt.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

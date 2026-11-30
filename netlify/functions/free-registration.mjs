@@ -13,12 +13,12 @@
 // price recalculated server-side, so a page with the numbers edited
 // gets exactly the same answer as an honest one.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { priceWithDiscount } from "./validate-discount.mjs";
 import { withLocalPrice } from "../lib/local-price.mjs";
 import { sendConfirmation } from "./stripe-webhook.mjs";
 import { redeemCard, seminarVat } from "../lib/gift-cards.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

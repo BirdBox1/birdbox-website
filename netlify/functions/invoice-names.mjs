@@ -12,9 +12,9 @@
 //   GET  ?t=token          what the form needs to draw itself
 //   POST { t, people: [] } add those people
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { addPlace } from "./invoice-admin.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

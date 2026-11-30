@@ -35,9 +35,9 @@
 // programming. Our own payments table is not used for this: its status
 // is not kept up to date (paid instalments still say pending).
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { db, json, userFrom } from "../lib/directory.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const ACCOUNTS = [
   { id: "main", name: "BirdBox Coaching (main)", env: "STRIPE_SECRET_KEY" },

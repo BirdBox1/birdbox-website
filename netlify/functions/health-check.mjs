@@ -1,4 +1,4 @@
-import { watch } from "../lib/watch.mjs";
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 // netlify/functions/health-check.mjs
 //
 // The hourly health check (Nathan, 30 Nov 2026). Faults like the hoodie
@@ -271,13 +271,20 @@ const __watched = async () => {
   await run("Server functions (crashes and server errors)", async (fail) => {
     const { data } = await db.from("function_errors").select("fn, status, message, path, at")
       .gte("at", ago(HOUR)).order("at", { ascending: false }).limit(500);
-    const byFn = new Map();
-    for (const e of data || []) { if (!byFn.has(e.fn)) byFn.set(e.fn, []); byFn.get(e.fn).push(e); }
-    for (const [fn, list] of byFn) {
-      const e = list[0];
-      const first = String(e.message || "").split("\n")[0].slice(0, 250);
-      fail(`${fn}: ${list.length} time${list.length === 1 ? "" : "s"} in the last hour (${e.status ? "answered " + e.status : "crashed"}${first ? ": " + first : ""})`);
+    // grouped by function and by what went wrong
+    const groups = new Map();
+    for (const e of data || []) {
+      const first = String(e.message || "").split("\n")[0];
+      const what = first.startsWith("Call failed:") ? first.replace(/ answered (\d+): .*/, " answered $1") : first.slice(0, 120);
+      const key = e.fn + "|" + what;
+      if (!groups.has(key)) groups.set(key, { fn: e.fn, status: e.status, first, n: 0 });
+      groups.get(key).n++;
     }
+    for (const g of [...groups.values()].slice(0, 30)) {
+      const how = g.first.startsWith("Call failed:") ? "" : (g.status ? `answered ${g.status}: ` : "crashed: ");
+      fail(`${g.fn}: ${g.n} time${g.n === 1 ? "" : "s"} in the last hour (${how}${g.first.slice(0, 300)})`);
+    }
+    if (groups.size > 30) fail(`and ${groups.size - 30} more kinds of error`);
   });
 
   // 7. Emails ---------------------------------------------------------------
@@ -311,4 +318,4 @@ const __watched = async () => {
 
 export const config = { schedule: "7 * * * *" };
 
-export default watch("health-check", __watched);
+export default watch("health-check", __watched, { calls: false });

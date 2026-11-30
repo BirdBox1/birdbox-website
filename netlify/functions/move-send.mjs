@@ -24,9 +24,9 @@
 // skipped (and marked, so they are not looked at again).
 //                                          { sent, skipped, failed, remaining }
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { senderFor, sendEmail } from "./course-email-send.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

@@ -18,8 +18,8 @@
 // dark BirdBox strip, then the TGC or TCC mark on white beneath it,
 // matching the follow-up emails.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

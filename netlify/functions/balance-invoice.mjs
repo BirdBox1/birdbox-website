@@ -24,9 +24,9 @@
 //   POST { registration_id, amount, due_date, description, name, email,
 //          line1, line2, city, postcode, country }
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

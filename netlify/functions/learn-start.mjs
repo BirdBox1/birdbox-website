@@ -13,10 +13,10 @@
 // email -> the normal /learn/ page, which offers a login link by email.
 // A seminar or workshop booking counts as well as an online course.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
 import { signLearnLink } from "./learnworlds.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },

@@ -1,4 +1,4 @@
-import { watch } from "../lib/watch.mjs";
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 // netlify/functions/geocode.mjs
 //
 // Turns an address into coordinates for the seminar planner.

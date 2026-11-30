@@ -11,9 +11,9 @@
 // sends the logged-in staff member's token; this checks it against
 // the staff table before doing anything.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { grantOnlineCourse } from "./learnworlds.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
