@@ -21,9 +21,9 @@
 // linked to their directory listing. A certificate can only be
 // downloaded by someone whose email is on its registration.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, qualTitle } from "../lib/directory.mjs";
 import { layoutFor, loadArtwork, loadNameFont, buildPdf } from "./certificates-send.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const __watched = async (req) => {
   const user = await userFrom(req);

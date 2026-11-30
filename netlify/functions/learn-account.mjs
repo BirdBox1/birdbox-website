@@ -26,6 +26,7 @@
 // T-shirts and gift cards alike. Nothing here changes a course, a plan or a
 // payment; "portal" only opens Stripe's own page for one of their plans.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { shopOrders, shopInvoice } from "../lib/shop-orders.mjs";
 import Stripe from "stripe";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -34,7 +35,6 @@ import { db, json, userFrom } from "../lib/directory.mjs";
 import { knownToBirdBox } from "../lib/known.mjs";
 import { BRANDS, discountsFor, lockedName, makePass, passUsed, PASS_PERCENT } from "../lib/learn-pass.mjs";
 import { shopFor } from "../lib/programming-shop.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const RETURN_URL = "https://www.birdboxcoaching.com/learn/#programming";

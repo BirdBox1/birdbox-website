@@ -7,8 +7,8 @@
 // courses we can vouch for (a certificate, or verified by the office).
 // See netlify/lib/directory.mjs for who counts as live.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, PROFILE_FIELDS, qualificationsFor, statusOf, publicProfile, readAll } from "../lib/directory.mjs";
-import { watch } from "../lib/watch.mjs";
 
 // browsers ask every time (Netlify answers from its own copy, below), so
 // a coach who just saved never gets their old page from their own phone

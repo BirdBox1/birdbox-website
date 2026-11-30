@@ -5,9 +5,9 @@
 // for today are sent by the webhook straight after payment, so this
 // only ever picks up dated ones — or one whose first send failed.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db } from "../lib/directory.mjs";
 import { sendRecipientEmail } from "../lib/gift-cards.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const __watched = async () => {
   const today = new Date().toISOString().slice(0, 10);

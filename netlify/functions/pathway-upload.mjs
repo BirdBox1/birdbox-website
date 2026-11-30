@@ -11,10 +11,10 @@
 // pathway-apply only accepts paths from this list, and one network gets
 // a limited number of links a day.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createHash, randomUUID } from "node:crypto";
 import { db, json, OFFICE } from "../lib/directory.mjs";
 import { BUCKET, UPLOADS } from "../lib/pathway.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const PER_DAY = 60;
 

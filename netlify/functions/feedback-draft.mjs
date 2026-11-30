@@ -8,9 +8,9 @@
 // Only the lead coach on that course, or an admin, may call it. The
 // caller sends their Supabase access token as a Bearer token.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

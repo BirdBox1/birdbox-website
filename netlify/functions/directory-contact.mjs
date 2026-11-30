@@ -30,11 +30,11 @@
 //   - judged to be marketing or spam by a quick AI read of the message,
 //     or, if that is unavailable, by a list of sales phrases
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import {
   db, json, OFFICE, SITE_URL, PROFILE_FIELDS, qualificationsFor, statusOf, sendMail, esc,
 } from "../lib/directory.mjs";
-import { watch } from "../lib/watch.mjs";
 
 // Stricter than elsewhere: the address is used in a database filter, so
 // quotes, commas and brackets are not allowed in it.

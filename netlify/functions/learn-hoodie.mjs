@@ -11,9 +11,9 @@
 // lib/hoodie.mjs for who counts). The order is confirmed with Printful at
 // once and paid from the Printful wallet; the learner and info@ get an email.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, sendMail, esc, OFFICE } from "../lib/directory.mjs";
 import { hoodieBookings, hoodieCatalogue, hoodieVariant, placeHoodieOrder } from "../lib/hoodie.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const clean = (v, max = 100) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 // Printful needs a state for these countries

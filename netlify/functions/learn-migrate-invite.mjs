@@ -15,9 +15,9 @@
 // Each email is in the language of the person's course(s) and carries
 // the signed 30-day /learn/start link, so one tap logs them in.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { learnStartLink } from "./learnworlds.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },

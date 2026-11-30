@@ -18,12 +18,12 @@
 // and the counts work as for any request. No email or phone is shown.
 // Limits: 5 a day, one a day to the same coach, no links.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import {
   db, json, userFrom, PROFILE_FIELDS, qualificationsFor, statusOf, publicProfile, readAll,
   sendMail, esc, SITE_URL,
 } from "../lib/directory.mjs";
 import { sign } from "./directory-contact.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const PAGE = 20;
 const PER_DAY = 5;

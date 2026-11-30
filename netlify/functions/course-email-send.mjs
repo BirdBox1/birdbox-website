@@ -17,10 +17,10 @@
 // two. The RLS policy on course_emails says the same thing, so this
 // check and the database agree.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

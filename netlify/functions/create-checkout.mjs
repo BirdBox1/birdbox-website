@@ -30,12 +30,12 @@
 // position is unsettled. Switzerland was, until October 2026: no VAT
 // is charged there, and its invoices now show none.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { priceWithDiscount, priceWithPass } from "./validate-discount.mjs";
 import { withLocalPrice } from "../lib/local-price.mjs";
 import { needsLevel1, readPrereqToken } from "../lib/prereq.mjs";
-import { watch } from "../lib/watch.mjs";
 
 // Bump this whenever the wording at /agreements/ changes.
 const WAIVER_VERSION = "2026-08-v1";

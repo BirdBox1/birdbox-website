@@ -10,9 +10,9 @@
 // SPREAD_LIMIT coaches in a day, or been blocked since, everything of
 // theirs still waiting is held for the office instead.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, PROFILE_FIELDS } from "../lib/directory.mjs";
 import { emailCoach, coachesContacted, holdQueued, SPREAD_LIMIT } from "./directory-contact.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const LOOKING_FOR = {
   personal: "Coaching for myself", online: "Online coaching", join: "Joining a gym", other: "Something else",

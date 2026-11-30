@@ -1,4 +1,4 @@
-import { watch } from "../lib/watch.mjs";
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 // netlify/functions/learn-file.mjs
 //
 // Serves the HTML files of a course package from our own address.

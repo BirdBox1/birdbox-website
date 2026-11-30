@@ -18,11 +18,11 @@
 // Marking an invoice paid is NOT done here. Stripe tells the webhook
 // (invoice.paid) and stripe-webhook.mjs updates the invoices row.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { sendConfirmation, sendNamesForm, sendPlanEmail } from "./stripe-webhook.mjs";
 import { grantOnlineCourse } from "./learnworlds.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,

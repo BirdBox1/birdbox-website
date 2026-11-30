@@ -25,6 +25,7 @@
 // function offers them a hand an hour later if they have not come
 // back on their own. Most of them do come back when asked.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
@@ -35,7 +36,6 @@ import { isOnlineSale, onOnlineSaleCompleted, onlinePlanMeta, onOnlinePlanFailed
 import { isGiftSale, onGiftSaleCompleted, redeemCard } from "../lib/gift-cards.mjs";
 import { bookingEarnsHoodie } from "../lib/hoodie.mjs";
 import { learnerHistory, welcomeBack } from "../lib/learner-history.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 

@@ -15,9 +15,9 @@
 //      each tap logs them straight in). The portal calls this once per
 //      person, so a long list never times out.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { learnStartLink } from "./learnworlds.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },

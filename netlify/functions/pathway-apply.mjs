@@ -16,11 +16,11 @@
 // One open application per person. Someone who was not accepted can
 // apply again after REAPPLY_MONTHS.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createHash } from "node:crypto";
 import { db, json, OFFICE, SITE_URL, sendMail, esc } from "../lib/directory.mjs";
 import { NATHAN_SIGNATURE_HTML, NATHAN_SIGNATURE_TEXT } from "../lib/signature.mjs";
 import { PATHWAYS, MOVEMENTS, BUCKET, COURSES, TRACKS, REGIONS, LANGUAGES, PRICE, OPEN, reapplyFrom } from "../lib/pathway.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const EMAIL_RE = /^[^@\s,"'()]+@[^@\s,"'()]+\.[^@\s,"'()]+$/;
 const URL_RE = /^https:\/\/[^\s<>"]+\.[^\s<>"]+$/i;

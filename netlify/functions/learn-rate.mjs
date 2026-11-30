@@ -9,8 +9,8 @@
 // POST { t, name, ratings: { "<quality>": 1-10, ... } }
 //   -> { ok }   saves once; the learner sees the scores in their portfolio.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
-import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },

@@ -63,11 +63,11 @@
 //   plan   2 to 6 equal monthly card payments, the first today (a
 //          plain subscription, no trial). Access on the first payment.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
 import { findCard, applyCard, redeemCard } from "../lib/gift-cards.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 

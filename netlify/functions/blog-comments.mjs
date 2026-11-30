@@ -19,10 +19,10 @@
 // what they type; staff show as BirdBox coach, the post's writer as Author.
 // Members cannot post links (adverts), and no one more than 10 an hour.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, sendMail, esc, SITE_URL } from "../lib/directory.mjs";
 import { knownToBirdBox } from "../lib/known.mjs";
 import { lockedName } from "../lib/learn-pass.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const MAX = 2000;
 const PER_HOUR = 10;

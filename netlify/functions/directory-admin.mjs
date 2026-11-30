@@ -16,12 +16,12 @@
 // POST { action: "delete", id }
 // POST { action: "seen" }                     clears the "new" marks
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import {
   db, json, SITE_URL, BRANDS, PROFILE_FIELDS, qualificationsFor, statusOf, uniqueSlug,
   userFrom, sendMail, esc, photoUrl, RELEASED, readAll, qualTitle,
 } from "../lib/directory.mjs";
 import { emailCoach } from "./directory-contact.mjs";
-import { watch } from "../lib/watch.mjs";
 
 const __watched = async (req) => {
   const user = await userFrom(req);
