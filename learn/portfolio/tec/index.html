@@ -1416,8 +1416,10 @@ $("l-link").addEventListener("click", async () => {
   const msg = $("l-msg");
   const email = $("l-email").value.trim().toLowerCase();
   if (!email.includes("@")) { msg.className = "msg err"; msg.textContent = "Type your email first."; return; }
-  await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, next: location.pathname + location.search }) }).catch(() => {});
+  // a failed send says so, instead of "on its way" (step 4C, 30 Nov 2026)
+  const sent = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, next: location.pathname + location.search }) }).then((r) => r.ok).catch(() => false);
+  if (!sent) { msg.className = "msg err"; msg.textContent = "Something went wrong sending the link. Try again, or write to info@birdboxcoaching.com."; return; }
   msg.className = "msg ok";
   msg.textContent = "If that email has a course, a login link is on its way. Tap it and you come straight back here.";
 });

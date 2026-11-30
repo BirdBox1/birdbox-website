@@ -1511,8 +1511,10 @@ $("l-link").addEventListener("click", async () => {
   const msg = $("l-msg");
   const email = $("l-email").value.trim().toLowerCase();
   if (!email.includes("@")) { msg.className = "msg err"; msg.textContent = "Escribe primero tu correo electrónico."; return; }
-  await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, next: location.pathname + location.search }) }).catch(() => {});
+  // a failed send says so, instead of "on its way" (step 4C, 30 Nov 2026)
+  const sent = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, next: location.pathname + location.search }) }).then((r) => r.ok).catch(() => false);
+  if (!sent) { msg.className = "msg err"; msg.textContent = "Algo salió mal al enviar el enlace. Inténtalo de nuevo o escribe a info@birdboxcoaching.com."; return; }
   msg.className = "msg ok";
   msg.textContent = "Si ese correo tiene un curso, te llegará un enlace de acceso. Tócalo y volverás directamente aquí.";
 });

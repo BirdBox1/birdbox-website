@@ -196,8 +196,10 @@ $("login-form").addEventListener("submit", async (e) => {
 $("l-link").addEventListener("click", async () => {
   const email = $("l-email").value.trim().toLowerCase();
   if (!email.includes("@")) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Type your email first."; return; }
-  await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, next: location.pathname + location.search }) }).catch(() => {});
+  // a failed send says so, instead of "on its way" (step 4C, 30 Nov 2026)
+  const sent = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, next: location.pathname + location.search }) }).then((r) => r.ok).catch(() => false);
+  if (!sent) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Something went wrong sending the link. Try again, or write to info@birdboxcoaching.com."; return; }
   $("l-msg").className = "msg ok"; $("l-msg").textContent = "If that email has a course, a login link is on its way. Tap it and you come straight back here.";
 });
 // The lesson opens this page in a new tab, so "back" saves, closes it, and the lesson is still underneath.
