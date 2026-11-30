@@ -64,7 +64,7 @@ async function onlineL1(email) {
 // Their Level 1 live seminar registrations, attended or not
 async function liveL1(email) {
   const { data } = await db.from("registrations")
-    .select("id, first_name, last_name, attended, status, discount_code, created_at, courses(brand, type, level)")
+    .select("id, first_name, last_name, attended, status, discount_code, created_at, courses!registrations_course_id_fkey(brand, type, level)")
     .ilike("email", like(email)).order("created_at", { ascending: false });
   return (data || []).filter((r) => r.courses && r.courses.type === "live_seminar" && isL1(r.courses.level));
 }
@@ -77,7 +77,7 @@ async function verifiedLiveL1(user, email) {
   const e = String(email || "").trim().toLowerCase();
   if (e) {
     const { data: past } = await db.from("past_certificates").select("brand")
-      .eq("email", e).eq("kind", "seminar").eq("level", "1");
+      .eq("email", e).eq("kind", "seminar").eq("level", "1").is("revoked_at", null);
     for (const p of past || []) out.add(String(p.brand || "").toLowerCase());
   }
   if (!user?.id) return out;
@@ -100,7 +100,7 @@ export async function recentPastL1(email) {
   const since = new Date();
   since.setFullYear(since.getFullYear() - PAST_OFFER_YEARS);
   const { data } = await db.from("past_certificates").select("id, brand, awarded_on")
-    .eq("email", e).eq("kind", "seminar").eq("level", "1")
+    .eq("email", e).eq("kind", "seminar").eq("level", "1").is("revoked_at", null)
     .gte("awarded_on", since.toISOString().slice(0, 10)).order("awarded_on", { ascending: false });
   const out = {};
   for (const p of data || []) if (!out[p.brand]) out[p.brand] = p.id;

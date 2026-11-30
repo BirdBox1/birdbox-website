@@ -7,6 +7,7 @@
 // as long as they are still active staff. Region comes from their staff
 // country. Public: name, region and their team-page photo only.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json } from "../lib/directory.mjs";
 import { MENTOR_TEAM, priceOf } from "../../portal/mentor/mentor-team.js";
 
@@ -19,7 +20,7 @@ const REGION = (c) => {
   return "Europe";
 };
 
-export default async () => {
+const __watched = async () => {
   // Places left update as mentees are allocated, so keep the cache short.
   try {
     const { data, error } = await db.from("staff").select("id, country, active").in("id", MENTOR_TEAM.map((m) => m.id));
@@ -41,3 +42,4 @@ export default async () => {
     return json({ mentors: MENTOR_TEAM.map((m) => ({ id: m.id, name: m.name, founder: !!m.founder, region: "", photo: `/birdbox-team/${m.photo}.jpeg`, price: priceOf(m), placesLeft: 0 })) }, 200, "no-store");
   }
 };
+export default watch("mentorship-mentors", __watched);

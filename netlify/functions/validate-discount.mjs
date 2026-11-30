@@ -8,6 +8,7 @@
 // no public read policy on purpose — if the browser could query it,
 // anyone could list every live code.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { looksLikeGift, findCard, applyCard, seminarVatPercent } from "../lib/gift-cards.mjs";
 import { readPass, passUsed, passCode, PASS_PERCENT } from "../lib/learn-pass.mjs";
@@ -25,7 +26,7 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 );
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
@@ -334,3 +335,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("validate-discount", __watched);

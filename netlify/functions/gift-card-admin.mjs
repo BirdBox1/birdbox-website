@@ -13,6 +13,7 @@
 //
 // Everything done here is written to gift_card_events with who did it.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { sendRecipientEmail, sendBuyerEmail, money } from "../lib/gift-cards.mjs";
 
@@ -20,7 +21,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FIELDS = "id, code, token, amount_cents, balance_cents, currency, expires_at, status, buyer_name, buyer_email, " +
   "recipient_name, recipient_email, message, send_on, sent_at, created_at, expiry_reminded_at";
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please sign in again." }, 401);
   const { data: staff } = await db.from("staff").select("id, role, active, email").eq("id", user.id).maybeSingle();
@@ -107,3 +108,5 @@ async function withHistory(cards) {
     ].sort((a, b) => b.at.localeCompare(a.at)),
   }));
 }
+
+export default watch("gift-card-admin", __watched);

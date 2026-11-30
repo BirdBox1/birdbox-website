@@ -24,6 +24,7 @@
 // skipped (and marked, so they are not looked at again).
 //                                          { sent, skipped, failed, remaining }
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { senderFor, sendEmail } from "./course-email-send.mjs";
 
@@ -43,7 +44,7 @@ const BATCH = 10;
 const APP_STORE = "https://apps.apple.com/app/id6806654607";
 const PLAY_STORE = "https://play.google.com/store/apps/details?id=com.birdboxcoaching.programming";
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -406,3 +407,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("move-send", __watched);

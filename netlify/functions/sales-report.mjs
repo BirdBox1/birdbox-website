@@ -35,6 +35,7 @@
 // programming. Our own payments table is not used for this: its status
 // is not kept up to date (paid instalments still say pending).
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { db, json, userFrom } from "../lib/directory.mjs";
 
@@ -48,7 +49,7 @@ const SEMINAR_KINDS = new Set(["plan_deposit", "plan_deposit_invoice", "plan_ins
 const ONLINE_PLAN_KIND = "online_course_sale";
 const KINDS = ["seminars", "online", "programming", "gift_cards", "other"];
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please sign in again." }, 401);
   const { data: staff } = await db.from("staff").select("id, role, active").eq("id", user.id).maybeSingle();
@@ -518,3 +519,5 @@ async function euroRates(currencies) {
   }
   return out;
 }
+
+export default watch("sales-report", __watched);

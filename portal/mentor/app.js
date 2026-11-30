@@ -351,4 +351,4 @@ window.addEventListener("mentor-ready", (e) => {
   route();
 });
 // Programming portal: same one-time sign-in handover the portal menu uses.
-document.getElementById("to-train").addEventListener("click", (e) => { e.preventDefault(); import("/portal/switch.js").then((m) => m.openTrain(e.currentTarget)); });
+document.getElementById("to-train").addEventListener("click", (e) => { e.preventDefault(); const el = e.currentTarget, tab = window.open("", "_blank"); import("/portal/switch.js").then((m) => m.openTrain(el, tab)); });

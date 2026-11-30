@@ -13,6 +13,7 @@
 // imported from Community Box, or set up by the office, picks up the
 // profile that was already waiting for them.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import {
   db, json, OFFICE, SITE_URL, BRANDS, PROFILE_FIELDS, qualificationsFor, statusOf,
   uniqueSlug, userFrom, sendMail, esc, photoUrl, qualTitle,
@@ -20,7 +21,7 @@ import {
 
 const MAX_PENDING_COURSES = 20;
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
   const email = String(user.email || "").toLowerCase();
@@ -342,3 +343,5 @@ async function clearPublicCopies() {
     console.warn("directory-me: purge failed", err.message || err);
   }
 }
+
+export default watch("directory-me", __watched);

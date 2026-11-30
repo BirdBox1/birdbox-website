@@ -6,6 +6,7 @@
 //
 // Env (already on Netlify): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SITE_URL.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -72,7 +73,7 @@ function urlEntry(loc, lastmod, freq, priority) {
   ].filter(Boolean).join("\n");
 }
 
-export default async () => {
+const __watched = async () => {
   const nowIso = new Date().toISOString();
   const entries = [];
 
@@ -143,3 +144,5 @@ export default async () => {
     },
   });
 };
+
+export default watch("sitemap", __watched);

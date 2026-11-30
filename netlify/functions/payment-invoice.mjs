@@ -29,6 +29,7 @@
 //   POST { action: "create", registration_id, name, business_name, vat_number,
 //          line1, line2, city, postcode, country }           make one, then email it
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 
@@ -47,7 +48,7 @@ const ATTACH_API_VERSION = "2025-03-31.basil";
 const KIND = "retro_invoice";
 const OFFICE = "info@birdboxcoaching.com";
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
   try {
     const token = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
@@ -416,3 +417,5 @@ function taxIdFor(raw, country) {
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
+
+export default watch("payment-invoice", __watched);

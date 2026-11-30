@@ -8,9 +8,10 @@
 // that is built properly the button says so plainly rather than
 // pretending to have done it.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
-import { sendConfirmation, recordInstalmentPaid } from "./stripe-webhook.mjs";
+import { sendConfirmation, recordInstalmentPaid, invoiceIntent } from "./stripe-webhook.mjs";
 import { secondHost } from "./course-email-send.mjs";
 
 const supabase = createClient(
@@ -26,7 +27,7 @@ const SITE_URL = (process.env.SITE_URL || "https://warm-beijinho-9a5b1c.netlify.
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -352,10 +353,11 @@ async function cancelPlan(courseId) {
 
   const { data: pays, error: pErr } = await supabase
     .from("payments")
-    .select("id, registration_id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, refunded_at")
+    .select("id, registration_id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at")
     .in("registration_id", active.map((r) => r.id));
 
   if (pErr) throw new Error("payments: " + pErr.message);
+  await fillMissingIntents(pays);
 
   const byReg = {};
   for (const p of pays || []) (byReg[p.registration_id] = byReg[p.registration_id] || []).push(p);
@@ -396,6 +398,28 @@ async function cancelPlan(courseId) {
       cancelIds: toCancel.map((p) => p.id),
     };
   });
+}
+
+// Plan payments taken from about 20 Oct 2026 until this fix were saved
+// without their Stripe reference, so refunds skipped them. Before any
+// refund, look up the missing ones from their Stripe invoice and save
+// them, so the money can be given back automatically.
+async function fillMissingIntents(rows) {
+  for (const p of rows || []) {
+    if (!p.charged_at || p.stripe_payment_intent_id || !p.stripe_invoice_id) continue;
+    if (p.refunded_at || p.status === "refunded") continue;
+    try {
+      const inv = await stripe.invoices.retrieve(p.stripe_invoice_id);
+      if (inv.status !== "paid") continue;
+      const pi = await invoiceIntent(inv);
+      if (!pi) continue;
+      await supabase.from("payments").update({ stripe_payment_intent_id: pi }).eq("id", p.id);
+      p.stripe_payment_intent_id = pi;
+    } catch (err) {
+      console.error("Could not find the Stripe payment for", p.stripe_invoice_id, err.message);
+    }
+  }
+  return rows;
 }
 
 async function cancelPreview({ courseId }) {
@@ -441,6 +465,15 @@ async function cancel({ courseId, reason }, me) {
   const problems = [];
 
   for (const person of plan) {
+    // What really happened for this person, so their email, the host's
+    // and the coaches' say only what is true (step 4C, 30 Nov 2026):
+    // before, a refund that failed or could not be made still read
+    // "has been refunded".
+    person.refundedNow = 0;
+    person.owedCents = person.stuckCents || 0;
+    if (person.stuckCents) {
+      problems.push(`${person.name}: ${formatMoney(person.stuckCents, person.currency)} was taken but has no Stripe payment reference, so it was not refunded. Refund it by hand.`);
+    }
     // ---- refund what was taken ----------------------------
     for (const paymentId of person.refundIds) {
       const { data: pay } = await supabase
@@ -469,9 +502,11 @@ async function cancel({ courseId, reason }, me) {
         }).eq("id", pay.id);
 
         refunded += pay.amount_cents;
+        person.refundedNow += pay.amount_cents;
       } catch (err) {
         console.error("Refund failed for", person.name, err.message);
-        problems.push(`${person.name}: ${err.message}`);
+        problems.push(`${person.name}: the refund of ${formatMoney(pay.amount_cents, person.currency)} failed (${err.message}). Refund it by hand.`);
+        person.owedCents += pay.amount_cents || 0;
       }
     }
 
@@ -483,7 +518,7 @@ async function cancel({ courseId, reason }, me) {
 
     await supabase
       .from("registrations")
-      .update({ status: "cancelled", payment_status: person.refundCents ? "refunded" : "pending" })
+      .update({ status: "cancelled", payment_status: person.refundedNow && !person.owedCents ? "refunded" : "pending" })
       .eq("id", person.registration_id);
   }
 
@@ -493,9 +528,14 @@ async function cancel({ courseId, reason }, me) {
 
   for (const person of plan) {
     if (!person.email) continue;
-    const money = person.refundCents
-      ? `${formatMoney(person.refundCents, person.currency)} has been refunded to the card you paid with. It usually appears within five to ten working days.`
-      : "Nothing was taken from your card, so there is nothing to refund.";
+    const back = person.refundedNow
+      ? `${formatMoney(person.refundedNow, person.currency)} has been refunded to the card you paid with. It usually appears within five to ten working days.`
+      : "";
+    const owed = person.owedCents
+      ? `${person.refundedNow ? "The other " : ""}${formatMoney(person.owedCents, person.currency)} could not be refunded automatically, so we are refunding it by hand. It will reach you within the next few days.`
+      : "";
+    const money = [back, owed].filter(Boolean).join("\n\n")
+      || "Nothing was taken from your card, so there is nothing to refund.";
 
     const ok = await send({
       to: person.email,
@@ -536,6 +576,17 @@ ${OFFICE}`,
     }
   }
 
+  const anyOwed = plan.some((p) => p.owedCents > 0);
+  if (problems.length) {
+    await send({
+      to: OFFICE,
+      subject: `To do after cancelling ${course.title}`,
+      text: `${course.title} was cancelled by ${me.full_name}. These did not go through and need doing by hand:\n\n` +
+        problems.map((p) => "- " + p).join("\n") + `\n\n${SITE_URL}/portal/`,
+      brand: course.brand,
+    });
+  }
+
   // ---- and the coaches ------------------------------------
   const { data: staffRows } = await supabase
     .from("course_staff")
@@ -553,7 +604,7 @@ ${OFFICE}`,
 
 ${course.title} on ${when} has been cancelled by ${me.full_name}.
 
-${plan.length} participant${plan.length === 1 ? " has" : "s have"} been emailed and refunded, and the host has been told.
+${plan.length} participant${plan.length === 1 ? " has" : "s have"} been emailed${anyOwed ? ", and refunds are being made" : " and refunded"}, and the host has been told.
 
 If you had travel booked for this one, sort it out now rather than later, and put anything you cannot recover on your next invoice.
 
@@ -577,7 +628,9 @@ Following our conversation, this is to confirm that ${course.title}, due to run 
 
 ${reason ? reason + "\n\n" : `As discussed, registrations did not reach the point where we could cover bringing a coach out to you.\n\n`}WHAT HAS BEEN DONE
 
-${plan.length} participant${plan.length === 1 ? " has" : "s have"} been emailed and refunded in full. Nobody is out of pocket and nobody will arrive on the day. You do not need to contact anyone.
+${plan.length} participant${plan.length === 1 ? " has" : "s have"} been emailed ${anyOwed
+  ? "and we are refunding everyone in full. Nobody"
+  : "and refunded in full. Nobody is out of pocket and nobody"} will arrive on the day. You do not need to contact anyone.
 
 The registration page has been taken down.
 
@@ -653,10 +706,10 @@ async function refundRegistration({ courseId, registrationId, reason }, me) {
   // money moved; status is only a label. Never refund what was not taken.
   const { data: pays } = await supabase
     .from("payments")
-    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, refunded_at")
+    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at")
     .eq("registration_id", reg.id);
 
-  const rows = pays || [];
+  const rows = await fillMissingIntents(pays || []);
   const wasTaken = (p) => !!p.charged_at && p.status !== "refunded" && !p.refunded_at;
   const toRefund = rows.filter((p) => wasTaken(p) && p.stripe_payment_intent_id);
   const toCancel = rows.filter((p) => !p.charged_at && p.status !== "refunded" && p.status !== "cancelled");
@@ -789,9 +842,10 @@ async function partialRefund({ courseId, registrationId, percent, amount, reason
 
   const { data: pays } = await supabase
     .from("payments")
-    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, refunded_at, refunded_cents")
+    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at, refunded_cents")
     .eq("registration_id", reg.id)
     .order("sequence", { ascending: false });
+  await fillMissingIntents(pays);
   const takenRows = (pays || []).filter((p) => p.charged_at && p.stripe_payment_intent_id && !p.refunded_at && p.status !== "refunded");
   const left = (p) => (p.amount_cents || 0) - (p.refunded_cents || 0);
   const paid = takenRows.reduce((n, p) => n + left(p), 0);
@@ -879,10 +933,11 @@ async function reconcilePayments(b) {
   const BATCH = 15;
   let q = supabase
     .from("payments")
-    .select("id, stripe_invoice_id")
+    .select("id, stripe_invoice_id, stripe_payment_intent_id, refunded_at")
     .gt("sequence", 1)
     .not("stripe_invoice_id", "is", null)
-    .is("paid_cents", null)
+    // not yet recorded, or recorded without its Stripe reference
+    .or("paid_cents.is.null,stripe_payment_intent_id.is.null")
     .in("status", ["pending", "failed", "paid"])
     .lte("due_date", new Date().toISOString().slice(0, 10))
     .order("id")
@@ -891,7 +946,7 @@ async function reconcilePayments(b) {
   const { data: rows, error } = await q;
   if (error) return json({ error: error.message }, 500);
 
-  const out = { checked: 0, recorded: 0, recorded_cents: 0, unpaid: 0, problems: [] };
+  const out = { checked: 0, recorded: 0, recorded_cents: 0, unpaid: 0, refs_fixed: 0, problems: [] };
   for (const row of rows || []) {
     out.checked++;
     try {
@@ -899,6 +954,15 @@ async function reconcilePayments(b) {
       if (inv.status === "paid") {
         const r = await recordInstalmentPaid(inv);
         if (r.recorded) { out.recorded++; out.recorded_cents += r.amount; }
+        // Paid before the reference fix: save the Stripe payment so a
+        // refund can find it.
+        if (!r.recorded && !row.stripe_payment_intent_id && !row.refunded_at) {
+          const pi = await invoiceIntent(inv);
+          if (pi) {
+            await supabase.from("payments").update({ stripe_payment_intent_id: pi }).eq("id", row.id);
+            out.refs_fixed++;
+          }
+        }
       } else {
         out.unpaid++;
       }
@@ -1271,3 +1335,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("course-admin", __watched);

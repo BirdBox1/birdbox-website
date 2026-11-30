@@ -63,6 +63,7 @@
 //   plan   2 to 6 equal monthly card payments, the first today (a
 //          plain subscription, no trial). Access on the first payment.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
@@ -151,7 +152,7 @@ export function currencyForCountry(code) {
 
 const digits = (v) => String(v == null ? "" : v).replace(/\D/g, "");
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   try {
     if (req.method === "GET") {
       const params = new URL(req.url).searchParams;
@@ -515,7 +516,7 @@ async function findOffer(token) {
     .from("online_offers")
     .select("id, token, registration_id, past_certificate_id, brand, level, discount_percent, opened_at, redeemed_at, " +
             "registrations ( first_name, last_name, email, attended, status, country, source ), " +
-            "past_certificates ( participant_name, email, awarded_on )")
+            "past_certificates ( participant_name, email, awarded_on, revoked_at )")
     .eq("token", t)
     .maybeSingle();
   if (!data) return null;
@@ -524,6 +525,7 @@ async function findOffer(token) {
   // on it. The rest of the checkout reads them like a registration.
   if (!data.registrations && data.past_certificates) {
     const p = data.past_certificates;
+    if (p.revoked_at) return null; // revoked (Nathan, 25 Nov 2026)
     const since = new Date();
     since.setFullYear(since.getFullYear() - 5);
     if (String(p.awarded_on) < since.toISOString().slice(0, 10)) return null;
@@ -1078,3 +1080,5 @@ function json(body, status = 200, extra = {}) {
     headers: { "Content-Type": "application/json", ...extra },
   });
 }
+
+export default watch("online-checkout", __watched);

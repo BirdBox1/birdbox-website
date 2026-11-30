@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set your password — BirdBox Coaching</title>
@@ -56,7 +57,7 @@
 
   <div id="form">
     <div class="field">
-      <label for="pw">New password <span class="hint">at least 12 characters</span></label>
+      <label for="pw">New password <span class="hint">at least 12 characters, with a small letter, a capital, a number and a symbol</span></label>
       <input id="pw" type="password" autocomplete="new-password">
     </div>
     <div class="field">
@@ -112,9 +113,9 @@ $("go").addEventListener("click", async () => {
     msg.textContent = "This link is no longer valid. Ask for a fresh one.";
     return;
   }
-  if (pw.length < 10) {
+  if ((p => (p.length < 12 || !/[a-z]/.test(p) || !/[A-Z]/.test(p) || !/[0-9]/.test(p) || !/[^A-Za-z0-9]/.test(p)))(pw)) {
     msg.className = "msg err";
-    msg.textContent = "Use at least 12 characters — a short phrase works well.";
+    msg.textContent = "Use at least 12 characters, with a small letter, a capital letter, a number and a symbol (for example ! or #).";
     return;
   }
   if (pw !== pw2) {

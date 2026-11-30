@@ -20,6 +20,7 @@
 //   POST { registration_id, mark_attended }    tick them attended first
 //   POST { registration_id, resend }           send it again
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { BRAND_LOGO, senderFor, withOffer, sendEmail } from "./course-email-send.mjs";
@@ -36,7 +37,7 @@ const SITE = (process.env.SITE_URL || "https://birdboxcoaching.com").replace(/\/
 const OFFER_COURSES = new Set(["tcc:1", "tgc:1"]);
 const DISCOUNT = 50;
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -162,3 +163,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("online-offer-send", __watched);

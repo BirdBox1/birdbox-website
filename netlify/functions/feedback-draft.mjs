@@ -8,6 +8,7 @@
 // Only the lead coach on that course, or an admin, may call it. The
 // caller sends their Supabase access token as a Bearer token.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 
@@ -32,7 +33,7 @@ const LANGUAGE_NAMES = {
 // Dollar-priced courses get US spelling; everything else UK.
 const US_CURRENCIES = ["USD", "CAD"];
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
@@ -365,3 +366,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("feedback-draft", __watched);

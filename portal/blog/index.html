@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog — BirdBox Coaching</title>
@@ -115,6 +116,7 @@
     background:#fff}
   .filebox .name{font-size:0.82rem;color:var(--muted);margin-top:0.35rem}
   .filebox .name.on{color:var(--good);font-weight:600}
+  .filebox .name.warn{color:var(--ink);font-weight:700}
 
   .msg{font-size:0.85rem;margin-top:0.9rem;min-height:1.2em}
   .msg.err{color:var(--bad)}
@@ -827,29 +829,72 @@ function blockEditor(b, i) {
     linkWrap.append(link);
     el.append(linkWrap);
 
+    // PDFs only, with the file's name and a link to open it, and a way to
+    // take it off again: a Word file went onto a live post by mistake and
+    // nobody could see or remove it (Barney, Michaela, 29 Nov 2026)
     const wrap = document.createElement("div");
     wrap.className = "filebox";
     wrap.style.marginTop = "0.6rem";
     const input = document.createElement("input");
     input.type = "file";
+    input.accept = "application/pdf,.pdf";
     const name = document.createElement("div");
-    name.className = "name" + (b.path ? " on" : "");
-    name.textContent = b.path ? "Uploaded." : "";
     wrap.append(input, name);
     el.append(wrap);
+
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "btn ghost tiny danger";
+    rm.textContent = "Remove file";
+    rm.style.marginTop = "0.5rem";
+    el.append(rm);
+
+    const showFile = () => {
+      name.innerHTML = "";
+      if (!b.path) { name.className = "name"; rm.classList.add("hidden"); return; }
+      name.className = "name on";
+      name.append(document.createTextNode("Uploaded: "));
+      const a = document.createElement("a");
+      a.href = fileUrl(b.path);
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = b.file_name || b.path.split("/").pop();
+      a.style.color = "inherit";
+      a.style.textDecoration = "underline";
+      a.style.fontWeight = "700";
+      name.append(a);
+      rm.classList.remove("hidden");
+    };
+    showFile();
+
+    rm.onclick = () => {
+      if (!window.confirm("Take this file off the post?")) return;
+      b.path = undefined;
+      b.file_name = undefined;
+      input.value = "";
+      showFile();
+    };
 
     input.addEventListener("change", async () => {
       const file = input.files[0];
       if (!file) return;
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      if (!isPdf) {
+        // dark and bold, never pale grey: easy to miss otherwise (Nathan, 29 Nov 2026)
+        name.className = "name warn";
+        name.textContent = "Please upload a PDF. Other files (Word and so on) cannot go on a post.";
+        input.value = "";
+        return;
+      }
       name.className = "name";
       name.textContent = "Uploading…";
       try {
         b.path = await uploadFile(file, "file");
+        b.file_name = file.name;
         if (!b.label) { b.label = file.name; label.value = file.name; }
-        name.className = "name on";
-        name.textContent = "Uploaded.";
+        showFile();
       } catch (err) {
-        name.className = "name";
+        name.className = "name warn";
         name.textContent = "Could not upload: " + err.message;
       }
       input.value = "";

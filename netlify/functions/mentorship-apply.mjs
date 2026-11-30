@@ -14,6 +14,7 @@
 // later (same rules as online courses). The number goes on the Stripe
 // customer so every invoice shows it.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json } from "../lib/directory.mjs";
 import { stripe, KIND, taxIdFor, viesCheck } from "../lib/mentorship-apply.mjs";
 import { MENTOR_TEAM } from "../../portal/mentor/mentor-team.js";
@@ -22,7 +23,7 @@ const clean = (v, n = 200) => String(v ?? "").trim().slice(0, n);
 const list = (v, n = 12) => (Array.isArray(v) ? v.map((x) => clean(x, 60)).filter(Boolean).slice(0, n) : []);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
   const b = await req.json().catch(() => ({}));
   const email = clean(b.email, 200).toLowerCase();
@@ -103,3 +104,4 @@ export default async (req) => {
     return json({ error: "Something went wrong. Please try again in a moment." }, 500);
   }
 };
+export default watch("mentorship-apply", __watched);

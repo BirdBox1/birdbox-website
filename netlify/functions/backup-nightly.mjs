@@ -12,6 +12,7 @@
 // Runs on the schedule at the foot of this file. Can also be called by
 // hand with ?key=<BACKUP_TOKEN> to test it.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -165,7 +166,7 @@ async function sendReport({ subject, text, attachment, filename }) {
 
 // ---- the job ---------------------------------------------------
 
-export default async (request) => {
+const __watched = async (request) => {
   // Called by hand rather than by the schedule: needs the token.
   const url = new URL(request.url);
   const byHand = url.searchParams.has("key");
@@ -254,3 +255,5 @@ export default async (request) => {
 export const config = {
   schedule: "0 2 * * *",
 };
+
+export default watch("backup-nightly", __watched);

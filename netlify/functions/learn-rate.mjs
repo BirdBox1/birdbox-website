@@ -9,6 +9,7 @@
 // POST { t, name, ratings: { "<quality>": 1-10, ... } }
 //   -> { ok }   saves once; the learner sees the scores in their portfolio.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -45,7 +46,7 @@ async function load(token) {
   return { inv, qualities, first: first || "Your coach" };
 }
 
-export default async (req) => {
+const __watched = async (req) => {
   try {
     if (req.method === "GET") {
       const t = new URL(req.url).searchParams.get("t");
@@ -86,3 +87,5 @@ export default async (req) => {
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
+
+export default watch("learn-rate", __watched);

@@ -11,10 +11,11 @@
 // Says only found / not found, never what or where, so typing someone
 // else's email tells you nothing about their courses.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json } from "../lib/directory.mjs";
 import { needsLevel1, level1Record, prereqToken } from "../lib/prereq.mjs";
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
   try {
     const body = await req.json().catch(() => ({}));
@@ -35,3 +36,5 @@ export default async (req) => {
     return json({ error: "Could not check just now. Please try again." }, 500);
   }
 };
+
+export default watch("prereq-check", __watched);

@@ -25,6 +25,7 @@
 // function offers them a hand an hour later if they have not come
 // back on their own. Most of them do come back when asked.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { isMentorshipApply, onMentorshipCardSaved } from "../lib/mentorship-apply.mjs";
 import Stripe from "stripe";
 import { readFile } from "node:fs/promises";
@@ -97,7 +98,7 @@ export function fromTrainApp(obj) {
     || app(obj.parent?.subscription_details?.metadata));
 }
 
-export default async (req) => {
+const __watched = async (req) => {
   const signature = req.headers.get("stripe-signature");
   const rawBody = await req.text(); // must be the raw string, not parsed JSON
 
@@ -169,6 +170,12 @@ async function onBalanceDebtPlan(session) {
   const n = parseInt(session.metadata?.payments, 10);
   if (!session.subscription || !(n >= 1 && n <= 12)) {
     console.log("Balance plan without a subscription or count, nothing to set", { session: session.id });
+    // Without the count, Stripe would keep charging past the last payment
+    // (step 4C, 30 Nov 2026).
+    await alert("Balance plan has no end date",
+      `${session.customer_details?.email || "Someone"} started monthly payments for an old balance (Stripe checkout ${session.id}), ` +
+      `but the payment link did not say how many payments (${session.metadata?.payments || "none"}), so no end date was set. ` +
+      `Set the end date on the subscription in Stripe, or it will keep charging.`);
     return;
   }
   const sub = await stripe.subscriptions.retrieve(session.subscription);
@@ -716,6 +723,15 @@ export async function recordInstalmentPaid(invoice) {
   if (error) throw new Error("payments: " + error.message);
   if (!claimed || !claimed.length) return { recorded: false, reason: "already recorded" };
 
+  // Saved without its Stripe reference, a refund would skip this payment
+  // (the 20 Oct problem). A course cancel tries to look it up again, but
+  // the office should know now (step 4C, 30 Nov 2026).
+  if (!intentId) {
+    await alert("Plan payment saved without its Stripe reference",
+      `A monthly plan payment of ${(amount / 100).toFixed(2)} ${String(invoice.currency || "").toUpperCase()} (Stripe invoice ${invoice.number || invoice.id}) ` +
+      `was recorded, but Stripe did not say which payment it was. If this person is refunded, check this payment is included. Tell Claude and it will look into it.`);
+  }
+
   const registrationId = row.registration_id;
   const { data: reg } = await supabase
     .from("registrations").select("amount_paid_cents").eq("id", registrationId).single();
@@ -740,17 +756,32 @@ export async function recordInstalmentPaid(invoice) {
   return { recorded: true, amount };
 }
 
-// Newer Stripe API versions moved the payment intent off the invoice.
-async function invoiceIntent(invoice) {
+// Newer Stripe API versions moved the payment intent off the invoice and
+// into "invoice payments". The stripe package here is older than that
+// (it has no stripe.invoicePayments), so the earlier version of this
+// threw, the error was swallowed, and from about 20 Oct 2026 every plan
+// payment was saved without its Stripe reference. Refunds then could
+// not find the money ("refund it by hand"). Ask the API directly.
+export async function invoiceIntent(invoice) {
   const direct = invoice.payment_intent;
   if (direct) return typeof direct === "string" ? direct : direct.id;
   try {
-    const list = await stripe.invoicePayments.list({ invoice: invoice.id, limit: 5 });
+    const r = await fetch(
+      "https://api.stripe.com/v1/invoice_payments?limit=5&invoice=" + encodeURIComponent(invoice.id),
+      { headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` } });
+    if (!r.ok) {
+      console.error("invoice_payments lookup failed", invoice.id, r.status);
+      return null;
+    }
+    const list = await r.json();
     for (const p of list.data || []) {
+      if (p.status && p.status !== "paid") continue;
       const pi = p.payment && p.payment.payment_intent;
       if (pi) return typeof pi === "string" ? pi : pi.id;
     }
-  } catch (_) { /* older API without invoice payments */ }
+  } catch (err) {
+    console.error("invoice_payments lookup failed", invoice.id, err.message);
+  }
   return null;
 }
 
@@ -874,6 +905,8 @@ function dueStamp(isoDate) {
   return Math.floor(new Date(isoDate + "T09:00:00Z").getTime() / 1000);
 }
 
+const paidText = (inv) => `${((inv.amount_paid ?? inv.amount_total ?? inv.total ?? 0) / 100).toFixed(2)} ${String(inv.currency || "").toUpperCase()}`;
+
 async function onPlanDepositPaid(session) {
   const id = session.metadata.portal_invoice_id;
   const { data: row, error } = await supabase
@@ -882,7 +915,24 @@ async function onPlanDepositPaid(session) {
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error("invoices: " + error.message);
-  if (!row) { console.warn("Plan deposit for unknown invoice", id); return; }
+  const payer = session.customer_details?.email || session.customer_email || "Someone";
+  if (!row) {
+    console.warn("Plan deposit for unknown invoice", id);
+    await alert("Plan deposit paid for a removed plan",
+      `${payer} paid a plan deposit of ${paidText(session)} (Stripe checkout ${session.id}), ` +
+      `but that plan is no longer in the portal, so nobody has been booked and no monthly payments are set up.\n\n` +
+      `Book them by hand or refund the deposit in Stripe.`);
+    return;
+  }
+  // Cancelled in the portal, but the deposit link was still open and the
+  // person paid (step 4C, 30 Nov 2026).
+  if (row.plan_state === "cancelled") {
+    await alert("Plan deposit paid after the plan was cancelled",
+      `${payer} paid a plan deposit of ${paidText(session)} for ${row.courses?.title || "a course"}, ` +
+      `but the plan had already been cancelled in the portal, so nothing has been set up.\n\n` +
+      `Refund the deposit in Stripe, or set the plan up again by hand.`);
+    return;
+  }
 
   // Stripe can send the same event twice, or again if this run is slow.
   // Claiming the plan first means only one run ever schedules the
@@ -1238,6 +1288,12 @@ async function onGroupInvoicePaid(invoice) {
   if (error) throw new Error("invoices: " + error.message);
   if (!row) {
     console.warn("Paid portal invoice has no row", { id, invoice: invoice.id });
+    // Paid, but the invoice was removed from the portal, so nobody is
+    // booked (step 4C, 30 Nov 2026).
+    await alert("Payment for a removed invoice",
+      `${invoice.customer_email || "Someone"} paid ${paidText(invoice)} on Stripe invoice ${invoice.number || invoice.id}, ` +
+      `but that invoice is no longer in the portal (it was deleted), so nobody has been booked for it.\n\n` +
+      `Book them by hand or refund the payment in Stripe.`);
     return;
   }
 
@@ -1325,13 +1381,18 @@ async function onGroupInvoicePaid(invoice) {
 // confirmation only ever goes once.
 async function onSplitInvoicePaid(row, invoice) {
   const hostId = row.split_role === "host" ? row.id : row.split_host_id;
-  if (!hostId) return;
+  // A paid share whose gym invoice cannot be found: nobody moves to paid
+  // in full and nobody is told (step 4C, 30 Nov 2026).
+  const lost = (why) => alert("Split invoice paid but not settled",
+    `Invoice ${invoice.number || invoice.id} (${row.split_role} share, ${row.payer_name || row.business_name || row.payer_email || "unknown payer"}) was paid, ` +
+    `but ${why}, so nobody was marked paid in full or sent a confirmation. Check the split in the portal.`);
+  if (!hostId) { await lost("it has no gym invoice linked"); return; }
 
   const [{ data: host }, { data: parts }] = await Promise.all([
     supabase.from("invoices").select("id, status, total_cents, places, payer_name, business_name").eq("id", hostId).single(),
     supabase.from("invoices").select("id, status, total_cents").eq("split_host_id", hostId),
   ]);
-  if (!host) return;
+  if (!host) { await lost("its gym invoice could not be found"); return; }
   const partById = Object.fromEntries((parts || []).map((p) => [p.id, p]));
   const hostPaid = host.status === "paid";
   const hostShare = hostPaid ? Math.round((host.total_cents || 0) / Math.max(1, host.places || 1)) : 0;
@@ -1747,8 +1808,17 @@ async function recordAbandoned(session, reason, fallbackEmail) {
 // email would drift apart within a month.
 // Returns "sent", "skipped" (no copy for this brand) or "failed", so
 // the portal can say what happened. The checkout ignores the result.
+// A booking whose confirmation could not even be attempted, or crashed
+// part way: the person is registered but has not been told (step 4C,
+// 30 Nov 2026). Resend refusing it already alerts below.
+async function confirmationNotSent(email, courseId, why) {
+  await alert("Confirmation email not sent",
+    `The booking confirmation to ${email || "(no email address)"} for course ${courseId} was not sent: ${why}. ` +
+    `They are registered, but have not been told. Send it from the portal or by hand.`);
+}
+
 export async function sendConfirmation({ courseId, email, firstName, option, balanceCents, online, planMonths }) {
-  if (!email) return "failed";
+  if (!email) { await confirmationNotSent(email, courseId, "the booking has no email address"); return "failed"; }
 
   try {
     const { data: course } = await supabase
@@ -1759,6 +1829,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
 
     if (!course) {
       console.warn("No course found for confirmation email", courseId);
+      await confirmationNotSent(email, courseId, "the course could not be found");
       return "failed";
     }
 
@@ -1776,6 +1847,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     const key = process.env.RESEND_API_KEY;
     if (!key) {
       console.warn("No RESEND_API_KEY — confirmation not sent to", email);
+      await confirmationNotSent(email, courseId, "the email service is not set up (no key)");
       return "failed";
     }
 
@@ -2094,6 +2166,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     return "sent";
   } catch (err) {
     console.error("Could not send confirmation email", email, err);
+    await confirmationNotSent(email, courseId, `the email could not be built or sent (${String(err?.message || err).slice(0, 200)})`);
     return "failed";
   }
 }
@@ -2196,3 +2269,5 @@ function today() {
 }
 
 export const config = { path: "/api/stripe-webhook" };
+
+export default watch("stripe-webhook", __watched);

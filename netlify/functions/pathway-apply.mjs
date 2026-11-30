@@ -16,6 +16,7 @@
 // One open application per person. Someone who was not accepted can
 // apply again after REAPPLY_MONTHS.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createHash } from "node:crypto";
 import { db, json, OFFICE, SITE_URL, sendMail, esc } from "../lib/directory.mjs";
 import { NATHAN_SIGNATURE_HTML, NATHAN_SIGNATURE_TEXT } from "../lib/signature.mjs";
@@ -29,7 +30,7 @@ const text = (v, max) => String(v == null ? "" : v).replace(/\r/g, "").replace(/
 const link = (v) => { const s = text(v, 500); return URL_RE.test(s) ? s : null; };
 const filePath = (v, kind) => { const s = String(v || ""); return new RegExp(`^\\d{4}-\\d{2}/${kind}/[0-9a-f-]{36}\\.[a-z0-9]{2,4}$`).test(s) ? s : null; };
 
-export default async (req) => {
+const __watched = async (req) => {
   const url = new URL(req.url);
   if (req.method === "GET") {
     const brand = url.searchParams.get("brand") || "tgc";
@@ -200,3 +201,5 @@ function tellOffice(a) {
 <p><a href="${review}">Review it in the portal</a></p></div>`,
   });
 }
+
+export default watch("pathway-apply", __watched);

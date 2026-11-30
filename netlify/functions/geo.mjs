@@ -1,3 +1,4 @@
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 // netlify/functions/geo.mjs
 //
 // Tells the page which country the visitor is in, so consent.js knows
@@ -22,7 +23,7 @@ const ASK = new Set([
   "GB", "CH",
 ]);
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   let code = null;
 
   try {
@@ -50,3 +51,5 @@ export default async (req, context) => {
     },
   });
 };
+
+export default watch("geo", __watched);

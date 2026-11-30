@@ -30,6 +30,7 @@
 // position is unsettled. Switzerland was, until October 2026: no VAT
 // is charged there, and its invoices now show none.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { priceWithDiscount, priceWithPass } from "./validate-discount.mjs";
@@ -83,7 +84,7 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 );
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
@@ -602,3 +603,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("create-checkout", __watched);

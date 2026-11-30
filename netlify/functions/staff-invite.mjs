@@ -11,6 +11,7 @@
 // Nobody is ever emailed a password. They get a one-time link and
 // choose their own.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -24,7 +25,7 @@ const FROM = process.env.ALERT_FROM || "alerts@send.birdboxcoaching.com";
 const SITE_URL = (process.env.SITE_URL || "https://warm-beijinho-9a5b1c.netlify.app")
   .replace(/\/+$/, "");
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -371,3 +372,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("staff-invite", __watched);

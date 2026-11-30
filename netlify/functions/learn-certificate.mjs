@@ -18,6 +18,7 @@
 // from learn_courses, so the artwork carries no course-specific numbers
 // except the paragraph.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { allLessonsFinished } from "../lib/rise-progress.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { directoryInvite } from "../lib/directory.mjs";
@@ -44,7 +45,7 @@ const LAYOUT = {
   reference: { rightX: 2200,  baselineY: 1660, size: 22 },
 };
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -220,7 +221,8 @@ async function buildPdf(course, cert) {
   const plain = await doc.embedFont(StandardFonts.Helvetica);
   let display = await doc.embedFont(StandardFonts.HelveticaBold);
   if (nameFont) {
-    try { display = await doc.embedFont(nameFont, { subset: false }); }
+    // calt off: stops the gap after "q" (see certificates-send.mjs).
+    try { display = await doc.embedFont(nameFont, { subset: false, features: { calt: false } }); }
     catch (e) { console.warn("Name font could not be embedded:", e.message); }
   }
 
@@ -340,3 +342,5 @@ function json(body, status = 200) {
     status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
+
+export default watch("learn-certificate", __watched);

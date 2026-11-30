@@ -18,6 +18,7 @@
 // and the counts work as for any request. No email or phone is shown.
 // Limits: 5 a day, one a day to the same coach, no links.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import {
   db, json, userFrom, PROFILE_FIELDS, qualificationsFor, statusOf, publicProfile, readAll,
   sendMail, esc, SITE_URL,
@@ -44,7 +45,7 @@ const km = (a, b) => {
   return 6371 * 2 * Math.asin(Math.sqrt(x));
 };
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
   try {
@@ -147,3 +148,5 @@ Don't want messages from other coaches? <a href="${manage}">Switch it off on you
 </div>`,
   });
 }
+
+export default watch("directory-connect", __watched);

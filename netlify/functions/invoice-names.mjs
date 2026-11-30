@@ -12,6 +12,7 @@
 //   GET  ?t=token          what the form needs to draw itself
 //   POST { t, people: [] } add those people
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { addPlace } from "./invoice-admin.mjs";
 
@@ -23,7 +24,7 @@ const supabase = createClient(
 
 const TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async (request) => {
+const __watched = async (request) => {
   try {
     if (request.method === "GET") {
       const t = new URL(request.url).searchParams.get("t") || "";
@@ -150,3 +151,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
+
+export default watch("invoice-names", __watched);

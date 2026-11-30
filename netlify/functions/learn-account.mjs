@@ -26,6 +26,7 @@
 // T-shirts and gift cards alike. Nothing here changes a course, a plan or a
 // payment; "portal" only opens Stripe's own page for one of their plans.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { shopOrders, shopInvoice } from "../lib/shop-orders.mjs";
 import Stripe from "stripe";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -51,7 +52,7 @@ const TIER = {
   7: "Block with feedback",
 };
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
   const email = String(user.email || "").trim().toLowerCase();
@@ -150,9 +151,21 @@ async function programming(user, email) {
     for (const s of data || []) coaches.set(s.id, s.full_name);
   }
 
+  // A 1:1 place waiting to be started and paid (Nathan, 27 Nov 2026:
+  // Anna-Lena). Her programme was set up ahead so her coach can write it,
+  // but until she pays it is not a plan she has: listed, it read "Given by
+  // BirdBox, no payments" above her Start card. Left off until she pays;
+  // the Start card shows it instead.
+  const { data: placeWaiting } = email ? await train().from("applications")
+    .select("tier, brand").ilike("email", email.replace(/[%_\\]/g, "\\$&"))
+    .eq("status", "accepted").not("pay_code", "is", null).limit(5) : { data: [] };
+  const waits = (e) => !e.stripe_subscription_id && !e.is_trial && (placeWaiting || []).some((w) =>
+    Number(w.tier) === e.tier && String(w.brand || "tgc").toLowerCase() === String(e.tracks?.brand || "tgc").toLowerCase());
+
   const plans = [];
   const blocks = [];
   for (const e of enr || []) {
+    if (waits(e)) continue;
     const base = {
       name: e.is_trial ? "Two-week free trial" : TIER[e.tier] || e.tracks?.name || "Programming",
       programme: e.tracks?.name || null,
@@ -228,6 +241,7 @@ async function customersOf(email) {
 // checkout without one (one-off payments), or a bare payment (a block's
 // 4-weekly payment, whose VAT the app recorded).
 async function detailsOf(ch) {
+  let unsure = false;
   const inv = ch.invoice && typeof ch.invoice === "object" ? ch.invoice : null;
   const lines = [];
   if (inv) {
@@ -241,7 +255,10 @@ async function detailsOf(ch) {
   } else {
     const pi = typeof ch.payment_intent === "string" ? ch.payment_intent : ch.payment_intent?.id;
     if (pi) {
-      const ss = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1, expand: ["data.line_items"] }).catch(() => null);
+      // If Stripe does not answer, the items and VAT are not known: the
+      // invoice PDF is refused rather than made wrong (step 4C, 30 Nov 2026).
+      const ss = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1, expand: ["data.line_items"] })
+        .catch((e) => { console.error("invoice items", pi, e.message); unsure = true; return null; });
       for (const l of ss?.data?.[0]?.line_items?.data || []) {
         const qty = l.quantity && l.quantity > 1 ? ` × ${l.quantity}` : "";
         lines.push({ what: (l.description || "Item") + qty, net: l.amount_total - (l.amount_tax || 0), tax: l.amount_tax || 0 });
@@ -260,6 +277,7 @@ async function detailsOf(ch) {
     lines,
     number: inv?.number || ch.receipt_number || ch.id.slice(-10).toUpperCase(),
     pdf: inv?.invoice_pdf || null,
+    unsure,
   };
 }
 
@@ -332,6 +350,7 @@ async function invoice(email, body) {
   const vat = plain(String(body.vat || "").replace(/\s+/g, "").toUpperCase().slice(0, 20));
 
   const d = await detailsOf(mine);
+  if (d.unsure) return json({ error: "We could not build this invoice just now. Try again in a minute, or write to info@birdboxcoaching.com." }, 502);
   const cur = (mine.currency || "eur").toUpperCase();
   // a space after the symbol: in Helvetica the euro sign touches the figure
   const money = (c) => new Intl.NumberFormat("en-IE", { style: "currency", currency: cur }).format((c || 0) / 100)
@@ -613,14 +632,26 @@ const PAY_URL = "https://app.birdboxcoaching.com/.netlify/functions/checkout?pay
 async function oneToOneView(email) {
   if (!email) return null;
   const { data } = await train().from("applications")
-    .select("tier, brand, first_name, coach_id, pay_code, pay_expires_at, status, accepted_at, paid_at")
+    .select("tier, brand, first_name, coach_id, pay_code, pay_expires_at, status, accepted_at, paid_at, offer")
     .ilike("email", email.replace(/[%_\\]/g, "\\$&")).in("status", ["accepted", "paid"])
     .order("accepted_at", { ascending: false }).limit(1);
   const a = data?.[0];
   // paid in the last 36 hours: the "You are in" note stays on Programming
   // that long, then goes (Nathan, 20 Nov 2026)
+  // A place on its own terms (Nathan, 27 Nov 2026: Anna-Lena): its own
+  // monthly price, a set-up fee paid at the start, and the day the programme
+  // and the monthly payments begin. Set on the application by hand.
+  const o = a?.offer;
+  const own = o && Number.isInteger(Number(o.monthly_cents)) && Number(o.monthly_cents) >= 1000 ? {
+    monthly_cents: Number(o.monthly_cents),
+    setup_cents: Number(o.setup_cents) > 0 ? Number(o.setup_cents) : 0,
+    start_on: /^\d{4}-\d{2}-\d{2}$/.test(o.start_on || "")
+      && new Date(o.start_on + "T12:00:00Z") > new Date(Date.now() + 2 * 86400000) ? o.start_on : null,
+    currency: String(o.currency || "eur").toLowerCase()
+  } : null;
   if (a?.status === "paid" && a.paid_at && Date.now() - new Date(a.paid_at).getTime() < 36 * 3600 * 1000) {
-    return { paid: true, started_at: a.paid_at, brand: a.brand || "tgc" };
+    return { paid: true, started_at: a.paid_at, brand: a.brand || "tgc",
+      starts_on: o && /^\d{4}-\d{2}-\d{2}$/.test(o.start_on || "") && o.start_on > new Date().toISOString().slice(0, 10) ? o.start_on : null };
   }
   if (!a || a.status !== "accepted" || !a.pay_code) return null;
   const { data: coach } = a.coach_id
@@ -628,7 +659,7 @@ async function oneToOneView(email) {
   const expired = !a.pay_expires_at || new Date(a.pay_expires_at) < new Date();
   return { tier: a.tier, brand: a.brand || "tgc", name: TIER[a.tier] || "One-to-one coaching",
     first_name: a.first_name || null, coach: coach?.full_name || null,
-    until: a.pay_expires_at, expired, url: expired ? null : PAY_URL + encodeURIComponent(a.pay_code) };
+    until: a.pay_expires_at, expired, url: expired ? null : PAY_URL + encodeURIComponent(a.pay_code), own };
 }
 async function comebackView(user, email) {
   const o = await comebackOffer(email);
@@ -839,3 +870,5 @@ async function portal(user, email, subId, only) {
   });
   return json({ url: session.url });
 }
+
+export default watch("learn-account", __watched);

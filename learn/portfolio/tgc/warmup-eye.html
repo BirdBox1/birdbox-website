@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Warm-up coaches eye — BirdBox Learn</title>
@@ -21,7 +22,7 @@
   .btn:hover{background:transparent;color:var(--accent)}
   .btn.ghost{background:none;color:var(--ink);border-color:#6A6466}
   .btn.small{font-size:11px;padding:7px 12px}
-  .wrap{max-width:900px;margin:0 auto;padding:36px 20px 64px}
+  .wrap{max-width:1120px;margin:0 auto;padding:36px 20px 64px}
   .kicker{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
   .kicker a{color:inherit;text-decoration:none}
   h1{font-size:clamp(26px,4vw,38px);line-height:1.05;font-weight:800;text-transform:uppercase;margin:0 0 10px}
@@ -69,11 +70,20 @@
   .obs .del{flex:none;font:inherit;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:none;color:var(--muted);border:1px solid #6A6466;padding:6px 10px;cursor:pointer}
   .obs .del:hover{color:var(--bad);border-color:var(--bad)}
   .obs span{font-size:13px;color:var(--muted)}
-  .fault{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:start;border-top:1px solid var(--line);padding:12px 0}
+  .fault{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
   .fault:first-child{border-top:none}
   .fault .t b{display:block;font-size:15px}
   .fault .t small{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-top:2px}
-  .fault input[type=number]{width:100%;font:inherit;font-size:15px;padding:8px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+  .tally{display:flex;align-items:center;gap:6px}
+  .tally .minus{font:inherit;font-size:18px;font-weight:800;width:34px;height:40px;background:none;color:var(--muted);border:1px solid var(--line);cursor:pointer}
+  .tally .minus:hover{color:var(--ink);border-color:#6A6466}
+  .tally .n{min-width:30px;text-align:center;font-size:20px;font-weight:800}
+  .tally .n.zero{color:#6A6466}
+  .tally .plus{font:inherit;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;height:40px;padding:0 14px;background:var(--accent);color:#fff;border:1px solid var(--accent);cursor:pointer;white-space:nowrap}
+  .tally .plus:active{transform:scale(.96)}
+  .fault.seen{background:rgba(224,85,90,.06)}
+  @media(max-width:640px){.fault{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 0}.tally{justify-content:flex-end}.tally .plus{flex:1;max-width:200px}}
+  .fault .add{grid-column:1 / -1;justify-self:start;font:inherit;font-size:12px;color:var(--muted);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
   .fault textarea{grid-column:1 / -1;min-height:44px}
   .tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
   .tags label{display:flex;gap:6px;align-items:center;font-size:14px;border:1px solid var(--line);padding:6px 10px;cursor:pointer;background:var(--paper)}
@@ -86,16 +96,49 @@
   .vwork{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-items:start}
   .vwork>*{min-width:0}
   .vwork.has{gap:18px}
-  @media(min-width:900px){.vwork.has{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}.vwork.has.wide{grid-template-columns:minmax(0,1fr)}}
-  .vwork.wide .vplayer video{max-height:56vh}
-  .vwork.wide .vplayer iframe{max-height:56vh;max-width:calc(56vh * 16 / 9);margin:0 auto}
+  /* Video on top, as large as the screen allows while leaving room for all the fault tiles underneath. */
+  .vwork.has .vplayer video{max-height:calc(100vh - 300px);min-height:200px}
+  .vwork.has .vplayer iframe{max-height:calc(100vh - 300px);max-width:calc((100vh - 300px) * 16 / 9);margin:0 auto}
+  @media(max-width:640px){.vwork.has .vplayer video,.vwork.has .vplayer iframe{max-height:48vh}}
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  @media(max-width:899px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .tile{position:relative;display:flex;border:1px solid var(--line);background:var(--paper)}
+  .tile.seen{border-color:var(--accent);background:rgba(224,85,90,.1)}
+  .tile .hit{flex:1;min-width:0;display:flex;align-items:center;gap:10px;font:inherit;text-align:left;background:none;color:var(--ink);border:none;padding:10px 6px 10px 12px;cursor:pointer;min-height:58px}
+  .tile .hit:active{background:rgba(224,85,90,.18)}
+  .tile .hit b{flex:1;font-size:13.5px;line-height:1.25}
+  .tile .hit span{font-size:24px;font-weight:800;min-width:26px;text-align:right}
+  .tile:not(.seen) .hit span{color:#6A6466}
+  .tile .minus{flex:none;width:32px;font:inherit;font-size:17px;font-weight:800;background:none;color:var(--muted);border:none;border-left:1px solid var(--line);cursor:pointer}
+  .tile .minus:hover{color:var(--ink)}
+  @media(max-width:640px){.tiles{gap:6px}.tile .hit{min-height:42px;padding:6px 4px 6px 9px;gap:6px}.tile .hit b{font-size:12px}.tile .hit span{font-size:17px;min-width:18px}.tile .minus{width:26px;font-size:15px}}
+  .notes{margin-top:14px}
+  .notes .nt{margin:10px 0 0}
+  .notes .nt label{display:block;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 5px}
+  .notes textarea{min-height:44px}
   .vplayer iframe.portrait{aspect-ratio:9/16;width:auto;height:min(70vh,640px);max-width:100%;margin:0 auto}
-  .vplayer{position:sticky;top:0;z-index:6;background:var(--panel);padding:6px 0 8px}
+  .vplayer{background:var(--panel);padding:0 0 10px}
   .vplayer .screen{background:#000;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
   .vplayer video{display:block;width:100%;max-height:70vh;object-fit:contain;background:#000}
   .vplayer iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
   .vplayer .empty{color:var(--muted);font-size:14px;padding:22px 16px;text-align:center;line-height:1.6}
   @media(max-width:899px){.vplayer video{max-height:34vh}.vplayer iframe{max-height:34vh}}
+  .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 24px;padding:0;list-style:none}
+  .steps li{border:1px solid var(--line);background:var(--panel);padding:12px}
+  .steps li.now{border-color:var(--accent)}
+  .steps b{display:block;font-size:22px;line-height:1;color:var(--accent);margin-bottom:6px}
+  .steps span{display:block;font-size:14px;font-weight:800}
+  .steps small{display:block;font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:3px}
+  @media(max-width:640px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .drop{border:2px dashed #6A6466;padding:28px 16px;text-align:center;transition:border-color .15s,background .15s}
+  .drop.over{border-color:var(--accent);background:rgba(224,85,90,.08)}
+  .drop .ic{font-size:30px;line-height:1;color:var(--accent)}
+  .drop p{margin:8px 0 14px;font-size:15px}
+  .drop .or{font-size:13px;color:var(--muted);margin:16px 0 8px}
+  .drop input[type=text]{max-width:520px;margin:0 auto;display:block;font-size:14px}
+  .drop .note{font-size:12.5px;color:var(--muted);margin:12px 0 0;line-height:1.5}
+  .drop.has{border-style:solid;border-color:var(--good);padding:16px}
+  .drop.has p{margin:0 0 10px}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -136,8 +179,13 @@
   <section id="eye" class="hidden">
     <p class="kicker"><a href="index.html">← My portfolio</a> · The Gymnastics Course · Lesson 4 · Warming Up</p>
     <h1>Warm-up coaches eye</h1>
-    <p class="lede">A warm-up gives you an assessment of every athlete without being invasive. Run a PVC pipe warm-up or your standardised gymnastics warm-up, record the faults you see, then follow one athlete: where will that fault show up in their gymnastics, and what will you do about it?</p>
-
+    <p class="lede">Film one of your warm-ups, watch it back here, and practise spotting the faults from this lesson.</p>
+    <ol class="steps">
+      <li class="now"><b>1</b><span>Film a warm-up</span><small>On your phone, side-on, 1–2 minutes is plenty</small></li>
+      <li><b>2</b><span>Add it here</span><small>It stays on your device and is not uploaded</small></li>
+      <li><b>3</b><span>Count the faults</span><small>Watch it back and tally each fault</small></li>
+      <li><b>4</b><span>Follow one athlete</span><small>Choose a cue, a constraint or an intervention</small></li>
+    </ol>
     <div id="list-view">
       <div class="panel">
         <div class="row" style="margin:0 0 14px"><button class="btn" id="b-new" type="button">+ New observation</button><span class="state" id="count"></span></div>
@@ -148,23 +196,15 @@
     <div id="edit-view" class="hidden">
       <div class="row noprint" style="margin:0 0 14px"><button class="btn ghost small" id="b-all" type="button">← All my observations</button></div>
 
-      <div class="panel">
-        <h2>1. The session</h2>
-        <div class="g2">
-          <div><label class="f" for="o-date">Date</label><input type="date" id="o-date" style="max-width:none"></div>
-          <div><label class="f" for="o-group">Class or group</label><input type="text" id="o-group" placeholder="e.g. 6pm class, 12 athletes"></div>
-        </div>
-        <label class="f">Warm-up I watched</label>
-        <div class="tags" id="o-type"></div>
-        <label class="f" for="o-stand">Where I stood to watch, and why</label>
-        <input type="text" id="o-stand" placeholder="e.g. Side of the room for crab walks, to see hip and shoulder extension">
-      </div>
-
-      <div class="panel">
-        <h2>2. Faults I saw</h2>
-        <p class="sub">For each fault, write how many athletes showed it, and what you noticed. Leave it at 0 if you did not see it. If you filmed the warm-up, add the video and watch it as you go (optional).</p>
+      <div class="panel noprint">
+        <h2>1. Add your warm-up video</h2>
         <div id="o-vsrc"></div>
-        <div class="vwork" id="o-work"><div class="vplayer hidden" id="o-player"></div><div id="o-faults"></div></div>
+      </div>
+      <div class="panel">
+        <h2>2. The faults I saw</h2>
+        <p class="sub">Play your video and tap a fault every time you see it. Use − if you tap by mistake. A note box appears below for each fault you tap.</p>
+        <div class="vwork" id="o-work"><div class="vplayer hidden" id="o-player"></div><div class="tiles" id="o-faults"></div></div>
+        <div class="notes" id="o-notes"></div>
       </div>
 
       <div class="panel">
@@ -184,6 +224,18 @@
         <textarea id="o-plan" placeholder="e.g. Constraint: PVC press with the back against the wall so the head cannot push forward. Then thoracic mobility before overhead work for two weeks."></textarea>
         <label class="f" for="o-after">What happened next (add this after you have followed it up)</label>
         <textarea id="o-after"></textarea>
+      </div>
+
+      <div class="panel">
+        <h2>4. About the session</h2>
+        <div class="g2">
+          <div><label class="f" for="o-date">Date</label><input type="date" id="o-date" style="max-width:none"></div>
+          <div><label class="f" for="o-group">Class or group</label><input type="text" id="o-group" placeholder="e.g. 6pm class, 12 athletes"></div>
+        </div>
+        <label class="f">Warm-up I watched</label>
+        <div class="tags" id="o-type"></div>
+        <label class="f" for="o-stand">Where I stood to watch, and why</label>
+        <input type="text" id="o-stand" placeholder="e.g. Side of the room for crab walks, to see hip and shoulder extension">
       </div>
 
       <div class="row noprint">
@@ -266,22 +318,36 @@ function player(o) {
     }
     box.appendChild(screen);
   }
-  const src = $("o-vsrc"); src.innerHTML = ""; src.className = "vsrc noprint";
-  const pick = document.createElement("label"); pick.className = "btn ghost small"; pick.textContent = loc ? "Choose a different video" : "Add a video from my device";
+  // Step 1 · a big drop area so it is obvious the task starts with a video. Nothing is uploaded.
+  const src = $("o-vsrc"); src.innerHTML = "";
+  const has = !!(loc || o.link);
+  const drop = document.createElement("div"); drop.className = "drop" + (has ? " has" : "");
+  const msg = document.createElement("p");
+  msg.textContent = loc ? "Playing “" + loc.name + "” from your device. Watch it in step 2 as you count the faults."
+    : o.link ? "Your video link is ready. Watch it in step 2 as you count the faults."
+    : o.file ? "Last time you used “" + o.file + "” from your device. Choose it again to watch it here."
+    : "Choose the video of your warm-up from your phone or computer, or drag it here.";
+  const pick = document.createElement("label"); pick.className = "btn" + (has ? " ghost small" : ""); pick.textContent = has ? "Choose a different video" : "Choose video";
   const file = document.createElement("input"); file.type = "file"; file.accept = "video/*"; file.hidden = true;
-  file.onchange = () => {
-    const f = file.files && file.files[0]; if (!f) return;
+  const useFile = (f) => {
+    if (!f) return;
     if (vLocal[o.id]) URL.revokeObjectURL(vLocal[o.id].url);
-    vLocal[o.id] = { url: URL.createObjectURL(f), name: f.name }; o.file = f.name; changed(); player(o);
+    vLocal[o.id] = { url: URL.createObjectURL(f), name: f.name }; o.file = f.name; o.link = ""; changed(); player(o);
   };
+  file.onchange = () => useFile(file.files && file.files[0]);
   pick.appendChild(file);
-  const link = document.createElement("input"); link.type = "text"; link.placeholder = "…or paste a link (YouTube, Vimeo, Google Drive, Dropbox)"; link.value = o.link || "";
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f && f.type.startsWith("video/")) useFile(f); };
+  const or = document.createElement("div"); or.className = "or"; or.textContent = "or paste a link";
+  const link = document.createElement("input"); link.type = "text"; link.placeholder = "YouTube (unlisted), Vimeo, Google Drive or Dropbox link"; link.value = o.link || "";
   link.onchange = () => { o.link = link.value.trim(); if (vLocal[o.id]) { URL.revokeObjectURL(vLocal[o.id].url); delete vLocal[o.id]; } changed(); player(o); };
-  const note = document.createElement("span"); note.className = "note";
-  note.textContent = loc ? "Playing “" + loc.name + "” from your device. It is not uploaded, so choose it again next time you open this observation."
-    : o.file && !o.link ? "Last time you used “" + o.file + "” from your device — choose it again to watch it here."
-    : "Optional. Videos chosen from your device stay on your device — nothing is uploaded.";
-  src.append(pick, link, note);
+  const note = document.createElement("div"); note.className = "note";
+  note.textContent = "Your video stays on your device and is never uploaded. No video? You can still fill this in from memory straight after the session.";
+  const ic = document.createElement("div"); ic.className = "ic"; ic.textContent = "▶";
+  if (has) drop.append(msg, pick, or, link);
+  else drop.append(ic, msg, pick, or, link, note);
+  src.appendChild(drop);
 }
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -292,8 +358,10 @@ $("login-form").addEventListener("submit", async (e) => {
 $("l-link").addEventListener("click", async () => {
   const email = $("l-email").value.trim().toLowerCase();
   if (!email.includes("@")) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Type your email first."; return; }
-  await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, next: location.pathname + location.search }) }).catch(() => {});
+  // a failed send says so, instead of "on its way" (step 4C, 30 Nov 2026)
+  const sent = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, next: location.pathname + location.search }) }).then((r) => r.ok).catch(() => false);
+  if (!sent) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Something went wrong sending the link. Try again, or write to info@birdboxcoaching.com."; return; }
   $("l-msg").className = "msg ok"; $("l-msg").textContent = "If that email has a course, a login link is on its way. Tap it and you come straight back here.";
 });
 // The lesson opens this page in a new tab, so "back" saves, closes it, and the lesson is still underneath.
@@ -334,7 +402,7 @@ function list() {
   $("list-view").classList.remove("hidden"); $("edit-view").classList.add("hidden");
   $("count").textContent = doc.obs.length ? doc.obs.length + (doc.obs.length === 1 ? " observation" : " observations") : "";
   const box = $("obs-list"); box.innerHTML = "";
-  if (!doc.obs.length) { box.innerHTML = '<p class="sub" style="margin:0">No observations yet. After your next warm-up, press “New observation”.</p>'; return; }
+  if (!doc.obs.length) { box.innerHTML = '<p class="sub" style="margin:0">No observations yet. Film your next warm-up, then press “New observation”.</p>'; return; }
   [...doc.obs].sort((a, b) => (b.date || "").localeCompare(a.date || "")).forEach((o) => {
     const seen = FAULTS.filter(([k]) => (o.n[k] || 0) > 0).map(([, t]) => t);
     const d = document.createElement("div"); d.className = "obs";
@@ -374,18 +442,23 @@ function edit(o) {
     const el = $(id); el.value = o[k] || ""; el.oninput = el.onchange = () => { o[k] = el.value; changed(); };
   }
   tags("o-type", TYPES, o.type); tags("o-where", WHERE, o.where); tags("o-resp", RESP, o.resp);
-  const box = $("o-faults"); box.innerHTML = "";
+  // Tap a tile each time you see that fault while the video plays; − takes one off. All seven fit under the video.
+  const box = $("o-faults"), notes = $("o-notes"); box.innerHTML = ""; notes.innerHTML = "";
   for (const [k, t, sub] of FAULTS) {
-    const r = document.createElement("div"); r.className = "fault";
-    r.innerHTML = '<div class="t"><b></b><small></small></div>';
-    r.querySelector("b").textContent = t; r.querySelector("small").textContent = sub;
-    const w = document.createElement("div"); const lb = document.createElement("label"); lb.className = "f"; lb.style.margin = "0 0 4px"; lb.textContent = "Athletes";
-    const n = document.createElement("input"); n.type = "number"; n.min = 0; n.value = o.n[k] || 0;
-    n.oninput = () => { o.n[k] = Math.max(0, +n.value || 0); ta.classList.toggle("hidden", !o.n[k] && !o.note[k]); changed(); };
-    w.append(lb, n);
-    const ta = document.createElement("textarea"); ta.value = o.note[k] || ""; ta.placeholder = "What did you notice?"; ta.classList.toggle("hidden", !o.n[k] && !o.note[k]);
+    const tile = document.createElement("div"); tile.className = "tile"; tile.title = sub;
+    const hit = document.createElement("button"); hit.type = "button"; hit.className = "hit"; hit.setAttribute("aria-label", "Seen it: " + t);
+    const name = document.createElement("b"); name.textContent = t; const n = document.createElement("span"); hit.append(name, n);
+    const minus = document.createElement("button"); minus.type = "button"; minus.className = "minus"; minus.textContent = "−"; minus.setAttribute("aria-label", "Take one off: " + t);
+    tile.append(hit, minus); box.appendChild(tile);
+    const nt = document.createElement("div"); nt.className = "nt";
+    const lb = document.createElement("label"); lb.textContent = t;
+    const ta = document.createElement("textarea"); ta.value = o.note[k] || ""; ta.placeholder = "What did you notice? (optional)";
     ta.oninput = () => { o.note[k] = ta.value; changed(); };
-    r.append(w, ta); box.appendChild(r);
+    nt.append(lb, ta); notes.appendChild(nt);
+    const draw = () => { const c = o.n[k] || 0; n.textContent = c; tile.classList.toggle("seen", c > 0); nt.classList.toggle("hidden", !c && !o.note[k]); };
+    hit.onclick = () => { o.n[k] = (o.n[k] || 0) + 1; draw(); changed(); };
+    minus.onclick = () => { o.n[k] = Math.max(0, (o.n[k] || 0) - 1); draw(); changed(); };
+    draw();
   }
   player(o);
   const sel = $("o-fault");

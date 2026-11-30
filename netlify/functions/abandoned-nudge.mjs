@@ -14,6 +14,7 @@
 // offered to help, and that is exactly what dressing it up would
 // destroy.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -36,7 +37,7 @@ const WAIT_HOURS = 1;
 // weeks of people at once, which is worse than never writing at all.
 const GIVE_UP_AFTER_DAYS = 7;
 
-export default async () => {
+const __watched = async () => {
   const now = Date.now();
   const readyBefore = new Date(now - WAIT_HOURS * 3600 * 1000).toISOString();
   const tooOld = new Date(now - GIVE_UP_AFTER_DAYS * 86400 * 1000).toISOString();
@@ -210,3 +211,5 @@ function esc(s) {
 }
 
 export const config = { schedule: "@hourly" };
+
+export default watch("abandoned-nudge", __watched);

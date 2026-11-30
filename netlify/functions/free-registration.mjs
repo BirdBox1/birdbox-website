@@ -13,6 +13,7 @@
 // price recalculated server-side, so a page with the numbers edited
 // gets exactly the same answer as an honest one.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { priceWithDiscount } from "./validate-discount.mjs";
 import { withLocalPrice } from "../lib/local-price.mjs";
@@ -31,7 +32,7 @@ const WAIVER_VERSION = "2026-08-v1";
 const OFFICE = "info@birdboxcoaching.com";
 const FROM = process.env.ALERT_FROM || OFFICE;
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -271,3 +272,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("free-registration", __watched);

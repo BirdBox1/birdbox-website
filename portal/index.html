@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Coach Portal — BirdBox Coaching</title>
@@ -1069,7 +1070,7 @@
     <div class="panel">
       <h3>Password</h3>
       <p class="whenline" style="margin-bottom:0.9rem">
-        Change the password you sign in with. At least 12 characters.
+        Change the password you sign in with. At least 12 characters, with a small letter, a capital letter, a number and a symbol.
       </p>
       <a class="btn small" href="/portal/change-password/"
          style="display:inline-block;text-decoration:none">Change password</a>
@@ -4983,7 +4984,7 @@ async function reconcilePlanPayments() {
   if (!window.confirm("Check every due balance and monthly payment against Stripe, and record the ones that have been paid?\n\nNothing is charged or refunded. Safe to run more than once.")) return;
   const btn = $("reconcilebtn");
   btn.disabled = true;
-  const total = { checked: 0, recorded: 0, recorded_cents: 0, unpaid: 0, problems: [] };
+  const total = { checked: 0, recorded: 0, recorded_cents: 0, unpaid: 0, refs_fixed: 0, problems: [] };
   let after = null;
   try {
     for (let i = 0; i < 100; i++) {
@@ -4991,6 +4992,7 @@ async function reconcilePlanPayments() {
       const r = await callAdmin({ action: "reconcile_payments", after });
       total.checked += r.checked; total.recorded += r.recorded;
       total.recorded_cents += r.recorded_cents; total.unpaid += r.unpaid;
+      total.refs_fixed += r.refs_fixed || 0;
       total.problems.push(...(r.problems || []));
       if (r.done) break;
       after = r.next;
@@ -4998,7 +5000,8 @@ async function reconcilePlanPayments() {
     window.alert(
       `Checked ${total.checked} payment${total.checked === 1 ? "" : "s"} with Stripe.\n\n` +
       `${total.recorded} had been paid and are now recorded.\n` +
-      `${total.unpaid} ${total.unpaid === 1 ? "is" : "are"} not paid in Stripe.` +
+      `${total.unpaid} ${total.unpaid === 1 ? "is" : "are"} not paid in Stripe.\n` +
+      `${total.refs_fixed} paid ${total.refs_fixed === 1 ? "one was" : "ones were"} missing the Stripe reference refunds need, now saved.` +
       (total.problems.length ? `\n\nCould not check:\n${total.problems.slice(0, 10).join("\n")}` : "")
     );
     loadCourses();
@@ -12589,18 +12592,25 @@ async function saveCourse() {
       $("f-slug").value = usedSlug;
     }
 
+    // The coaches are saved separately: if that fails, say so rather than
+    // "Saved" (step 4C, 30 Nov 2026).
+    let coachProblem = "";
     if (editingCourse) {
-      await db.from("course_staff").delete().eq("course_id", course.id);
+      const { error: delErr } = await db.from("course_staff").delete().eq("course_id", course.id);
+      if (delErr) coachProblem = delErr.message;
     }
-    if (picked.length) {
+    if (picked.length && !coachProblem) {
       const rows = picked.map((p) => ({ course_id: course.id, ...p }));
       const { error: csErr } = await db.from("course_staff").insert(rows);
-      if (csErr) console.error("Coach assignment failed:", csErr);
+      if (csErr) { console.error("Coach assignment failed:", csErr); coachProblem = csErr.message; }
     }
+    const coachNote = coachProblem
+      ? `The course is saved, but its coaches could not be saved (${coachProblem}). Open the course again and pick the coaches.`
+      : "";
     if (editingCourse) {
       editingCourse = null;
-      msg.className = "msg";
-      msg.textContent = "Saved. The seminar maps and listings update straight away.";
+      msg.className = coachProblem ? "msg err" : "msg";
+      msg.textContent = coachNote || "Saved. The seminar maps and listings update straight away.";
       $("save").disabled = false;
       await loadCourses();
       return;
@@ -12612,6 +12622,7 @@ async function saveCourse() {
     $("created").classList.remove("hidden");
     $("form").classList.add("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (coachNote) alert(coachNote);
   } catch (err) {
     msg.className = "msg err";
     msg.textContent = err.message || "Could not create the course.";

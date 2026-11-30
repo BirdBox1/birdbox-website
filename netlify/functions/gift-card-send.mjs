@@ -5,10 +5,11 @@
 // for today are sent by the webhook straight after payment, so this
 // only ever picks up dated ones — or one whose first send failed.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db } from "../lib/directory.mjs";
 import { sendRecipientEmail } from "../lib/gift-cards.mjs";
 
-export default async () => {
+const __watched = async () => {
   const today = new Date().toISOString().slice(0, 10);
   const { data: due, error } = await db
     .from("gift_cards")
@@ -34,3 +35,5 @@ export default async () => {
 
 // 07:00 UTC — morning across Europe, the night before in the Americas.
 export const config = { schedule: "0 7 * * *" };
+
+export default watch("gift-card-send", __watched);

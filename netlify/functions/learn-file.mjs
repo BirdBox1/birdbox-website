@@ -1,3 +1,4 @@
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 // netlify/functions/learn-file.mjs
 //
 // Serves the HTML files of a course package from our own address.
@@ -17,7 +18,7 @@
 
 const BASE = (process.env.SUPABASE_URL || "https://yvdmazpxtpuvidlcifnq.supabase.co").replace(/\/+$/, "");
 
-export default async (req) => {
+const __watched = async (req) => {
   const url = new URL(req.url);
   const rest = url.pathname.replace(/^\/learn\/c\//, "");
 
@@ -54,3 +55,5 @@ export default async (req) => {
 };
 
 export const config = { path: "/learn/c/*.html" };
+
+export default watch("learn-file", __watched);

@@ -15,6 +15,7 @@
 // Only active staff can use it. The token is single-use and expires
 // with Supabase's normal link lifetime.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -39,7 +40,7 @@ const ORIGINS = [
   "https://warm-beijinho-9a5b1c.netlify.app",
 ];
 
-export default async (request) => {
+const __watched = async (request) => {
   const origin = request.headers.get("origin") || "";
   const cors = ORIGINS.includes(origin)
     ? {
@@ -94,3 +95,5 @@ function json(obj, status, headers = {}) {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
   });
 }
+
+export default watch("portal-switch", __watched);

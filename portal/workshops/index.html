@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workshops — BirdBox Coaching</title>
@@ -1660,19 +1661,23 @@ async function goLive() {
 
   // Put the requesting coach on it as lead, which is almost always
   // who is running it.
-  await db.from("course_staff").insert({
+  const { error: leadErr } = await db.from("course_staff").insert({
     course_id: course.id,
     staff_id: request.requested_by,
     role: "lead_coach",
   });
+  // said, not hidden (step 4C, 30 Nov 2026)
+  const leadNote = leadErr
+    ? `The coach who asked could NOT be added as lead coach (${leadErr.message}): add them in the portal. `
+    : "";
 
   await saveRequest({ status: "live", course_id: course.id,
                      latitude: lat, longitude: lng },
-    priceCents
+    leadNote + (priceCents
       ? `Course created as a draft at ${currency} ${(priceCents / 100).toFixed(0)}. ` +
         "Open it in the portal to check it and publish."
       : `Course created as a draft with NO PRICE SET (${currency} 0). ` +
-        "Set the price in the portal before publishing.");
+        "Set the price in the portal before publishing."));
 
   if (!request.host_email) {
     $("r-host-note").className = "whenline bad";

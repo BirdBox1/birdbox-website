@@ -18,6 +18,7 @@
 // One row per brand and email (unique index). Someone already on that
 // brand's list is told thanks and nothing changes.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -30,7 +31,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 // brevo-sync knows these; anything else counts as the home page
 const BRANDS = new Set(["tgc", "tcc"]);
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   let body;
@@ -65,3 +66,5 @@ function json(obj, status = 200) {
     status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
+
+export default watch("newsletter-signup", __watched);

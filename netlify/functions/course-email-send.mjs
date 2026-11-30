@@ -17,6 +17,7 @@
 // two. The RLS policy on course_emails says the same thing, so this
 // check and the database agree.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -61,7 +62,7 @@ export const BRAND_LOGO = {
   twc: { file: "twc.png", alt: "The Weightlifting Course" },
 };
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
@@ -759,3 +760,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("course-email-send", __watched);

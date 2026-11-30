@@ -8,6 +8,7 @@
 // discount_codes table has no public read policy — if it did, anyone
 // could list every live code.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { localDiscountPercent } from "../lib/local-price.mjs";
 
@@ -38,7 +39,7 @@ const MEDIA_EMAILS = ["sarah@birdboxcoaching.com"];
 const EARLY_BIRD_DAYS = 28;
 const EARLY_BIRD_PERCENT = 10;
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -422,3 +423,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("host-email", __watched);

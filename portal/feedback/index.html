@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feedback — BirdBox Coaching</title>
@@ -108,6 +109,15 @@
   .notes .n:last-child{margin-bottom:0}
   .notes .a{font-size:0.75rem;color:var(--muted);font-weight:650}
   .notes .b{white-space:pre-wrap}
+  .notes .a{display:flex;justify-content:space-between;align-items:center;gap:0.5rem}
+  .notes .ed{background:none;border:0;padding:0;color:var(--muted);font:inherit;
+    font-size:0.75rem;text-decoration:underline;cursor:pointer}
+  .notes .ed:hover{color:var(--ink,#111)}
+  .notes textarea{width:100%;min-height:7rem;font:inherit;font-size:0.88rem;padding:0.5rem;
+    border:1px solid var(--rule);border-radius:4px;box-sizing:border-box;resize:vertical}
+  .notes:has(textarea){max-height:none}
+  .notes .row{display:flex;gap:0.5rem;align-items:center;margin-top:0.4rem;flex-wrap:wrap}
+  .notes .row .m{font-size:0.8rem;color:var(--bad)}
 
   .msg{font-size:0.85rem;margin-top:0.9rem;min-height:1.2em}
   .msg.err{color:var(--bad)}
@@ -123,6 +133,16 @@
     animation:sp 0.7s linear infinite;vertical-align:-2px}
   @keyframes sp{to{transform:rotate(360deg)}}
   .hidden{display:none!important}
+  .files{display:flex;flex-direction:column;gap:0.35rem;margin:0.2rem 0 0.6rem}
+  .files .f{display:flex;align-items:center;gap:0.6rem;font-size:0.86rem;background:#fbfaf8;
+    border:1px solid var(--rule);border-radius:5px;padding:0.4rem 0.6rem}
+  .files .f .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .files .f .sz{color:var(--muted);font-size:0.78rem}
+  .files .f button{background:none;border:0;color:var(--muted);text-decoration:underline;
+    cursor:pointer;font:inherit;font-size:0.78rem;padding:0}
+  .files .none{color:var(--muted);font-size:0.85rem}
+  label.btn{display:inline-block;width:auto}
+  label.btn input[type=file]{display:none}
 </style>
   <script type="module" src="/portal/menu.js"></script>
 <link rel="icon" href="/favicon-birdbox.ico" sizes="any">
@@ -153,6 +173,15 @@
     <h1 id="c-title"></h1>
     <p class="sub" id="c-meta"></p>
     <p class="counts" id="c-counts"></p>
+
+    <div class="panel" id="allfilespanel">
+      <h3>Attach to every email</h3>
+      <p class="lim-note" style="margin:0 0 0.6rem">For the group photo, or anything everyone on this course should get. Up to 10 MB a file.</p>
+      <div class="files" id="all-files"></div>
+      <label class="btn ghost small">Add a file<input type="file" id="all-add" multiple></label>
+      <p class="msg" id="all-msg"></p>
+    </div>
+
     <div id="peoplelist"></div>
 
     <div class="sticky">
@@ -212,6 +241,14 @@
           <span class="hint">edit freely — this is exactly what gets sent, nothing is added</span>
         </label>
         <textarea id="d-body"></textarea>
+      </div>
+
+      <div class="field">
+        <label>Attachments <span class="hint">just for this person, up to 10 MB a file</span></label>
+        <div class="files" id="p-files"></div>
+        <label class="btn ghost small" id="p-add-btn">Attach a file<input type="file" id="p-add" multiple></label>
+        <p class="hint" id="p-files-all" style="margin:0.5rem 0 0"></p>
+        <p class="msg" id="p-files-msg" style="margin-top:0.4rem"></p>
       </div>
 
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
@@ -619,6 +656,10 @@ async function openCourse(c) {
     noteCount[n.registration_id] = (noteCount[n.registration_id] || 0) + 1;
   }
 
+  await loadAttachments();
+  $("all-msg").textContent = "";
+  renderAllFiles();
+
   renderPeople(noteCount);
 }
 
@@ -774,26 +815,19 @@ async function openDraft(reg) {
   }
 
   const { data: notes } = await db.from("participant_notes")
-    .select("body, created_at, staff ( full_name )")
+    .select("id, body, created_at, updated_at, staff ( full_name )")
     .eq("registration_id", reg.id)
     .order("created_at");
+
+  current = { reg, draft: drafts[reg.id] || null, notes: notes || [] };
 
   const box = $("p-notes");
   box.innerHTML = "";
   if (!notes || !notes.length) {
     box.innerHTML = '<p style="margin:0;color:var(--muted)">Nothing written for this participant.</p>';
   } else {
-    for (const n of notes) {
-      const el = document.createElement("div");
-      el.className = "n";
-      el.innerHTML = '<div class="a"></div><div class="b"></div>';
-      el.querySelector(".a").textContent = n.staff?.full_name || "Coach";
-      el.querySelector(".b").textContent = n.body;
-      box.append(el);
-    }
+    for (const n of notes) box.append(noteEl(n));
   }
-
-  current = { reg, draft: drafts[reg.id] || null, notes: notes || [] };
 
   renderLimitations(reg);
 
@@ -809,6 +843,201 @@ async function openDraft(reg) {
   }
 
   renderDraft();
+  $("p-files-msg").textContent = "";
+  renderMyFiles();
+}
+
+/* ---------------- attachments ---------------- */
+
+// Files that go with the feedback emails (Mel, 23 Nov 2026): for the
+// whole course (the group photo) or for one participant. Sent by
+// feedback-send.mjs; kept in the private feedback-attachments bucket.
+const MAX_FILE = 10 * 1048576;
+let attachments = [];
+
+async function loadAttachments() {
+  const { data, error } = await db.from("feedback_attachments")
+    .select("id, registration_id, path, file_name, size_bytes")
+    .eq("course_id", course.id)
+    .order("created_at");
+  if (error) console.error("Attachments:", error.message);
+  attachments = data || [];
+}
+
+const fmtSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+
+function fileList(box, rows, canRemove, onChange, msgEl) {
+  box.innerHTML = "";
+  if (!rows.length) {
+    box.innerHTML = '<span class="none">No files attached.</span>';
+    return;
+  }
+  for (const a of rows) {
+    const el = document.createElement("div");
+    el.className = "f";
+    el.innerHTML = '<span class="nm"></span><span class="sz"></span>';
+    el.querySelector(".nm").textContent = a.file_name;
+    el.querySelector(".sz").textContent = a.size_bytes ? fmtSize(a.size_bytes) : "";
+    const view = document.createElement("button");
+    view.type = "button"; view.textContent = "View";
+    view.addEventListener("click", async () => {
+      const w = window.open("", "_blank");
+      const { data } = await db.storage.from("feedback-attachments").createSignedUrl(a.path, 600);
+      if (data?.signedUrl && w) w.location.href = data.signedUrl;
+      else if (w) w.close();
+    });
+    el.append(view);
+    if (canRemove) {
+      const rm = document.createElement("button");
+      rm.type = "button"; rm.textContent = "Remove";
+      rm.addEventListener("click", async () => {
+        if (!window.confirm(`Remove ${a.file_name}?`)) return;
+        const { error } = await db.from("feedback_attachments").delete().eq("id", a.id);
+        if (error) { msgEl.className = "msg err"; msgEl.textContent = "Could not remove: " + error.message; return; }
+        await db.storage.from("feedback-attachments").remove([a.path]);
+        attachments = attachments.filter((x) => x.id !== a.id);
+        msgEl.className = "msg"; msgEl.textContent = "";
+        onChange();
+      });
+      el.append(rm);
+    }
+    box.append(el);
+  }
+}
+
+async function addFiles(input, regId, msgEl, onChange) {
+  const chosen = [...input.files];
+  input.value = "";
+  if (!chosen.length) return;
+  msgEl.className = "msg";
+  const problems = [];
+  for (const f of chosen) {
+    if (f.size > MAX_FILE) { problems.push(`${f.name} is ${fmtSize(f.size)}; the limit is 10 MB.`); continue; }
+    msgEl.textContent = `Uploading ${f.name}…`;
+    const safe = f.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
+    const path = `${course.id}/${regId || "all"}/${crypto.randomUUID()}-${safe}`;
+    const up = await db.storage.from("feedback-attachments")
+      .upload(path, f, { contentType: f.type || "application/octet-stream" });
+    if (up.error) { problems.push(`${f.name}: ${up.error.message}`); continue; }
+    const { data, error } = await db.from("feedback_attachments").insert({
+      course_id: course.id, registration_id: regId || null, path,
+      file_name: f.name, mime_type: f.type || null, size_bytes: f.size, added_by: me.id,
+    }).select("id, registration_id, path, file_name, size_bytes").single();
+    if (error) {
+      await db.storage.from("feedback-attachments").remove([path]);
+      problems.push(`${f.name}: ${error.message}`);
+      continue;
+    }
+    attachments.push(data);
+  }
+  msgEl.className = problems.length ? "msg err" : "msg ok";
+  msgEl.textContent = problems.length ? problems.join(" ") : "Attached.";
+  onChange();
+}
+
+function renderAllFiles() {
+  const rows = attachments.filter((a) => !a.registration_id);
+  fileList($("all-files"), rows, true, renderAllFiles, $("all-msg"));
+  const sent = Object.values(drafts).filter((d) => d.status === "sent").length;
+  if (sent && rows.length) {
+    $("all-msg").className = "msg";
+    $("all-msg").textContent ||= `${sent} email${sent === 1 ? " has" : "s have"} already gone without these; they go on the rest.`;
+  }
+}
+
+function renderMyFiles() {
+  if (!current) return;
+  const sent = current.draft?.status === "sent";
+  const mine = attachments.filter((a) => a.registration_id === current.reg.id);
+  fileList($("p-files"), mine, !sent, renderMyFiles, $("p-files-msg"));
+  $("p-add-btn").classList.toggle("hidden", sent);
+  const all = attachments.filter((a) => !a.registration_id).map((a) => a.file_name);
+  // Once sent, say nothing: a course-wide file may have been added after.
+  $("p-files-all").textContent = all.length && !sent
+    ? "Also going with it, for everyone: " + all.join(", ")
+    : "";
+}
+
+$("all-add").addEventListener("change", (e) => addFiles(e.target, null, $("all-msg"), renderAllFiles));
+$("p-add").addEventListener("change", (e) => addFiles(e.target, current?.reg.id, $("p-files-msg"), renderMyFiles));
+
+/* ---------------- editing a note here ---------------- */
+
+// Coaches can fix a note on this step instead of going back to the
+// participants list (Mel, 23 Nov 2026). Only the lead coach and admins
+// reach this page, and both may edit any note on the course. Once the
+// email has been sent the notes are left as they were.
+function noteEl(n) {
+  const el = document.createElement("div");
+  el.className = "n";
+  el.innerHTML = '<div class="a"><span></span></div><div class="b"></div>';
+  el.querySelector(".a span").textContent = n.staff?.full_name || "Coach";
+  el.querySelector(".b").textContent = n.body;
+  if (current.draft?.status !== "sent") {
+    const ed = document.createElement("button");
+    ed.type = "button";
+    ed.className = "ed";
+    ed.textContent = "Edit";
+    ed.addEventListener("click", () => editNote(el, n));
+    el.querySelector(".a").append(ed);
+  }
+  return el;
+}
+
+function editNote(el, n) {
+  const b = el.querySelector(".b");
+  const ed = el.querySelector(".ed");
+  if (ed) ed.classList.add("hidden");
+  b.innerHTML = '<textarea></textarea><div class="row">' +
+    '<button class="btn small" type="button" data-k="save">Save note</button>' +
+    '<button class="btn ghost small" type="button" data-k="cancel">Cancel</button>' +
+    '<span class="m"></span></div>';
+  const ta = b.querySelector("textarea");
+  const m = b.querySelector(".m");
+  ta.value = n.body;
+  ta.focus();
+
+  const done = () => {
+    b.textContent = n.body;
+    if (ed) ed.classList.remove("hidden");
+  };
+  b.querySelector('[data-k="cancel"]').addEventListener("click", done);
+  b.querySelector('[data-k="save"]').addEventListener("click", async (e) => {
+    const next = ta.value.trim();
+    if (!next) { m.textContent = "A note cannot be empty."; return; }
+    if (next === n.body) { done(); return; }
+    e.target.disabled = true;
+    m.textContent = "";
+    // Only if nobody has changed it since it was loaded, so a colleague's
+    // edit on the participants list is never overwritten unseen.
+    let q = db.from("participant_notes")
+      .update({ body: next, updated_at: new Date().toISOString() })
+      .eq("id", n.id);
+    q = n.updated_at ? q.eq("updated_at", n.updated_at) : q.is("updated_at", null);
+    const { data, error } = await q.select("body, updated_at").maybeSingle();
+    e.target.disabled = false;
+    if (error) { m.textContent = "Could not save: " + error.message; return; }
+    if (!data) {
+      const { data: now } = await db.from("participant_notes")
+        .select("body, updated_at").eq("id", n.id).maybeSingle();
+      if (now) { n.body = now.body; n.updated_at = now.updated_at; ta.value = now.body; }
+      m.textContent = now
+        ? "Someone else changed this note just now. Their version is shown; edit again and save."
+        : "This note has been deleted.";
+      return;
+    }
+    n.body = data.body;
+    n.updated_at = data.updated_at;
+    done();
+    if (current.draft?.body && current.draft.status !== "sent") {
+      $("gen-msg").className = "msg";
+      $("gen-msg").textContent =
+        "Note saved. The draft below was written before this change — rewrite it from the notes to include it.";
+    } else {
+      $("gen-msg").className = "msg ok";
+      $("gen-msg").textContent = "Note saved.";
+    }
+  });
 }
 
 /* ---------------- limitations ---------------- */

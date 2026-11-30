@@ -21,6 +21,7 @@
 // certificate from the online course after the exam, and no feedback
 // email is written for it.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -45,7 +46,7 @@ const LANGUAGE_NAMES = {
 
 const US_CURRENCIES = ["USD", "CAD"];
 
-export default async (req) => {
+const __watched = async (req) => {
   // Everything below runs after the reply has gone back, so any
   // failure has to be recorded in the draft row rather than returned.
   let registrationId = null;
@@ -563,3 +564,5 @@ function greetingFor(timezone) {
   if (hour < 18) return "Good afternoon";
   return "Good evening";
 }
+
+export default watch("feedback-draft-background", __watched);

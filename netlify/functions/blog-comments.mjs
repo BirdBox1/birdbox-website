@@ -19,6 +19,7 @@
 // what they type; staff show as BirdBox coach, the post's writer as Author.
 // Members cannot post links (adverts), and no one more than 10 an hour.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, sendMail, esc, SITE_URL } from "../lib/directory.mjs";
 import { knownToBirdBox } from "../lib/known.mjs";
 import { lockedName } from "../lib/learn-pass.mjs";
@@ -33,7 +34,7 @@ async function staffOf(user) {
   return data || null;
 }
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
   const email = String(user.email || "").toLowerCase();
@@ -169,3 +170,5 @@ async function moderate(user, id, hide) {
   if (!hide) await db.from("blog_comment_reports").delete().eq("comment_id", id);
   return json({ ok: true });
 }
+
+export default watch("blog-comments", __watched);

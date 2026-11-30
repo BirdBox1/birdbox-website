@@ -18,6 +18,7 @@
 //   book              { kind, starts_at, mentorship_id? , mentee_name?, mentee_email?, note? }
 //   update_booking    { id, status?, starts_at?, record?, transcribe?, cancel_reason? }
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { canUseMentor } from "../../portal/mentor/access.js";
 import { openSlots, clashes, DEFAULT_SETTINGS, zonedToUtc, mondayOf, addDays, utcToZoned } from "../../portal/mentor/slots.js";
@@ -37,7 +38,7 @@ async function settingsFor(id) {
 const TZ_OK = (tz) => { try { new Intl.DateTimeFormat("en-GB", { timeZone: tz }); return true; } catch { return false; } };
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 
-export default async (req) => {
+const __watched = async (req) => {
   const me = await whoIs(req);
   if (!me) return json({ error: "Please sign in again." }, 401);
   if (!canUseMentor(me)) return json({ error: "The mentor portal isn't open yet." }, 403);
@@ -180,3 +181,5 @@ export default async (req) => {
     return json({ error: "Something went wrong. Please try again." }, 500);
   }
 };
+
+export default watch("mentor-calendar", __watched);

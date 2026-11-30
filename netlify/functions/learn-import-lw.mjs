@@ -16,6 +16,7 @@
 //      so a big course never times out. Running it again is safe: people
 //      already enrolled are left as they are.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -112,7 +113,7 @@ async function courseMap() {
   return map;
 }
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const t = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
@@ -201,3 +202,5 @@ export default async (req) => {
     return json({ error: String((err && err.message) || err) }, 500);
   }
 };
+
+export default watch("learn-import-lw", __watched);

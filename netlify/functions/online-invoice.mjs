@@ -43,6 +43,7 @@
 // or the name and address on their card payment), at the full online
 // price less the discount, and is linked back to the registration.
 
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
@@ -61,7 +62,7 @@ const ALERT_EMAIL = "info@birdboxcoaching.com";
 const REPLY_TO = "info@birdboxcoaching.com";
 const LMS_URL = "https://www.birdboxacademy.com";
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -563,6 +564,12 @@ export async function onOnlineInvoicePaid(invoice) {
   if (error) throw new Error("online_invoices: " + error.message);
   if (!row) {
     console.warn("Paid online invoice has no row", { id, invoice: invoice.id });
+    // Paid, but the invoice was removed from the portal, so no course was
+    // given (step 4C, 30 Nov 2026).
+    await alert("Payment for a removed online course invoice",
+      `${invoice.customer_email || "Someone"} paid ${((invoice.amount_paid ?? invoice.total ?? 0) / 100).toFixed(2)} ${String(invoice.currency || "").toUpperCase()} ` +
+      `on Stripe invoice ${invoice.number || invoice.id}, but that invoice is no longer in the portal, so they have not been given the course.\n\n` +
+      `Enrol them by hand or refund the payment in Stripe.`);
     return;
   }
   if (row.learnworlds_status === "enrolled") return;
@@ -807,3 +814,5 @@ async function ourCourses() {
   }
   return out;
 }
+
+export default watch("online-invoice", __watched);
