@@ -465,6 +465,15 @@ async function cancel({ courseId, reason }, me) {
   const problems = [];
 
   for (const person of plan) {
+    // What really happened for this person, so their email, the host's
+    // and the coaches' say only what is true (step 4C, 30 Nov 2026):
+    // before, a refund that failed or could not be made still read
+    // "has been refunded".
+    person.refundedNow = 0;
+    person.owedCents = person.stuckCents || 0;
+    if (person.stuckCents) {
+      problems.push(`${person.name}: ${formatMoney(person.stuckCents, person.currency)} was taken but has no Stripe payment reference, so it was not refunded. Refund it by hand.`);
+    }
     // ---- refund what was taken ----------------------------
     for (const paymentId of person.refundIds) {
       const { data: pay } = await supabase
@@ -493,9 +502,11 @@ async function cancel({ courseId, reason }, me) {
         }).eq("id", pay.id);
 
         refunded += pay.amount_cents;
+        person.refundedNow += pay.amount_cents;
       } catch (err) {
         console.error("Refund failed for", person.name, err.message);
-        problems.push(`${person.name}: ${err.message}`);
+        problems.push(`${person.name}: the refund of ${formatMoney(pay.amount_cents, person.currency)} failed (${err.message}). Refund it by hand.`);
+        person.owedCents += pay.amount_cents || 0;
       }
     }
 
@@ -507,7 +518,7 @@ async function cancel({ courseId, reason }, me) {
 
     await supabase
       .from("registrations")
-      .update({ status: "cancelled", payment_status: person.refundCents ? "refunded" : "pending" })
+      .update({ status: "cancelled", payment_status: person.refundedNow && !person.owedCents ? "refunded" : "pending" })
       .eq("id", person.registration_id);
   }
 
@@ -517,9 +528,14 @@ async function cancel({ courseId, reason }, me) {
 
   for (const person of plan) {
     if (!person.email) continue;
-    const money = person.refundCents
-      ? `${formatMoney(person.refundCents, person.currency)} has been refunded to the card you paid with. It usually appears within five to ten working days.`
-      : "Nothing was taken from your card, so there is nothing to refund.";
+    const back = person.refundedNow
+      ? `${formatMoney(person.refundedNow, person.currency)} has been refunded to the card you paid with. It usually appears within five to ten working days.`
+      : "";
+    const owed = person.owedCents
+      ? `${person.refundedNow ? "The other " : ""}${formatMoney(person.owedCents, person.currency)} could not be refunded automatically, so we are refunding it by hand. It will reach you within the next few days.`
+      : "";
+    const money = [back, owed].filter(Boolean).join("\n\n")
+      || "Nothing was taken from your card, so there is nothing to refund.";
 
     const ok = await send({
       to: person.email,
@@ -560,6 +576,17 @@ ${OFFICE}`,
     }
   }
 
+  const anyOwed = plan.some((p) => p.owedCents > 0);
+  if (problems.length) {
+    await send({
+      to: OFFICE,
+      subject: `To do after cancelling ${course.title}`,
+      text: `${course.title} was cancelled by ${me.full_name}. These did not go through and need doing by hand:\n\n` +
+        problems.map((p) => "- " + p).join("\n") + `\n\n${SITE_URL}/portal/`,
+      brand: course.brand,
+    });
+  }
+
   // ---- and the coaches ------------------------------------
   const { data: staffRows } = await supabase
     .from("course_staff")
@@ -577,7 +604,7 @@ ${OFFICE}`,
 
 ${course.title} on ${when} has been cancelled by ${me.full_name}.
 
-${plan.length} participant${plan.length === 1 ? " has" : "s have"} been emailed and refunded, and the host has been told.
+${plan.length} participant${plan.length === 1 ? " has" : "s have"} been emailed${anyOwed ? ", and refunds are being made" : " and refunded"}, and the host has been told.
 
 If you had travel booked for this one, sort it out now rather than later, and put anything you cannot recover on your next invoice.
 
@@ -601,7 +628,9 @@ Following our conversation, this is to confirm that ${course.title}, due to run 
 
 ${reason ? reason + "\n\n" : `As discussed, registrations did not reach the point where we could cover bringing a coach out to you.\n\n`}WHAT HAS BEEN DONE
 
-${plan.length} participant${plan.length === 1 ? " has" : "s have"} been emailed and refunded in full. Nobody is out of pocket and nobody will arrive on the day. You do not need to contact anyone.
+${plan.length} participant${plan.length === 1 ? " has" : "s have"} been emailed ${anyOwed
+  ? "and we are refunding everyone in full. Nobody"
+  : "and refunded in full. Nobody is out of pocket and nobody"} will arrive on the day. You do not need to contact anyone.
 
 The registration page has been taken down.
 
