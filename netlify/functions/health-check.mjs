@@ -268,7 +268,7 @@ const __watched = async () => {
   // 8. Server functions -----------------------------------------------------
   // Every function records its crashes and server errors (lib/watch.mjs).
   // The last hour's, grouped by function.
-  await run("Server functions (crashes and server errors)", async (fail) => {
+  await run("Errors (server functions and visitors' browsers)", async (fail) => {
     const { data } = await db.from("function_errors").select("fn, status, message, path, at")
       .gte("at", ago(HOUR)).order("at", { ascending: false }).limit(500);
     // grouped by function and by what went wrong
