@@ -64,7 +64,7 @@ async function onlineL1(email) {
 // Their Level 1 live seminar registrations, attended or not
 async function liveL1(email) {
   const { data } = await db.from("registrations")
-    .select("id, first_name, last_name, attended, status, discount_code, created_at, courses(brand, type, level)")
+    .select("id, first_name, last_name, attended, status, discount_code, created_at, courses!registrations_course_id_fkey(brand, type, level)")
     .ilike("email", like(email)).order("created_at", { ascending: false });
   return (data || []).filter((r) => r.courses && r.courses.type === "live_seminar" && isL1(r.courses.level));
 }
