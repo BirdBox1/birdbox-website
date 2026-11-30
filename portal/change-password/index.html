@@ -51,7 +51,7 @@
 
 <div class="box">
   <h1>Change your password</h1>
-  <p class="sub">Enter the password you have now, then choose a new one. At least 12 characters.</p>
+  <p class="sub">Enter the password you have now, then choose a new one. At least 12 characters, with a small letter, a capital letter, a number and a symbol.</p>
 
   <div class="field">
     <label for="email">Email</label>
@@ -110,8 +110,8 @@ async function change() {
   if (!current) {
     msg.className = "msg err"; msg.textContent = "Enter the password you have now."; return;
   }
-  if (next.length < 12) {
-    msg.className = "msg err"; msg.textContent = "The new password needs at least 12 characters."; return;
+  if ((p => (p.length < 12 || !/[a-z]/.test(p) || !/[A-Z]/.test(p) || !/[0-9]/.test(p) || !/[^A-Za-z0-9]/.test(p)))(next)) {
+    msg.className = "msg err"; msg.textContent = "The new password needs at least 12 characters, with a small letter, a capital letter, a number and a symbol (for example ! or #)."; return;
   }
   if (next !== again) {
     msg.className = "msg err"; msg.textContent = "The two new passwords do not match."; return;
