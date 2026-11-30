@@ -15,6 +15,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -520,7 +521,7 @@ export async function sendLeadToMeta(req, context, info) {
 
 // ---------------------------------------------------------------- handler
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -699,3 +700,5 @@ function json(obj, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("quiz-submit", __watched);

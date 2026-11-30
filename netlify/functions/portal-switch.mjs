@@ -16,6 +16,7 @@
 // with Supabase's normal link lifetime.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -39,7 +40,7 @@ const ORIGINS = [
   "https://warm-beijinho-9a5b1c.netlify.app",
 ];
 
-export default async (request) => {
+const __watched = async (request) => {
   const origin = request.headers.get("origin") || "";
   const cors = ORIGINS.includes(origin)
     ? {
@@ -94,3 +95,5 @@ function json(obj, status, headers = {}) {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
   });
 }
+
+export default watch("portal-switch", __watched);

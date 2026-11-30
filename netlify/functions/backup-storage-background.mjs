@@ -19,6 +19,7 @@
 //   ?key=<BACKUP_TOKEN>  needed when calling by hand
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -169,7 +170,7 @@ async function sendReport(subject, text) {
   return true;
 }
 
-export default async (request) => {
+const __watched = async (request) => {
   const url = new URL(request.url);
   const byHand = url.searchParams.has("key");
   if (byHand && url.searchParams.get("key") !== process.env.BACKUP_TOKEN) {
@@ -259,3 +260,5 @@ export default async (request) => {
 export const config = {
   schedule: "0 3 * * *",
 };
+
+export default watch("backup-storage-background", __watched);

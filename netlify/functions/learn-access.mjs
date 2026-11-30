@@ -33,6 +33,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { knownToBirdBox } from "../lib/known.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -50,7 +51,7 @@ const ok = () => new Response(JSON.stringify({ ok: true }), {
 // script cannot fill our login list or our email quota.
 const PER_IP_HOUR = 30;
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   let body = {};
@@ -294,3 +295,5 @@ ${origin}/learn/`;
     console.error("Could not send the no-offer note to", to, err.message);
   }
 }
+
+export default watch("learn-access", __watched);

@@ -11,6 +11,7 @@
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { hoodieOfferOn } from "../lib/hoodie.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -32,7 +33,7 @@ const BRAND = {
 // Manuals exist for these brands at level 1 only, for now.
 const HAS_MANUAL = ["tcc", "tgc"];
 
-export default async (req) => {
+const __watched = async (req) => {
   try {
     const url = new URL(req.url);
     const sessionId = url.searchParams.get("session_id");
@@ -196,3 +197,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("registration-summary", __watched);

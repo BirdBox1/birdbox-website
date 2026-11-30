@@ -34,6 +34,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import {
   db, json, OFFICE, SITE_URL, PROFILE_FIELDS, qualificationsFor, statusOf, sendMail, esc,
 } from "../lib/directory.mjs";
+import { watch } from "../lib/watch.mjs";
 
 // Stricter than elsewhere: the address is used in a database filter, so
 // quotes, commas and brackets are not allowed in it.
@@ -53,7 +54,7 @@ const LOOKING_FOR = {
 const LINK_RE = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|ai|app|info|biz|me|ly|gg|link|site|online|store|shop)\b|[^@\s]+@[^@\s]+\.[a-z]{2,})/i;
 const SALES_RE = /\b(seo|search engine|backlinks?|guest post|web ?design|website (design|redesign|development)|marketing agency|digital marketing|lead gen|more leads|more clients|grow your (business|gym|following|instagram)|followers|social media (management|growth)|ad spend|facebook ads|google ads|book a (call|demo)|calendly|partnership opportunit|sponsor|affiliate program|white ?label|software|app for (coaches|gyms)|crypto|bitcoin|forex|investment opportunit|loan|whatsapp me|dm me|limited offer|free trial|ranking|rank on google)\b/i;
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method === "GET") return report(req);
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
   const b = await req.json().catch(() => ({}));
@@ -279,3 +280,5 @@ div{max-width:440px;border:1px solid #342F31;background:#1C1719;padding:28px}h1{
   }
   return page("Thanks, reported", "We have blocked that sender. Anything else they send through the directory comes to us, not you.");
 }
+
+export default watch("directory-contact", __watched);

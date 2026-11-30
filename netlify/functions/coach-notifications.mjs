@@ -14,6 +14,7 @@
 // registrations hears nothing at all.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -37,7 +38,7 @@ const PRECOURSE_OPEN_DAYS = 6;
 const MONDAY = 1;
 const WEDNESDAY = 3;
 
-export default async () => {
+const __watched = async () => {
   try {
     const now = new Date();
 
@@ -433,3 +434,5 @@ function done(note) {
 
 // 08:00 UTC — 09:00 in Berlin, 08:00 in Dublin.
 export const config = { schedule: "0 8 * * *" };
+
+export default watch("coach-notifications", __watched);

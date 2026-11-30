@@ -24,6 +24,7 @@ import { createClient } from "@supabase/supabase-js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { directoryInvite, certificateSavedNote } from "../lib/directory.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -201,7 +202,7 @@ Worth saving somewhere you will find it. If you lose it again, just ask.
   });
 }
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -843,3 +844,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("certificates-send", __watched);

@@ -12,12 +12,13 @@
 
 import { db, PROFILE_FIELDS } from "../lib/directory.mjs";
 import { emailCoach, coachesContacted, holdQueued, SPREAD_LIMIT } from "./directory-contact.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const LOOKING_FOR = {
   personal: "Coaching for myself", online: "Online coaching", join: "Joining a gym", other: "Something else",
 };
 
-export default async () => {
+const __watched = async () => {
   const now = new Date().toISOString();
   const dayAgo = new Date(Date.now() - 86400e3).toISOString();
   const { data: due, error } = await db.from("directory_contact_requests")
@@ -67,3 +68,5 @@ export default async () => {
 };
 
 export const config = { schedule: "*/5 * * * *" };
+
+export default watch("directory-contact-send", __watched);

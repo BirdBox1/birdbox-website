@@ -25,6 +25,7 @@
 // in the same language.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -43,7 +44,7 @@ const LANGUAGE_NAMES = {
   af: "Afrikaans", ar: "Arabic",
 };
 
-export default async (req) => {
+const __watched = async (req) => {
   let registrationId = null;
 
   try {
@@ -291,3 +292,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("feedback-translate-background", __watched);

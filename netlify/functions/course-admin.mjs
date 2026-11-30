@@ -12,6 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { sendConfirmation, recordInstalmentPaid, invoiceIntent } from "./stripe-webhook.mjs";
 import { secondHost } from "./course-email-send.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -26,7 +27,7 @@ const SITE_URL = (process.env.SITE_URL || "https://warm-beijinho-9a5b1c.netlify.
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -1305,3 +1306,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("course-admin", __watched);

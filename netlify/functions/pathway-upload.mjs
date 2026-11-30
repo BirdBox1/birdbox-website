@@ -14,10 +14,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { db, json, OFFICE } from "../lib/directory.mjs";
 import { BUCKET, UPLOADS } from "../lib/pathway.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const PER_DAY = 60;
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
   const b = await req.json().catch(() => ({}));
   const rule = UPLOADS[b.kind];
@@ -58,3 +59,5 @@ export default async (req) => {
     return json({ error: "The upload could not start. Try again, or paste a link instead." }, 500);
   }
 };
+
+export default watch("pathway-upload", __watched);

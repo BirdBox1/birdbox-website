@@ -23,6 +23,7 @@ import { createClient } from "@supabase/supabase-js";
 import { directoryInvite } from "../lib/directory.mjs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -44,7 +45,7 @@ const LAYOUT = {
   reference: { rightX: 2200,  baselineY: 1660, size: 22 },
 };
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -341,3 +342,5 @@ function json(body, status = 200) {
     status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
+
+export default watch("learn-certificate", __watched);

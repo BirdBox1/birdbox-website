@@ -17,6 +17,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { learnStartLink } from "./learnworlds.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -28,7 +29,7 @@ const json = (b, status = 200) => new Response(JSON.stringify(b), {
 });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const t = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
@@ -213,3 +214,5 @@ const TEXT = {
     p4: "Bei Fragen antworte einfach auf diese E-Mail.",
   },
 };
+
+export default watch("learn-migrate-invite", __watched);

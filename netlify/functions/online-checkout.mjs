@@ -67,6 +67,7 @@ import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
 import { findCard, applyCard, redeemCard } from "../lib/gift-cards.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -151,7 +152,7 @@ export function currencyForCountry(code) {
 
 const digits = (v) => String(v == null ? "" : v).replace(/\D/g, "");
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   try {
     if (req.method === "GET") {
       const params = new URL(req.url).searchParams;
@@ -1079,3 +1080,5 @@ function json(body, status = 200, extra = {}) {
     headers: { "Content-Type": "application/json", ...extra },
   });
 }
+
+export default watch("online-checkout", __watched);

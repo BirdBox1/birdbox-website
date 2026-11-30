@@ -21,6 +21,7 @@
 // and has to keep working independently of this.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -31,7 +32,7 @@ const supabase = createClient(
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHAINS = ["explorer", "builder", "refiner", "leader"];
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -119,3 +120,5 @@ function json(obj, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("quiz-consent", __watched);

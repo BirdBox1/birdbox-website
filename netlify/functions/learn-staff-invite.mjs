@@ -17,6 +17,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { learnStartLink } from "./learnworlds.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -29,7 +30,7 @@ const json = (b, status = 200) => new Response(JSON.stringify(b), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const token = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
@@ -144,3 +145,5 @@ BirdBox Coaching`;
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+export default watch("learn-staff-invite", __watched);

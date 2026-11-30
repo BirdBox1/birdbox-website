@@ -15,6 +15,7 @@
 // out from under the other.
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -24,7 +25,7 @@ const supabase = createClient(
 
 const BUCKET = "staff-documents";
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
@@ -133,3 +134,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("document-share", __watched);

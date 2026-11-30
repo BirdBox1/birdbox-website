@@ -34,6 +34,7 @@ import { db, json, userFrom } from "../lib/directory.mjs";
 import { knownToBirdBox } from "../lib/known.mjs";
 import { BRANDS, discountsFor, lockedName, makePass, passUsed, PASS_PERCENT } from "../lib/learn-pass.mjs";
 import { shopFor } from "../lib/programming-shop.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const RETURN_URL = "https://www.birdboxcoaching.com/learn/#programming";
@@ -51,7 +52,7 @@ const TIER = {
   7: "Block with feedback",
 };
 
-export default async (req, context) => {
+const __watched = async (req, context) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
   const email = String(user.email || "").trim().toLowerCase();
@@ -863,3 +864,5 @@ async function portal(user, email, subId, only) {
   });
   return json({ url: session.url });
 }
+
+export default watch("learn-account", __watched);

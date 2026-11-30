@@ -22,6 +22,7 @@
 //   SUPABASE_SERVICE_ROLE_KEY
 
 import { createClient } from "@supabase/supabase-js";
+import { watch } from "../lib/watch.mjs";
 
 const db = createClient(
   process.env.SUPABASE_URL,
@@ -68,7 +69,7 @@ const MAX_AGE_HOURS = 24;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export default async (request) => {
+const __watched = async (request) => {
   // The caller proves itself with a shared secret. Without this anybody who
   // found the URL could flush the queue early.
   const secret = request.headers.get("x-cron-secret");
@@ -196,3 +197,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("whatsapp-send", __watched);

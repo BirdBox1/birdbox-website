@@ -22,11 +22,12 @@
 import { db, json, OFFICE, userFrom, sendMail, esc } from "../lib/directory.mjs";
 import { PATHWAYS, BUCKET, REAPPLY_MONTHS, reapplyFrom } from "../lib/pathway.mjs";
 import { NATHAN_SIGNATURE_HTML, NATHAN_SIGNATURE_TEXT } from "../lib/signature.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const URL_RE = /^https:\/\/[^\s<>"]+\.[^\s<>"]+$/i;
 const BRAND_NAME = { tgc: "The Gymnastics Course", tcc: "The Coaches Course", tec: "The Endurance Course", twc: "The Weightlifting Course" };
 
-export default async (req) => {
+const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user) return json({ error: "Please sign in again." }, 401);
   const { data: staff } = await db.from("staff").select("id, role, active").eq("id", user.id).maybeSingle();
@@ -187,3 +188,5 @@ async function sweepLeftovers() {
   if (error) throw error;
   await db.from("staff_pathway_uploads").delete().in("path", paths);
 }
+
+export default watch("pathway-admin", __watched);

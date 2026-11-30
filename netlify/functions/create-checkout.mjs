@@ -35,6 +35,7 @@ import { createClient } from "@supabase/supabase-js";
 import { priceWithDiscount, priceWithPass } from "./validate-discount.mjs";
 import { withLocalPrice } from "../lib/local-price.mjs";
 import { needsLevel1, readPrereqToken } from "../lib/prereq.mjs";
+import { watch } from "../lib/watch.mjs";
 
 // Bump this whenever the wording at /agreements/ changes.
 const WAIVER_VERSION = "2026-08-v1";
@@ -83,7 +84,7 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 );
 
-export default async (req) => {
+const __watched = async (req) => {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
@@ -602,3 +603,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("create-checkout", __watched);

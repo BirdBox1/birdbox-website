@@ -22,6 +22,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { sendConfirmation, sendNamesForm, sendPlanEmail } from "./stripe-webhook.mjs";
 import { grantOnlineCourse } from "./learnworlds.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -33,7 +34,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const DAYS_TO_PAY = 7;
 
-export default async (request) => {
+const __watched = async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
 
   try {
@@ -1193,3 +1194,5 @@ function json(body, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+export default watch("invoice-admin", __watched);
