@@ -46,7 +46,23 @@ async function consumeSwitch() {
 
 // ---------- going to the programming portal ----------
 
-export async function openTrain(el) {
+// The programming portal opens in its own tab (Mel, 25 Nov 2026), so the
+// coach keeps this one. Browsers only allow a new tab straight from the
+// click, before any waiting, so callers open it with newTab() and pass it
+// in; if it was blocked, this tab goes instead, as before.
+export function newTab() {
+  const w = window.open("", "_blank");
+  if (w) {
+    try {
+      w.document.title = "Opening…";
+      w.document.body.style.cssText = "font:15px system-ui,sans-serif;color:#555;padding:40px";
+      w.document.body.textContent = "Opening the programming portal…";
+    } catch (e) { /* ignore */ }
+  }
+  return w;
+}
+
+export async function openTrain(el, tab) {
   const was = el ? el.textContent : "";
   if (el) el.textContent = "Opening…";
   try {
@@ -64,8 +80,15 @@ export async function openTrain(el) {
     const out = await res.json().catch(() => ({}));
     if (!res.ok || !out.url) throw new Error(out.error || "Could not switch just now.");
 
-    location.href = out.url;
+    if (tab && !tab.closed) {
+      try { tab.opener = null; } catch (e) { /* ignore */ }
+      tab.location.href = out.url;
+      if (el) el.textContent = was;
+    } else {
+      location.href = out.url;
+    }
   } catch (err) {
+    if (tab && !tab.closed) tab.close();
     if (el) {
       el.textContent = err.message;
       setTimeout(() => { el.textContent = was; }, 4000);
@@ -86,7 +109,7 @@ function addToMainMenu() {
   a.textContent = LABEL;
   a.addEventListener("click", (e) => {
     e.preventDefault();
-    openTrain(a);
+    openTrain(a, newTab());
   });
   panel.prepend(a);
   addMentorLink(a);
