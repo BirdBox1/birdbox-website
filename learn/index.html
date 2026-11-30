@@ -1074,8 +1074,8 @@ async function boot() {
     return c.lwDone || certByCourse.has(c.id) || (a && (a.success_status === "passed" || a.completion_status === "completed" || a.completed_at));
   });
   certName = defaultName;
-  discountsP = account("?part=discounts").catch(() => ({ discounts: [] }));
-  showHoodie().catch(() => null);
+  discountsP = account("?part=discounts").catch((e) => { quietFail("GET /.netlify/functions/learn-account?part=discounts", e); return { discounts: [] }; });
+  showHoodie().catch((e) => quietFail("GET /.netlify/functions/learn-hoodie", e));
   ownedCount = owned.length;
   liveP = showLive(session, owned, finished).catch(() => null);
   if (!list.length) {
@@ -2133,7 +2133,7 @@ async function hoodieApi(opts = {}) {
     ...opts, headers: { ...(opts.headers || {}), "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") },
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || "Something went wrong.");
+  if (!r.ok) throw Object.assign(new Error(d.error || "Something went wrong."), { status: r.status });
   return d;
 }
 
@@ -2279,8 +2279,22 @@ async function account(path, opts = {}) {
     ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + (session ? session.access_token : "") },
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || "Something went wrong.");
+  if (!r.ok) throw Object.assign(new Error(d.error || "Something went wrong."), { status: r.status });
   return d;
+}
+
+// The free hoodie box and the offer cards load quietly in the background,
+// so if they fail the person just never sees them. The office hears of it
+// through the browser error list (step 4C, 30 Nov 2026).
+function quietFail(call, err) {
+  const status = Number(err && err.status) || 500;
+  if (status === 401) return; // signed out: normal
+  try {
+    fetch("/.netlify/functions/client-errors", { method: "POST", keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ app: "learn", page: location.pathname, status: Math.min(Math.max(status, 400), 599),
+        call: call, error: String((err && err.message) || err).slice(0, 300) }) }).catch(() => {});
+  } catch (e) {}
 }
 
 // Joining programming from here (Nathan, 1 Nov 2026). Nothing links to a
@@ -2442,7 +2456,9 @@ function moveCard(m) {
   const act = async (body, b, msg, then) => {
     b.disabled = true; const label = b.textContent; b.textContent = "Opening…"; msg.textContent = "";
     try { const r = await account("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (r.url) { location.href = r.url; return; } if (then) then(r); }
+      if (r.url) { location.href = r.url; return; }
+      if (!then) throw new Error("Something went wrong. Try again, or write to info@birdboxcoaching.com.");
+      then(r); }
     catch (e) { msg.className = "msg err"; msg.textContent = e.message; b.disabled = false; b.textContent = label; }
   };
   const msg = el("div", "msg");
@@ -2600,6 +2616,7 @@ async function changeTo(subscription, tier, btn, msg, current) {
   try {
     const r = await account("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "change_plan", subscription, tier }) });
     if (r.scheduled) { loaded.programming = loadProgramming(); return; }
+    if (!r.url) throw new Error("Something went wrong. Try again, or write to info@birdboxcoaching.com.");
     location.href = r.url;
   }
   catch (e) { msg.className = "msg err"; msg.textContent = e.message; btn.disabled = false; btn.textContent = label; }

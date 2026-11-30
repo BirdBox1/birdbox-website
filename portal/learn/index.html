@@ -725,7 +725,9 @@ $("u-go").addEventListener("click", async () => {
       throw new Error("Files uploaded, but the start page did not open as a web page (" + test.status + ", " + ct + "). Check learn-file.mjs and _redirects are deployed.");
     }
 
-    await db.from("learn_versions").update({ status: "ready", file_count: pack.length, total_bytes: bytes }).eq("id", ver.id);
+    const { error: rErr } = await db.from("learn_versions").update({ status: "ready", file_count: pack.length, total_bytes: bytes }).eq("id", ver.id);
+    // not switched to a version still marked as uploading (step 4C, 30 Nov 2026)
+    if (rErr) throw new Error("Files uploaded, but the version could not be marked ready (" + rErr.message + "). Try again; the course has not been switched.");
     const { error: cErr } = await db.from("learn_courses").update({ current_version: ver.id }).eq("id", courseId);
     if (cErr) throw new Error(cErr.message);
 

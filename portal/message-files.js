@@ -549,16 +549,19 @@ async function onSend() {
     if (!row || row.file_path) {
       // No message to attach to — the file would be orphaned, so it is
       // sent as a message of its own rather than left in the bucket.
-      await db.from("direct_messages").insert({
+      const { error: insErr } = await db.from("direct_messages").insert({
         sender_id: me.id, recipient_id: to, body: "",
         file_path: path, file_name: file.name,
         mime_type: file.type, size_bytes: file.body.size || null,
       });
+      // said, not hidden (step 4C, 30 Nov 2026)
+      if (insErr) throw new Error(insErr.message);
     } else {
-      await db.from("direct_messages").update({
+      const { error: updErr } = await db.from("direct_messages").update({
         file_path: path, file_name: file.name,
         mime_type: file.type, size_bytes: file.body.size || null,
       }).eq("id", row.id);
+      if (updErr) throw new Error(updErr.message);
     }
 
     note.textContent = "";
