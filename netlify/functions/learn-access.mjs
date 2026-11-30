@@ -98,7 +98,7 @@ const __watched = async (req, context) => {
       if (!cb || !["emailed", "joined"].includes(cb.status)) { await sendNoOffer(email, origin); return ok(); }
     }
 
-    const known = await knownToBirdBox(email);
+    const known = await knownToBirdBox(email, { strict: true });
     let madeErr = null;
 
     // No account without a purchase or approval (Nathan, 19 Nov 2026).

@@ -16,9 +16,14 @@ const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_R
 
 // Has this email bought from BirdBox, been given programming, or a staff
 // or office-made listing? Any one is enough.
-export async function knownToBirdBox(email) {
+//
+// strict: when no check says yes but one of them could not be made (the
+// database or Stripe did not answer), throw instead of answering "no",
+// so a buyer is never told "we have no account for you" because of a
+// hiccup (step 4C, 30 Nov 2026). The login link uses it.
+export async function knownToBirdBox(email, { strict = false } = {}) {
   const like = email.replace(/[%_\\]/g, "\\$&");
-  const has = async (q) => { const { count } = await q; return (count || 0) > 0; };
+  const has = async (q) => { const { count, error } = await q; if (error) throw new Error(error.message); return (count || 0) > 0; };
   const head = { count: "exact", head: true };
   const checks = [
     () => has(db.from("staff").select("id", head).ilike("email", like)),
@@ -61,9 +66,11 @@ export async function knownToBirdBox(email) {
       return false;
     },
   ];
+  let unsure = null;
   for (const check of checks) {
-    try { if (await check()) return true; } catch (e) { console.error("learn-access check:", e.message); }
+    try { if (await check()) return true; } catch (e) { console.error("learn-access check:", e.message); unsure = unsure || e; }
   }
+  if (strict && unsure) throw new Error("could not check whether they have bought from BirdBox (" + unsure.message + ")");
   return false;
 }
 

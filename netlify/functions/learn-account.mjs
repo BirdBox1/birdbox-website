@@ -241,6 +241,7 @@ async function customersOf(email) {
 // checkout without one (one-off payments), or a bare payment (a block's
 // 4-weekly payment, whose VAT the app recorded).
 async function detailsOf(ch) {
+  let unsure = false;
   const inv = ch.invoice && typeof ch.invoice === "object" ? ch.invoice : null;
   const lines = [];
   if (inv) {
@@ -254,7 +255,10 @@ async function detailsOf(ch) {
   } else {
     const pi = typeof ch.payment_intent === "string" ? ch.payment_intent : ch.payment_intent?.id;
     if (pi) {
-      const ss = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1, expand: ["data.line_items"] }).catch(() => null);
+      // If Stripe does not answer, the items and VAT are not known: the
+      // invoice PDF is refused rather than made wrong (step 4C, 30 Nov 2026).
+      const ss = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1, expand: ["data.line_items"] })
+        .catch((e) => { console.error("invoice items", pi, e.message); unsure = true; return null; });
       for (const l of ss?.data?.[0]?.line_items?.data || []) {
         const qty = l.quantity && l.quantity > 1 ? ` × ${l.quantity}` : "";
         lines.push({ what: (l.description || "Item") + qty, net: l.amount_total - (l.amount_tax || 0), tax: l.amount_tax || 0 });
@@ -273,6 +277,7 @@ async function detailsOf(ch) {
     lines,
     number: inv?.number || ch.receipt_number || ch.id.slice(-10).toUpperCase(),
     pdf: inv?.invoice_pdf || null,
+    unsure,
   };
 }
 
@@ -345,6 +350,7 @@ async function invoice(email, body) {
   const vat = plain(String(body.vat || "").replace(/\s+/g, "").toUpperCase().slice(0, 20));
 
   const d = await detailsOf(mine);
+  if (d.unsure) return json({ error: "We could not build this invoice just now. Try again in a minute, or write to info@birdboxcoaching.com." }, 502);
   const cur = (mine.currency || "eur").toUpperCase();
   // a space after the symbol: in Helvetica the euro sign touches the figure
   const money = (c) => new Intl.NumberFormat("en-IE", { style: "currency", currency: cur }).format((c || 0) / 100)

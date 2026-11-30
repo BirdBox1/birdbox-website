@@ -167,6 +167,12 @@ async function onBalanceDebtPlan(session) {
   const n = parseInt(session.metadata?.payments, 10);
   if (!session.subscription || !(n >= 1 && n <= 12)) {
     console.log("Balance plan without a subscription or count, nothing to set", { session: session.id });
+    // Without the count, Stripe would keep charging past the last payment
+    // (step 4C, 30 Nov 2026).
+    await alert("Balance plan has no end date",
+      `${session.customer_details?.email || "Someone"} started monthly payments for an old balance (Stripe checkout ${session.id}), ` +
+      `but the payment link did not say how many payments (${session.metadata?.payments || "none"}), so no end date was set. ` +
+      `Set the end date on the subscription in Stripe, or it will keep charging.`);
     return;
   }
   const sub = await stripe.subscriptions.retrieve(session.subscription);
@@ -1365,13 +1371,18 @@ async function onGroupInvoicePaid(invoice) {
 // confirmation only ever goes once.
 async function onSplitInvoicePaid(row, invoice) {
   const hostId = row.split_role === "host" ? row.id : row.split_host_id;
-  if (!hostId) return;
+  // A paid share whose gym invoice cannot be found: nobody moves to paid
+  // in full and nobody is told (step 4C, 30 Nov 2026).
+  const lost = (why) => alert("Split invoice paid but not settled",
+    `Invoice ${invoice.number || invoice.id} (${row.split_role} share, ${row.payer_name || row.business_name || row.payer_email || "unknown payer"}) was paid, ` +
+    `but ${why}, so nobody was marked paid in full or sent a confirmation. Check the split in the portal.`);
+  if (!hostId) { await lost("it has no gym invoice linked"); return; }
 
   const [{ data: host }, { data: parts }] = await Promise.all([
     supabase.from("invoices").select("id, status, total_cents, places, payer_name, business_name").eq("id", hostId).single(),
     supabase.from("invoices").select("id, status, total_cents").eq("split_host_id", hostId),
   ]);
-  if (!host) return;
+  if (!host) { await lost("its gym invoice could not be found"); return; }
   const partById = Object.fromEntries((parts || []).map((p) => [p.id, p]));
   const hostPaid = host.status === "paid";
   const hostShare = hostPaid ? Math.round((host.total_cents || 0) / Math.max(1, host.places || 1)) : 0;
