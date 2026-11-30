@@ -127,6 +127,17 @@ export default async (req) => {
 
     const sender = senderFor(staff);
 
+    // Files to go with the emails (Mel, 23 Nov 2026): ones for the whole
+    // course (the group photo) and ones for a single participant.
+    let files;
+    try {
+      files = await loadAttachments(courseId);
+    } catch (err) {
+      // Better to send nothing than emails missing what the coach added.
+      console.error("feedback-send attachments:", err);
+      return json({ error: "Could not load the attachments: " + err.message + ". Nothing was sent." }, 500);
+    }
+
     let sent = 0;
     let failed = 0;
     const problems = [];
@@ -178,7 +189,19 @@ export default async (req) => {
         continue;
       }
 
-      sendable.push({ draft: d, reg, text: full, subject: subjectLine });
+      const attachments = files.forReg(reg.id);
+      const bytes = attachments.reduce((n, a) => n + a.bytes, 0);
+      if (bytes > MAX_ATTACH_BYTES) {
+        failed++;
+        const mb = (bytes / 1048576).toFixed(1);
+        problems.push(`${reg.first_name} ${reg.last_name}: attachments too large (${mb} MB, limit 25 MB)`);
+        await supabase.from("feedback_drafts")
+          .update({ send_error: `Not sent: the attachments come to ${mb} MB; the limit is 25 MB.` })
+          .eq("id", d.id);
+        continue;
+      }
+
+      sendable.push({ draft: d, reg, text: full, subject: subjectLine, attachments });
     }
 
     for (let i = 0; i < sendable.length; i += CHUNK_SIZE) {
@@ -192,6 +215,7 @@ export default async (req) => {
             subject: item.subject || `Your feedback from ${course.title}`,
             text: item.text,
             brand: course.brand,
+            attachments: item.attachments,
           });
           return { item, result };
         })
@@ -420,7 +444,37 @@ function describeFailure(status, detail) {
   return message || `rejected (HTTP ${status})`;
 }
 
-async function sendEmail({ to, sender, subject, text, brand }) {
+// Resend allows 40 MB per email after encoding; keep well inside it.
+const MAX_ATTACH_BYTES = 25 * 1048576;
+
+// Every attachment for the course, each file fetched once however many
+// emails it goes on. forReg(id) = the course-wide files plus that
+// participant's own.
+async function loadAttachments(courseId) {
+  const { data: rows, error } = await supabase
+    .from("feedback_attachments")
+    .select("registration_id, path, file_name, created_at")
+    .eq("course_id", courseId)
+    .order("created_at");
+  if (error) throw new Error(error.message);
+
+  const loaded = [];
+  for (const r of rows || []) {
+    const { data: blob, error: dlErr } = await supabase.storage
+      .from("feedback-attachments").download(r.path);
+    if (dlErr || !blob) throw new Error(`${r.file_name} could not be read`);
+    const buf = Buffer.from(await blob.arrayBuffer());
+    loaded.push({
+      reg: r.registration_id,
+      file: { filename: r.file_name, content: buf.toString("base64"), bytes: buf.length },
+    });
+  }
+  return {
+    forReg: (id) => loaded.filter((x) => !x.reg || x.reg === id).map((x) => x.file),
+  };
+}
+
+async function sendEmail({ to, sender, subject, text, brand, attachments = [] }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.warn("No Resend key; not sending to", to);
@@ -435,6 +489,9 @@ async function sendEmail({ to, sender, subject, text, brand }) {
     subject,
     text: plainText(text),
     html: template(text, brand),
+    ...(attachments.length
+      ? { attachments: attachments.map(({ filename, content }) => ({ filename, content })) }
+      : {}),
   });
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
