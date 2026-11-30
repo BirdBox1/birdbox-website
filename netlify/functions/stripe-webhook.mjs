@@ -880,6 +880,8 @@ function dueStamp(isoDate) {
   return Math.floor(new Date(isoDate + "T09:00:00Z").getTime() / 1000);
 }
 
+const paidText = (inv) => `${((inv.amount_paid ?? inv.amount_total ?? inv.total ?? 0) / 100).toFixed(2)} ${String(inv.currency || "").toUpperCase()}`;
+
 async function onPlanDepositPaid(session) {
   const id = session.metadata.portal_invoice_id;
   const { data: row, error } = await supabase
@@ -888,7 +890,24 @@ async function onPlanDepositPaid(session) {
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error("invoices: " + error.message);
-  if (!row) { console.warn("Plan deposit for unknown invoice", id); return; }
+  const payer = session.customer_details?.email || session.customer_email || "Someone";
+  if (!row) {
+    console.warn("Plan deposit for unknown invoice", id);
+    await alert("Plan deposit paid for a removed plan",
+      `${payer} paid a plan deposit of ${paidText(session)} (Stripe checkout ${session.id}), ` +
+      `but that plan is no longer in the portal, so nobody has been booked and no monthly payments are set up.\n\n` +
+      `Book them by hand or refund the deposit in Stripe.`);
+    return;
+  }
+  // Cancelled in the portal, but the deposit link was still open and the
+  // person paid (step 4C, 30 Nov 2026).
+  if (row.plan_state === "cancelled") {
+    await alert("Plan deposit paid after the plan was cancelled",
+      `${payer} paid a plan deposit of ${paidText(session)} for ${row.courses?.title || "a course"}, ` +
+      `but the plan had already been cancelled in the portal, so nothing has been set up.\n\n` +
+      `Refund the deposit in Stripe, or set the plan up again by hand.`);
+    return;
+  }
 
   // Stripe can send the same event twice, or again if this run is slow.
   // Claiming the plan first means only one run ever schedules the
@@ -1244,6 +1263,12 @@ async function onGroupInvoicePaid(invoice) {
   if (error) throw new Error("invoices: " + error.message);
   if (!row) {
     console.warn("Paid portal invoice has no row", { id, invoice: invoice.id });
+    // Paid, but the invoice was removed from the portal, so nobody is
+    // booked (step 4C, 30 Nov 2026).
+    await alert("Payment for a removed invoice",
+      `${invoice.customer_email || "Someone"} paid ${paidText(invoice)} on Stripe invoice ${invoice.number || invoice.id}, ` +
+      `but that invoice is no longer in the portal (it was deleted), so nobody has been booked for it.\n\n` +
+      `Book them by hand or refund the payment in Stripe.`);
     return;
   }
 
