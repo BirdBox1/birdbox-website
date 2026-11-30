@@ -35,12 +35,16 @@ export default async (request) => {
     if (!photo) return Response.redirect(new URL(FALLBACK, url), 302);
     const bird = await dataUri(`${url.origin}/brand/birdBox-silver.png`);
 
+    // The fonts live in /share/fonts/ (public). They used to be in
+    // /share-source/, which was hidden from the web on 8 Nov 2026, so every
+    // card failed. A missing font now throws here and falls back.
     const fonts = await Promise.all([
       ["latin", 400], ["latin", 800], ["latin-ext", 400], ["latin-ext", 800],
-    ].map(async ([set, weight]) => ({
-      name: "Inter", weight, style: "normal",
-      data: await (await fetch(`${url.origin}/share-source/fonts/inter-${set}-${weight}.woff`)).arrayBuffer(),
-    })));
+    ].map(async ([set, weight]) => {
+      const f = await fetch(`${url.origin}/share/fonts/inter-${set}-${weight}.woff`);
+      if (!f.ok) throw new Error(`font inter-${set}-${weight} ${f.status}`);
+      return { name: "Inter", weight, style: "normal", data: await f.arrayBuffer() };
+    }));
 
     const level = (c) => `${String(c.brand || "").toUpperCase()}${c.level ? " LEVEL " + String(c.level).replace(/\D/g, "") : ""}`;
     const chips = [...new Set((coach.courses || []).filter((c) => c.brand).map(level))];
@@ -53,10 +57,14 @@ export default async (request) => {
       chips, photo, bird,
     }), { width: 1200, height: 630, fonts });
 
-    const headers = new Headers(img.headers);
+    // Draw the whole picture here, inside the try: the drawing happens
+    // while the picture is sent, so a failure there used to escape the
+    // fallback and show an error instead of the general picture.
+    const png = await img.arrayBuffer();
+    const headers = new Headers({ "Content-Type": "image/png" });
     headers.set("Cache-Control", "public, max-age=86400");
     headers.set("Netlify-CDN-Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
-    return new Response(img.body, { status: 200, headers });
+    return new Response(png, { status: 200, headers });
   } catch (err) {
     console.error("coach-card failed", slug, err && err.message);
     return Response.redirect(new URL(FALLBACK, url), 302);
