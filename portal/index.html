@@ -12592,18 +12592,25 @@ async function saveCourse() {
       $("f-slug").value = usedSlug;
     }
 
+    // The coaches are saved separately: if that fails, say so rather than
+    // "Saved" (step 4C, 30 Nov 2026).
+    let coachProblem = "";
     if (editingCourse) {
-      await db.from("course_staff").delete().eq("course_id", course.id);
+      const { error: delErr } = await db.from("course_staff").delete().eq("course_id", course.id);
+      if (delErr) coachProblem = delErr.message;
     }
-    if (picked.length) {
+    if (picked.length && !coachProblem) {
       const rows = picked.map((p) => ({ course_id: course.id, ...p }));
       const { error: csErr } = await db.from("course_staff").insert(rows);
-      if (csErr) console.error("Coach assignment failed:", csErr);
+      if (csErr) { console.error("Coach assignment failed:", csErr); coachProblem = csErr.message; }
     }
+    const coachNote = coachProblem
+      ? `The course is saved, but its coaches could not be saved (${coachProblem}). Open the course again and pick the coaches.`
+      : "";
     if (editingCourse) {
       editingCourse = null;
-      msg.className = "msg";
-      msg.textContent = "Saved. The seminar maps and listings update straight away.";
+      msg.className = coachProblem ? "msg err" : "msg";
+      msg.textContent = coachNote || "Saved. The seminar maps and listings update straight away.";
       $("save").disabled = false;
       await loadCourses();
       return;
@@ -12615,6 +12622,7 @@ async function saveCourse() {
     $("created").classList.remove("hidden");
     $("form").classList.add("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (coachNote) alert(coachNote);
   } catch (err) {
     msg.className = "msg err";
     msg.textContent = err.message || "Could not create the course.";
