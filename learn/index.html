@@ -435,7 +435,8 @@
   <section id="home" class="hidden">
     <div id="pw-note" class="box hidden" style="background:var(--panel);border:1px solid var(--accent);padding:18px 20px;margin:0 0 24px;max-width:640px;line-height:1.6">
       <strong>You are logged in. Set a password now</strong> so next time you can log in with your email and password, without waiting for a link.
-      <p style="margin:12px 0 0"><input id="pw-new" type="password" autocomplete="new-password" placeholder="New password (8+ characters)" style="max-width:280px"> <button class="btn main small" id="pw-go" type="button">Save password</button> <button class="btn ghost small" id="pw-skip" type="button">Not now</button></p>
+      <p style="margin:12px 0 0"><input id="pw-new" type="password" autocomplete="new-password" placeholder="New password (12+ characters)" style="max-width:280px"> <button class="btn main small" id="pw-go" type="button">Save password</button> <button class="btn ghost small" id="pw-skip" type="button">Not now</button></p>
+      <p style="margin:8px 0 0;font-size:13px;color:var(--muted)">At least 12 characters, with a small letter, a capital letter, a number and a symbol.</p>
       <div class="msg" id="pw-msg"></div>
     </div>
     <div id="welcome-note" class="box hidden" style="background:var(--panel);border:1px solid var(--accent);padding:18px 20px;margin:0 0 24px;max-width:640px;line-height:1.6">
@@ -634,8 +635,8 @@
       <div class="extra" style="margin-top:0">
       <div class="box">
         <h3>Set or change your password</h3>
-        <p style="margin:0 0 6px">So next time you can log in without waiting for an email.</p>
-        <input id="p-new" type="password" autocomplete="new-password" placeholder="New password (8+ characters)">
+        <p style="margin:0 0 6px">So next time you can log in without waiting for an email. At least 12 characters, with a small letter, a capital letter, a number and a symbol.</p>
+        <input id="p-new" type="password" autocomplete="new-password" placeholder="New password (12+ characters)">
         <button class="btn ghost small" id="p-go" type="button">Save password</button>
         <div id="p-msg" class="msg"></div>
       </div>
@@ -974,14 +975,31 @@ $("logout").addEventListener("click", async () => { await db.auth.signOut(); loc
 
 // ---------------- password ----------------
 
+// The password rule set in Supabase (Nathan, 30 Nov 2026): at least 12
+// characters with a small letter, a capital, a number and a symbol, and not a
+// password known from data leaks. Checked here first so people see the rule
+// before they try, instead of an error after.
+const PW_RULE = "Use at least 12 characters, with a small letter, a capital letter, a number and a symbol (for example ! or #).";
+function pwProblem(p) {
+  if (p.length < 12 || !/[a-z]/.test(p) || !/[A-Z]/.test(p) || !/[0-9]/.test(p) || !/[^A-Za-z0-9]/.test(p)) return PW_RULE;
+  return null;
+}
+function pwError(error) {
+  const m = String((error && error.message) || "");
+  if (/weak and easy to guess/i.test(m)) return "That password appears in known data leaks, so it is not safe. Please choose a different one.";
+  if (/should be different/i.test(m)) return "That is already your password. Choose a new one, or you can keep using it.";
+  if (/at least|should contain/i.test(m)) return PW_RULE;
+  return m || "Your password could not be saved. Please try again.";
+}
+
 $("p-go").addEventListener("click", async () => {
   const msg = $("p-msg");
   const password = $("p-new").value;
-  if (password.length < 8) { msg.className = "msg err"; msg.textContent = "Use at least 8 characters."; return; }
+  { const bad = pwProblem(password); if (bad) { msg.className = "msg err"; msg.textContent = bad; return; } }
   $("p-go").disabled = true;
   const { error } = await db.auth.updateUser({ password });
   $("p-go").disabled = false;
-  if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
+  if (error) { msg.className = "msg err"; msg.textContent = pwError(error); return; }
   $("p-new").value = "";
   msg.className = "msg ok";
   msg.textContent = "Saved. Next time log in with your email and this password.";
@@ -1174,11 +1192,11 @@ $("pw-skip").addEventListener("click", () => $("pw-note").classList.add("hidden"
 $("pw-go").addEventListener("click", async () => {
   const msg = $("pw-msg");
   const password = $("pw-new").value;
-  if (password.length < 8) { msg.className = "msg err"; msg.textContent = "Use at least 8 characters."; return; }
+  { const bad = pwProblem(password); if (bad) { msg.className = "msg err"; msg.textContent = bad; return; } }
   $("pw-go").disabled = true;
   const { error } = await db.auth.updateUser({ password });
   $("pw-go").disabled = false;
-  if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
+  if (error) { msg.className = "msg err"; msg.textContent = pwError(error); return; }
   $("pw-new").value = "";
   msg.className = "msg ok";
   msg.textContent = "Saved. Next time log in with your email and this password.";
