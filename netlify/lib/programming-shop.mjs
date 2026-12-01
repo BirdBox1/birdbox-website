@@ -42,7 +42,7 @@ const COURSES = ["tgc", "tcc", "tec", "twc"];
 const APPLY = { tgc: "/tgc/programming/#apply", tcc: "/tcc/programming/#apply" };
 const ONE_TO_ONE = ["tgc", "tcc"];
 const ONE_TO_ONE_CARD = { tier: null, name: "One-To-One", amount: null, currency: null, quoted: true, apply: true,
-  includes: ["A programme written for you", "1:1 call with your coach", "Written and video feedback in the app", "Premium community"] };
+  includes: ["A programme written for you", "1:1 call with your coach", "Written and video feedback in the app"] };
 
 // The currency they paid in before (Stripe keeps one currency per
 // customer), otherwise where they are (Nathan, 1 Nov 2026).
