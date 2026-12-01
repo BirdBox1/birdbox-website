@@ -642,7 +642,7 @@ async function oneToOneView(email) {
   // monthly price, a set-up fee paid at the start, and the day the programme
   // and the monthly payments begin. Set on the application by hand.
   const o = a?.offer;
-  const own = o && Number.isInteger(Number(o.monthly_cents)) && Number(o.monthly_cents) >= 1000 ? {
+  const own = o && Number.isInteger(Number(o.monthly_cents)) && Number(o.monthly_cents) >= 100 ? {
     monthly_cents: Number(o.monthly_cents),
     setup_cents: Number(o.setup_cents) > 0 ? Number(o.setup_cents) : 0,
     start_on: /^\d{4}-\d{2}-\d{2}$/.test(o.start_on || "")

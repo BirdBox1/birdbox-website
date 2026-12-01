@@ -677,6 +677,11 @@
   /* one-to-one: the plans and how it starts on the left, the application beside them */
   .ps-one { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; align-items: start; }
   .ps-one .ps-plans--two { max-width: none; }
+  /* one card for one-to-one, priced after the call (Nathan, 1 Dec 2026) */
+  .ps-plans--one { grid-template-columns: 1fr; max-width: 440px; }
+  .ps-apply .l1-field[hidden] { display: none; }
+  .ps-apply .bbap-help, .ps-apply .bbap-note { color: #ffffff; }
+  .ps-apply .bbap-help { margin-top: 6px; }
   .ps-one__how { margin: 32px 0 0; }
   .ps-one__how h3, .ps-apply h3 { font-size: 20px; font-weight: 800; margin: 0 0 16px; }
   .ps-apply .l1-form { max-width: none; }
@@ -855,15 +860,15 @@
   <section class="l1-section ps-zone ps-zone--one" id="one-to-one">
     <p class="l1-label">One-To-One</p>
     <h2 class="l1-h2">A Programme Built Around You</h2>
-    <p class="l1-lede">A bespoke programme from a BirdBox coach, with a 1:1 call and written and video feedback in the app. Places are limited, so you apply first and we confirm the fit before anything is charged.</p>
+    <p class="l1-lede">A programme written for you by a BirdBox coach, with a 1:1 call and written and video feedback in the app. Whether you want one or two skill sessions a week or your full training, it is priced for you after your call. Places are limited, so you apply first.</p>
     <div class="ps-one">
       <div>
-        <div class="ps-plans ps-plans--two" data-one></div>
+        <div class="ps-plans ps-plans--one" data-one></div>
         <div class="ps-one__how">
           <h3>How One-To-One Starts</h3>
           <ol class="ps-flow">
-            <li><span class="ps-flow__n">1</span><div><strong>Apply</strong><p>Tell us what you are working towards and, if you like, the coach you would like.</p></div></li>
-            <li><span class="ps-flow__n">2</span><div><strong>A call with your coach</strong><p>Your coach gets in touch within two working days to arrange a call.</p></div></li>
+            <li><span class="ps-flow__n">1</span><div><strong>Apply</strong><p>Tell us what you are training for, how many sessions a week you want and, if you like, the coach you would like.</p></div></li>
+            <li><span class="ps-flow__n">2</span><div><strong>A call with your coach</strong><p>Your coach gets in touch within two working days to arrange a call, then gives you a monthly price for what you need.</p></div></li>
             <li><span class="ps-flow__n">3</span><div><strong>Start in the app</strong><p>Nothing is paid until you have spoken and you are both happy to go ahead. Then your programme is written and goes into the app.</p></div></li>
           </ol>
         </div>
@@ -871,34 +876,9 @@
       <!-- the application; programming-apply.js reads its course from here -->
       <div class="ps-apply" id="apply" data-brand="tgc">
         <h3>Apply For One-To-One</h3>
-        <p class="ps-apply__lede">Takes a minute, and a coach will come back to you.</p>
-        <div class="l1-form">
-          <div class="l1-field">
-            <label for="ap-tier">Which plan</label>
-            <select id="ap-tier">
-              <option value="tier-4">Tier 4 &mdash; Bespoke 1:1, Skill Only</option>
-              <option value="tier-5">Tier 5 &mdash; Full CF Programme, 1:1</option>
-            </select>
-          </div>
-          <div class="ps-names">
-            <div class="l1-field"><label for="ap-first">First name</label><input id="ap-first" type="text" autocomplete="given-name" maxlength="80" required></div>
-            <div class="l1-field"><label for="ap-last">Surname</label><input id="ap-last" type="text" autocomplete="family-name" maxlength="80" required></div>
-          </div>
-          <div class="l1-field"><label for="ap-email">Email</label><input id="ap-email" type="email" autocomplete="email" required></div>
-          <div class="l1-field"><label for="ap-country">Country</label><select id="ap-country" autocomplete="country"><option value="">Choose your country</option></select></div>
-          <div class="l1-field">
-            <label for="ap-goals">What are you working towards?</label>
-            <textarea id="ap-goals" placeholder="Current level, the skills you want, anything we should know."></textarea>
-          </div>
-          <div class="l1-field" id="ap-coach-wrap" hidden>
-            <label for="ap-coach">Coach you would like</label>
-            <select id="ap-coach"><option value="">Leave it to BirdBox</option></select>
-            <p class="l1-form__note" style="margin-top:6px; color:#DCD7D8;">Your preferred coach depends on their availability. If they can&rsquo;t take you on, BirdBox will assign the most suitable coach for you.</p>
-          </div>
-          <input id="ap-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
-          <button class="tcc-cta" type="button" id="ap-submit" style="width:100%; justify-content:center;">Send Application &rarr;</button>
-          <p class="l1-form__note" id="ap-note" role="status" style="color:#ffffff;"></p>
-        </div>
+        <p class="ps-apply__lede">Takes a few minutes. A coach will come back to you within two working days.</p>
+        <!-- the one application, filled by programming-apply.js (Nathan, 1 Dec 2026) -->
+        <div class="l1-form" data-apply-form></div>
       </div>
     </div>
   </section>
@@ -937,7 +917,7 @@
       <details>
         <summary>What is the difference between the plans?</summary>
         <p>Tier 1 is the full gymnastics programming. Tier 2 adds the premium community, where you can post your videos, and the weekly group call. Tier 3 adds written and video feedback from your own coach on your training and videos.</p>
-        <p>Tiers 4 and 5 are one-to-one. Instead of the shared gymnastics programming, your coach writes a bespoke programme for you, with a 1:1 call and written and video feedback in the app. Tier 4 is skill only: a gymnastics programme built around the skills you are working on, alongside your own training. Tier 5 is your full CrossFit programme, written around you. Places are limited, so you apply first.</p>
+        <p>One-to-one is different. Instead of the shared gymnastics programming, your coach writes a programme for you, with a 1:1 call and written and video feedback in the app. It can be a few skill sessions a week alongside your own training, or your full programme. You apply, talk it through with your coach, and they give you a monthly price for what you need. Places are limited.</p>
       </details>
       <details>
         <summary>What is a block?</summary>

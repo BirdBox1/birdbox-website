@@ -41,6 +41,8 @@ const NAMES = { 4: "Bespoke 1:1, Skill Only", 5: "Full CF Programme, 1:1" };
 const COURSES = ["tgc", "tcc", "tec", "twc"];
 const APPLY = { tgc: "/tgc/programming/#apply", tcc: "/tcc/programming/#apply" };
 const ONE_TO_ONE = ["tgc", "tcc"];
+const ONE_TO_ONE_CARD = { tier: null, name: "One-To-One", amount: null, currency: null, quoted: true, apply: true,
+  includes: ["A programme written for you", "1:1 call with your coach", "Written and video feedback in the app", "Premium community"] };
 
 // The currency they paid in before (Stripe keeps one currency per
 // customer), otherwise where they are (Nathan, 1 Nov 2026).
@@ -78,8 +80,12 @@ export async function shopFor(context, a, chosen) {
     if (p.tier <= 3) {
       const b = String(p.tracks?.brand || "tgc").toLowerCase();
       at(b)?.plans.push(plan(p, b));
-    } else for (const b of ONE_TO_ONE) at(b).one_to_one.push(plan(p, b));
+    }
   }
+  // One-to-one is one application with a price quoted after the call
+  // (Nathan, 1 Dec 2026): one card, no list price. The Tier 4 and 5 rows
+  // stay in stripe_prices (active) for the webhook, not for sale here.
+  for (const b of ONE_TO_ONE) at(b).one_to_one.push(ONE_TO_ONE_CARD);
 
   const { data: rate } = await train().from("block_rates").select("week_cents, feedback_cents").eq("currency", currency).maybeSingle();
   const { data: tpls } = await train().from("tracks").select("id, name, brand, weeks, description, level, cover_url, sale_info, owner_staff_id, week_rate_cents, feedback_rate_cents")
