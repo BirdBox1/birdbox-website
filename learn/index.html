@@ -2373,7 +2373,7 @@ function courseView(co, mine, preview, trialOk, waiting) {
       else if (blog) btn = button("Change to this plan →", (b, m) => changeTo(blog.subscription, t.tier, b, m, { ...blog, toName: t.name }));
       else btn = button("Join →", (b, m) => join({ tier: t.tier }, b, m));
       // their own plan at what they actually pay (a CoachRx mover's €35,
-      // not the list €60), with the list price beside it (Nathan, 7 Nov 2026)
+      // not the list price), with the list price beside it (Nathan, 7 Nov 2026)
       const own = yours && blog.amount != null && t.amount != null && blog.amount !== t.amount;
       const c = card("Tier " + t.tier, t.name, own ? money(blog.amount, blog.currency || t.currency) : price,
         own ? "per month, VAT included: your price (normally " + price + ")" : "per month, VAT included", t.includes, btn, note);
@@ -2488,7 +2488,7 @@ function moveCard(m) {
     return c;
   }
   // their own payment day, as clear as the move email (Nathan, 7 Nov 2026)
-  c.appendChild(el("p", "sub", (m.tier2_cents ? "Gymnastics + Community is normally €60 a month. " : "") + (m.free_until
+  c.appendChild(el("p", "sub", (m.tier2_cents ? "Gymnastics + Community is normally €50 a month. " : "") + (m.free_until
     ? "You have already paid CoachRx up to " + day(m.free_until) + ", so the app is yours free until then. You add your card now, but nothing is taken until " + day(m.free_until) + ". Your CoachRx payments are stopped, so you are never charged twice. Your price stays for as long as you keep your plan."
     : "Your price stays for as long as you keep your plan.") + " " + until));
   const start = (tier, cents) => {
