@@ -296,6 +296,19 @@
   /* never three and one: on a very narrow phone, two and two */
   @media (max-width:340px){.ctabs{grid-template-columns:repeat(2,1fr)}}
   .movecard{max-width:1000px}
+  /* the one-to-one application in Learn (Nathan, 1 Dec 2026) */
+  .bbap-learn{max-width:640px;margin:16px 0 8px;background:var(--panel);border:1px solid var(--line);padding:22px}
+  .bbap-learn .l1-field{margin-bottom:14px}
+  .bbap-learn .l1-field[hidden]{display:none}
+  .bbap-learn label{display:block;font-size:14px;font-weight:700;color:var(--ink);margin-bottom:6px}
+  .bbap-learn input,.bbap-learn select,.bbap-learn textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;
+    background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+  .bbap-learn textarea{min-height:90px;resize:vertical}
+  .bbap-learn .bbap-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:520px){.bbap-learn .bbap-two{grid-template-columns:1fr}}
+  .bbap-learn .bbap-help,.bbap-learn .bbap-note{font-size:14px;line-height:1.5;color:var(--ink);margin:8px 0 0}
+  .bbap-learn .bbap-note{font-weight:700}
+  .bbap-learn .bbap-send{width:100%;margin-top:4px}
   .getapp{font-size:16px;margin:0 0 16px;color:var(--ink)}
   .getapp a{color:var(--ink);text-decoration:underline;font-weight:700}
   .movecard .sub{font-size:16px;line-height:1.55;margin:0 0 14px;color:var(--ink)}
@@ -656,6 +669,7 @@
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm";
 import { renderArticle } from "/blog/article.js";
+import { mountApplyForm } from "/programming-apply.js";
 
 const SUPABASE_URL = "https://yvdmazpxtpuvidlcifnq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_GOrQSPEuHhbKLQMgqsATvg_rKpro7uZ";
@@ -2383,25 +2397,37 @@ function courseView(co, mine, preview, trialOk, waiting) {
     wrap.appendChild(grid);
   }
 
+  // One-to-one: one application, priced by the coach after the call
+  // (Nathan, 1 Dec 2026). The card opens the same form as the TGC and TCC
+  // pages (programming-apply.js), with their name and email filled in.
   if (co.one_to_one.length) {
     wrap.appendChild(el("h2", null, "One-to-one coaching"));
-    wrap.appendChild(el("p", "sub", "A programme built around you by a BirdBox coach. Places are limited, so you apply first and we confirm the fit before anything is charged."));
+    wrap.appendChild(el("p", "sub", "A programme written for you by a BirdBox coach, from a few skill sessions a week to your full training. Apply, talk it through with your coach, and they give you a monthly price for what you need. Places are limited."));
     const g3 = el("div", "tiers");
-    for (const t of co.one_to_one) {
-      const yours = oneToOne && oneToOne.tier === t.tier;
-      const held = place && place.tier === t.tier;
-      // already on one-to-one: a change of tier is a talk with their coach
-      const c = card("Tier " + t.tier, t.name, t.amount != null ? money(t.amount, t.currency) : "",
-        "per month, VAT included", t.includes,
-        yours || oneToOne || place ? null : button("Apply →", () => { location.href = co.apply_url; }),
-        held ? "Start it with the button at the top of this page."
-          : place ? "Talk to your coach if you would like this one instead."
-          : oneToOne && !yours ? "Talk to your coach about changing your plan." : null);
-      if (yours) { c.classList.add("yours"); c.insertBefore(el("span", "badge", "Your plan"), c.firstChild); }
-      if (held) { c.classList.add("yours"); c.insertBefore(el("span", "badge", "Your place"), c.firstChild); }
-      g3.appendChild(c);
-    }
+    const t = co.one_to_one[0];
+    const formBox = el("div", "bbap-learn"); formBox.hidden = true;
+    const c = card("By application", t.name, "Priced for you", "a monthly price from your coach after your call", t.includes,
+      oneToOne || place || preview ? null : button("Apply →", (b) => {
+        b.hidden = true; formBox.hidden = false;
+        if (!formBox.dataset.ready) {
+          formBox.dataset.ready = "1";
+          db.auth.getSession().then(({ data: { session } }) => {
+            const meta = session?.user?.user_metadata || {};
+            const full = String(meta.full_name || "").trim();
+            mountApplyForm(formBox, { brand: co.brand, buttonClass: "btn main",
+              first: meta.first_name || full.split(" ")[0] || "", last: meta.last_name || full.split(" ").slice(1).join(" ") || "",
+              email: session?.user?.email || "" });
+            formBox.querySelector("input")?.focus();
+          });
+        }
+      }),
+      place ? "Start it with the button at the top of this page."
+        : oneToOne ? "You are on one-to-one. Talk to your coach about any change to your plan or price." : null);
+    if (oneToOne) { c.classList.add("yours"); c.insertBefore(el("span", "badge", "Your plan"), c.firstChild); }
+    if (place) { c.classList.add("yours"); c.insertBefore(el("span", "badge", "Your place"), c.firstChild); }
+    g3.appendChild(c);
     wrap.appendChild(g3);
+    wrap.appendChild(formBox);
   }
 
   if (co.blocks.length) {
@@ -2523,7 +2549,8 @@ function moveCard(m) {
 // A past member's come-back offer (Nathan, 7 Nov 2026): Gymnastics +
 // Community for the Gymnastics price, €35 a month for as long as they keep
 // it, the first 7 days free, open until their deadline.
-// A 1:1 place their coach accepted after the call (Nathan, 20 Nov 2026):
+// A 1:1 place their coach accepted after the call (Nathan, 20 Nov 2026;
+// since 1 Dec 2026 always at the price the coach gave them, m.own):
 // the Accept email brings them here to make their login and start. The
 // price is the one on sale in their currency; the button is their own
 // payment link, which comes back here with ?started=1.

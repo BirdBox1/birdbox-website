@@ -112,11 +112,12 @@ function joinBox(card, label, what, fill) {
 
 function tierCard(t, { pop, note, apply }) {
   const c = el("div", "l1-tier" + (apply ? " l1-tier--bespoke" : ""));
-  c.appendChild(el("p", "l1-tier__name", "Tier " + t.tier));
+  // one-to-one has no list price: it is quoted after the call (Nathan, 1 Dec 2026)
+  c.appendChild(el("p", "l1-tier__name", t.quoted ? "By application" : "Tier " + t.tier));
   if (pop) c.appendChild(el("span", "ps-pop", pop));
   c.appendChild(el("h3", "l1-tier__what", t.name));
-  c.appendChild(el("div", "l1-tier__price", t.amount != null ? money(t.amount, t.currency) : ""));
-  c.appendChild(el("div", "l1-tier__per", "per month, VAT included"));
+  c.appendChild(el("div", "l1-tier__price", t.quoted ? "Priced for you" : t.amount != null ? money(t.amount, t.currency) : ""));
+  c.appendChild(el("div", "l1-tier__per", t.quoted ? "a monthly price from your coach after your call" : "per month, VAT included"));
   const ul = el("ul", "l1-tier__list");
   for (const i of t.includes || []) ul.appendChild(el("li", null, i));
   c.appendChild(ul);
@@ -127,12 +128,10 @@ function tierCard(t, { pop, note, apply }) {
   }
   if (apply) {
     const b = el("button", "l1-tier__btn", "Apply →"); b.type = "button";
-    // programming-apply.js has already run, so pick the tier here
+    // to the one application (programming-apply.js)
     b.onclick = () => {
-      const s = document.getElementById("ap-tier");
-      s.value = "tier-" + t.tier; s.dispatchEvent(new Event("change"));
       document.getElementById("apply").scrollIntoView({ behavior: "smooth" });
-      document.getElementById("ap-first").focus({ preventScroll: true });
+      document.querySelector("#apply [data-apply-form] input")?.focus({ preventScroll: true });
     };
     c.appendChild(b);
   } else joinBox(c, "Join →", { tier: t.tier }, !!pop);
@@ -281,6 +280,8 @@ const trial = document.getElementById("trial-form");
 // the country the page has guessed until they choose one themselves
 function trialCountries() {
   for (const id of ["tr-country", "ap-country"]) fillCountries(document.getElementById(id));
+  // the one-to-one application's list (programming-apply.js, 1 Dec 2026)
+  fillCountries(document.querySelector('#apply [data-apply-form] select[autocomplete="country"]'));
 }
 function fillCountries(sel) {
   if (!sel || sel.tagName !== "SELECT") return;
