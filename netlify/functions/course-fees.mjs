@@ -13,7 +13,9 @@
 //                                       (or stripe_invoice_id when there
 //                                       is no payment intent)
 //   - group invoices for places         invoices.stripe_invoice_id
-//   - portal payment plans              found by Stripe search on the
+//   - portal payment plans              the deposit's checkout session
+//                                       (invoices.checkout_session_id), then
+//                                       the instalments, found by Stripe search on the
 //                                       instalments' portal_invoice_id;
 //                                       looked at again after 12 hours,
 //                                       as new instalments get paid
@@ -78,7 +80,7 @@ const __watched = async (request) => {
     }
   }
 
-  return json({ fees: await totals(ids), pending: todo.length - batch.length, added: batch.length });
+  return json({ fees: await totals(ids, refs), pending: todo.length - batch.length, added: batch.length });
 };
 
 // Every Stripe id we hold for these courses.
@@ -86,10 +88,15 @@ async function refsFor(ids) {
   const out = new Map();
   const add = (ref, course_id, kind) => { if (ref && !out.has(ref)) out.set(ref, { ref, course_id, kind }); };
 
+  // Only bookings the card counts as money in: not cancelled, refunded
+  // or failed — the same rule as the card's received figure, so the
+  // fees match the money they sit beside.
   const regs = await all(supabase.from("registrations")
-    .select("id, course_id, stripe_session_id").in("course_id", ids));
+    .select("id, course_id, stripe_session_id, status, payment_status").in("course_id", ids));
   const regCourse = {};
   for (const r of regs) {
+    if ((r.status || "active") !== "active") continue;
+    if (r.payment_status === "refunded" || r.payment_status === "failed") continue;
     regCourse[r.id] = r.course_id;
     add(r.stripe_session_id, r.course_id, "session");
   }
@@ -108,11 +115,16 @@ async function refsFor(ids) {
   }
 
   const invs = await all(supabase.from("invoices")
-    .select("id, course_id, kind, status, plan_state, paid_cents, stripe_invoice_id")
+    .select("id, course_id, kind, status, plan_state, paid_cents, stripe_invoice_id, checkout_session_id")
     .in("course_id", ids));
   for (const inv of invs) {
     if (inv.kind === "plan") {
-      if ((inv.paid_cents || 0) > 0) add("plan:" + inv.id, inv.course_id, "plan");
+      if ((inv.paid_cents || 0) > 0) {
+        // The deposit is a checkout session; the monthly payments are
+        // invoices found by search.
+        add(inv.checkout_session_id, inv.course_id, "session");
+        add("plan:" + inv.id, inv.course_id, "plan");
+      }
     } else if (inv.status === "paid") {
       add(inv.stripe_invoice_id, inv.course_id, "invoice");
     }
@@ -189,15 +201,18 @@ function addCharge(row, ch) {
   row.fee_cents += Math.round((bt.fee || 0) / rate);
 }
 
-// Per course, counting each payment intent once.
-async function totals(ids) {
+// Per course, counting each payment intent once. Only the payments
+// that still count (a booking cancelled since keeps its stored row,
+// but drops out here).
+async function totals(ids, refs) {
+  const current = new Set(refs.map((r) => r.ref));
   const rows = await all(supabase.from("course_stripe_fees")
     .select("ref, course_id, payment_intent, gross_cents, fee_cents, found")
     .in("course_id", ids));
   const out = {};
   const counted = new Set();
   for (const r of rows) {
-    if (!r.found) continue;
+    if (!r.found || !current.has(r.ref)) continue;
     if (r.payment_intent) {
       if (counted.has(r.payment_intent)) continue;
       counted.add(r.payment_intent);
