@@ -3099,6 +3099,20 @@ async function loadMentorship() {
     <div id="mt-book"></div>
     <p class="sub" style="font-size:14px;color:var(--muted);margin:0">Questions? Reply to any of our emails or write to info@birdboxcoaching.com.</p>`;
   if (app.status === "call_offered") mtBookPicker($("mt-book"), app, tz, first, callWhen);
+  if (app.booking?.join_window) mtJoinBox($("mt-book"), app, first);
+}
+
+// Joining the discovery call (Nathan, 3 Dec 2026): from 15 minutes before.
+// The room only exists once the mentor presses Start call and picks the
+// language, so until then this waits and checks every 15 seconds.
+let mtJoinTimer = null;
+function mtJoinBox(el, app, mentorFirst) {
+  clearTimeout(mtJoinTimer);
+  const url = app.booking.room_url;
+  el.innerHTML = url
+    ? `<div class="card" style="padding:16px;margin:0 0 16px;max-width:620px;border-color:#2f7fd0"><b>Your call is open.</b><p class="sub" style="margin:6px 0 12px">${mtEsc(mentorFirst)} is ready for you. Allow your camera and microphone when your browser asks.</p><div class="btns"><a class="btn main" href="${mtEsc(url)}" target="_blank" rel="noopener">Join my discovery call →</a></div></div>`
+    : `<div class="card" style="padding:16px;margin:0 0 16px;max-width:620px"><b>Your call starts soon.</b><p class="sub" style="margin:6px 0 0">${mtEsc(mentorFirst)} will open the call in a moment. This page will show a Join button as soon as they do; there's no need to refresh.</p></div>`;
+  if (!url) mtJoinTimer = setTimeout(() => { mtAppP = null; loadMentorship(); }, 15000);
 }
 
 // Picking a discovery-call time (Nathan, 2 Dec 2026): the mentor's open

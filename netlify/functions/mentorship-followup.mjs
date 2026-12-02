@@ -26,7 +26,7 @@ import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, sendMail, OFFICE } from "../lib/directory.mjs";
 import { stripe } from "../lib/mentorship-apply.mjs";
 import { learnStartLink } from "./learnworlds.mjs";
-import { mentorById, releaseHold, when, inviteFor, SITE, MIN_OPEN } from "../lib/mentorship-flow.mjs";
+import { mentorById, releaseHold, when, inviteFor, SITE, MIN_OPEN, fetchTranscript } from "../lib/mentorship-flow.mjs";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -122,10 +122,13 @@ async function keepMoving(now) {
     const m = await mentorById(b.mentor_id);
     if (!m) continue;
     const invite = inviteFor({ booking: b, mentor: m, mentee: { name: nameOf(a), email: a.email } });
-    await mail(a.email, `Tomorrow: your discovery call with ${m.name}`, [`Hi ${a.first_name || "there"},`, `A reminder that your BirdBox Mentorship discovery call with ${m.name} is ${when(b.starts_at, a.tz)}.`, `Have a think beforehand about where you are as a coach now, what you'd like to be able to do in 6 months, and what gets in the way.`, `BirdBox Coaching`], { attachments: invite, onceKey: `ma-daybefore-${b.id}-mentee` });
-    if (m.email) await mail(m.email, `Tomorrow: discovery call with ${nameOf(a)}`, [`Hi ${m.name.split(" ")[0]},`, `A reminder that your discovery call with ${nameOf(a)} is ${when(b.starts_at, m.tz)}.`, `Their answers are on New mentees in the mentor portal: ${SITE}/portal/mentor/#new`, `BirdBox Coaching`], { attachments: invite, onceKey: `ma-daybefore-${b.id}-mentor` });
+    await mail(a.email, `Tomorrow: your discovery call with ${m.name}`, [`Hi ${a.first_name || "there"},`, `A reminder that your BirdBox Mentorship discovery call with ${m.name} is ${when(b.starts_at, a.tz)}. To join, open your BirdBox account, Mentorship tab, from 15 minutes before: ${learnStartLink(a.email, 7)}`, `Have a think beforehand about where you are as a coach now, what you'd like to be able to do in 6 months, and what gets in the way.`, `BirdBox Coaching`], { attachments: invite, onceKey: `ma-daybefore-${b.id}-mentee` });
+    if (m.email) await mail(m.email, `Tomorrow: discovery call with ${nameOf(a)}`, [`Hi ${m.name.split(" ")[0]},`, `A reminder that your discovery call with ${nameOf(a)} is ${when(b.starts_at, m.tz)}. Press Start call on the call in the mentor portal and choose the call's language, so the transcript comes out right.`, `Their answers are on New mentees in the mentor portal: ${SITE}/portal/mentor/#new`, `BirdBox Coaching`], { attachments: invite, onceKey: `ma-daybefore-${b.id}-mentor` });
     n.dayBefore++;
   }
+  // 5. Transcripts Whereby said were ready but the webhook couldn't fetch in time.
+  const { data: waitingText } = await db.from("mentor_bookings").select("id").not("transcription_id", "is", null).is("transcript", null).limit(10);
+  for (const b of waitingText || []) { try { if (await fetchTranscript(b.id, 8000)) n.transcripts = (n.transcripts || 0) + 1; } catch (err) { console.error("mentorship-followup transcript", err.message); } }
   return JSON.stringify(n);
 }
 

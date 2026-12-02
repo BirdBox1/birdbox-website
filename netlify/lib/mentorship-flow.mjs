@@ -73,8 +73,8 @@ export function inviteFor({ booking, mentor, mentee, cancel = false }) {
     `DTSTART:${icsDate(booking.starts_at)}`,
     `DTEND:${icsDate(booking.ends_at)}`,
     `SUMMARY:${icsText(`BirdBox Mentorship discovery call: ${mentee.name} with ${mentor.name}`)}`,
-    `DESCRIPTION:${icsText("Your BirdBox Mentorship discovery call. The video link will follow before the call. Questions: info@birdboxcoaching.com")}`,
-    "LOCATION:Video call (link to follow)",
+    `DESCRIPTION:${icsText("Your BirdBox Mentorship discovery call. Mentee: join from your BirdBox account, Mentorship tab, from 15 minutes before: " + SITE + "/learn/#mentorship . Mentor: press Start call in the mentor portal and choose the call language: " + SITE + "/portal/mentor/#calendar . Questions: info@birdboxcoaching.com")}`,
+    `LOCATION:${SITE}/learn/#mentorship`,
     `ORGANIZER;CN=BirdBox Coaching:mailto:${OFFICE}`,
     `ATTENDEE;CN=${icsText(mentor.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${mentor.email}`,
     `ATTENDEE;CN=${icsText(mentee.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${mentee.email}`,
@@ -157,15 +157,15 @@ export function bookedEmails({ app, mentor, booking, invoiceUrl }) {
   const toMentee = {
     to: app.email, subject: `Discovery call booked: ${theirTime}`, attachments: invite,
     text: [`Hi ${first(app.first_name)},`, `Your BirdBox Mentorship discovery call with ${mentor.name} is booked for ${theirTime}.`,
-      `It's in the attached calendar invite. The video link follows before the call. The call is transcribed (not video recorded), and your Discovery Report goes into your mentorship portfolio.`,
+      `It's in the attached calendar invite. To join, open your BirdBox account, Mentorship tab, from 15 minutes before: a Join button appears as soon as ${first(mentor.name)} opens the call. The call is transcribed (not video recorded), and your Discovery Report goes into your mentorship portfolio.`,
       `€150 has been charged to your saved card.${invoiceUrl ? " Your invoice: " + invoiceUrl : ""}`,
       `Your BirdBox account: ${link}`, `BirdBox Coaching`].join("\n\n"),
     html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>Your BirdBox Mentorship discovery call with <b>${esc(mentor.name)}</b> is booked for <b>${esc(theirTime)}</b>.</p>
-      <p>It's in the attached calendar invite. The video link follows before the call. The call is transcribed (not video recorded), and your Discovery Report goes into your mentorship portfolio.</p>
+      <p>It's in the attached calendar invite. To join, open your BirdBox account, Mentorship tab, from 15 minutes before: a Join button appears as soon as ${esc(first(mentor.name))} opens the call. The call is transcribed (not video recorded), and your Discovery Report goes into your mentorship portfolio.</p>
       <p>€150 has been charged to your saved card.${invoiceUrl ? ` <a href="${esc(invoiceUrl)}">View your invoice</a>.` : ""}</p>
       ${button(link, "Open my BirdBox account")}<p>BirdBox Coaching</p>`),
   };
-  const mentorLines = [`Hi ${first(mentor.name)},`, `${nameOf(app)} has booked their discovery call with you for ${mentorTime}. It's in the attached calendar invite.`,
+  const mentorLines = [`Hi ${first(mentor.name)},`, `${nameOf(app)} has booked their discovery call with you for ${mentorTime}. It's in the attached calendar invite. At the call time, press Start call on the call in the mentor portal and choose the language the call is in, so the transcript comes out right. ${app.first_name || "They"} can join as soon as you do.`,
     `The €150 has been paid.`, ...answerLines(app), `Mentor portal: ${SITE}/portal/mentor/#new`, `BirdBox Coaching`];
   const toMentor = { to: mentor.email, subject: `Discovery call booked: ${nameOf(app)}, ${mentorTime}`, attachments: invite, ...plain(mentorLines) };
   const toOffice = { to: OFFICE, subject: `Discovery call booked: ${nameOf(app)} with ${mentor.name}`, ...plain([
@@ -307,3 +307,33 @@ export async function confirmBooked(invoice) {
 }
 
 export const isMentorshipCall = (invoice) => invoice?.metadata?.kind === CALL_KIND;
+
+// ---------- the transcript (Whereby → mentor_bookings.transcript) ----------
+
+// Fetch a finished transcript's text and save it on the call, then tell the
+// mentor and info@. Used by the Whereby webhook and the hourly job.
+export async function fetchTranscript(bookingId, timeoutMs = 8000) {
+  const KEY = process.env.WHEREBY_API_KEY;
+  if (!KEY) throw new Error("WHEREBY_API_KEY missing");
+  const { data: b } = await db.from("mentor_bookings").select("*").eq("id", bookingId).maybeSingle();
+  if (!b || !b.transcription_id || b.transcript) return false;
+  const signal = AbortSignal.timeout(timeoutMs);
+  const res = await fetch(`https://api.whereby.dev/v1/transcriptions/${b.transcription_id}/access-link?validForSeconds=600`, { headers: { Authorization: `Bearer ${KEY}` }, signal });
+  if (!res.ok) throw new Error(`Whereby access-link ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const link = await res.json();
+  const url = link.accessLink || link.url || link.downloadLink;
+  if (!url) throw new Error("no transcript link");
+  const file = await fetch(url, { signal });
+  if (!file.ok) throw new Error(`transcript download ${file.status}`);
+  const text = (await file.text()).slice(0, 500000);
+  const { data: saved } = await db.from("mentor_bookings").update({ transcript: text, transcript_ready_at: new Date().toISOString() })
+    .eq("id", b.id).is("transcript", null).select("id").maybeSingle();
+  if (!saved) return false;
+  const mentor = await mentorById(b.mentor_id);
+  const lines = [`The transcript of the discovery call with ${b.mentee_name} is ready.`,
+    `Open it from the call in the mentor portal (Calendar, or New mentees) and use it to write their Discovery Report.`,
+    `${SITE}/portal/mentor/#new`];
+  if (mentor?.email) await sendMail({ to: mentor.email, subject: `Transcript ready: ${b.mentee_name}`, text: [`Hi ${first(mentor.name)},`, ...lines, "BirdBox Coaching"].join("\n\n"), onceKey: `ma-transcript-${b.id}` });
+  await sendMail({ to: OFFICE, subject: `Transcript ready: ${b.mentee_name} with ${mentor?.name || "their mentor"}`, text: lines.join("\n\n"), onceKey: `ma-transcript-office-${b.id}` });
+  return true;
+}

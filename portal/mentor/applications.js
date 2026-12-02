@@ -58,7 +58,7 @@ const MK = {
     { id: "bar", name: "Barney Linssen", email: "barney@example.com", price: 70, tz: "Europe/Madrid", places: 0 },
     { id: "dan", name: "Dane Leavy", email: "dane@example.com", price: 70, tz: "America/New_York", places: 3 },
   ],
-  bookings: { b1: { id: "b1", starts_at: ISO(NOW + 5 * DAY + 3 * HOUR), ends_at: ISO(NOW + 5 * DAY + 4 * HOUR), status: "booked" } },
+  bookings: { b1: { id: "b1", starts_at: ISO(NOW - 5 * 60000), ends_at: ISO(NOW + 55 * 60000), status: "booked", transcript_ready_at: ISO(NOW) } },
   apps: [
     { id: "a1", email: "rachel@example.com", first_name: "Rachel", last_name: "Kim", phone: "+1 6175550101", country: "US", tz: "America/New_York", status: "applied", preferred_mentor: "dan", mentor_id: null, created_at: ISO(NOW - 1 * DAY),
       answers: { role: "Head coach", years: "3–5", gym: "Harbor CrossFit, Boston", help: ["Leading a coaching team", "Feedback and cueing"], why: "I've just become head coach and want to lead my team better without losing my own coaching.", quals: "CF-L2, TCC Level 1", times: ["Weekday lunchtimes"], heard: "Instagram" }, office_notes: "" },
@@ -160,7 +160,9 @@ function stageLine(a) {
     const since = a.mentor_replied_at || a.updated_at, late = Date.now() - Date.parse(since) > 3 * DAY;
     return `<div class="small">Accepted by <b>${esc(mentorName(a.mentor_id))}</b>. Waiting for ${esc(first(a.first_name) || "them")} to book · <span class="${late ? "chip warn" : "muted"}">${waited(since)}</span>${b ? ` <span class="chip">paying now</span>` : ""}</div>`;
   }
-  if (a.status === "call_booked") return `<div class="small">With <b>${esc(mentorName(a.mentor_id))}</b>. ${b ? `Call <b>${callTime(b.starts_at, STATE.mentors.find((m) => m.id === a.mentor_id)?.tz)}</b>` : "Call booked"} · €150 paid</div>`;
+  if (a.status === "call_booked") return `<div class="small">With <b>${esc(mentorName(a.mentor_id))}</b>. ${b ? `Call <b>${callTime(b.starts_at, STATE.mentors.find((m) => m.id === a.mentor_id)?.tz)}</b>` : "Call booked"} · €150 paid</div>`
+    + (b && (a.mentor_id === STATE.me.id || STATE.me.admin) && Date.now() > Date.parse(b.starts_at) - 15 * 60000 && Date.now() < Date.parse(b.ends_at) + 3600000 ? `<button class="btn pri" data-start="${b.id}">▶ Start call</button>` : "")
+    + (b?.transcript_ready_at ? `<button class="btn sm" data-transcript="${b.id}">Read the transcript</button>` : b?.room_opened_at && Date.now() > Date.parse(b.ends_at) ? `<div class="small muted">Transcript on its way (usually within the hour).</div>` : "");
   if (a.mentor_id) return `<div class="small">With <b>${esc(mentorName(a.mentor_id))}</b>.</div>`;
   return "";
 }
@@ -223,6 +225,8 @@ async function mine(el) {
 
 function wire(el, redraw) {
   el.querySelector("#ma-refresh")?.addEventListener("click", redraw);
+  el.querySelectorAll("[data-start]").forEach((b) => b.onclick = () => window.startCall(b.dataset.start));
+  el.querySelectorAll("[data-transcript]").forEach((b) => b.onclick = () => showTranscript(b.dataset.transcript));
   el.querySelectorAll("[data-alloc]").forEach((b) => b.onclick = () => {
     const id = b.dataset.alloc, sel = b.closest(".card").querySelector(`[data-pick="${id}"]`);
     allocateDialog(id, sel.value, redraw);
@@ -281,6 +285,27 @@ async function allocateDialog(id, mentorId, done) {
       done();
     } catch (err) { e.target.disabled = false; e.target.textContent = "Allocate"; toast(err.message); }
   };
+}
+
+async function showTranscript(bookingId) {
+  let t;
+  try {
+    if (LOCAL) t = { mentee: "Ana Silva", language: "en", transcript: "**Nathan:** Thanks for joining, Ana.\n\n**Ana:** Thanks for having me." };
+    else {
+      const { data: { session } } = await window.MENTOR_DB.auth.getSession();
+      const res = await fetch("/.netlify/functions/mentor-applications?transcript=" + encodeURIComponent(bookingId), { headers: { Authorization: "Bearer " + session.access_token } });
+      t = await res.json(); if (!res.ok) throw new Error(t.error || "Couldn't load it.");
+    }
+  } catch (e) { toast(e.message); return; }
+  const d = document.createElement("div"); d.className = "pal-bg"; d.style.alignItems = "flex-start";
+  d.innerHTML = `<div class="pal" style="width:min(820px,94vw);padding:18px;display:flex;flex-direction:column;gap:12px;max-height:88vh">
+    <div class="row between"><b style="font-size:17px">Discovery call transcript: ${esc(t.mentee)}</b><div class="row"><button class="btn sm" id="tr-copy">Copy</button><button class="btn ghost sm" data-x>✕</button></div></div>
+    <div class="small muted">Only the text is kept. Use it to write their Discovery Report.</div>
+    <div class="card pad" style="overflow-y:auto;font-size:14px;line-height:1.6">${pre(t.transcript || "Not ready yet.")}</div></div>`;
+  document.body.append(d);
+  d.querySelectorAll("[data-x]").forEach((x) => x.onclick = () => d.remove());
+  d.onclick = (e) => { if (e.target === d) d.remove(); };
+  d.querySelector("#tr-copy").onclick = () => navigator.clipboard.writeText(t.transcript || "").then(() => toast("Copied"));
 }
 
 ROUTES["a-allocate"] = board;
