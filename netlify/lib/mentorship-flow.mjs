@@ -576,3 +576,39 @@ export async function billingPortal(app, origin) {
   const s = await stripe.billingPortal.sessions.create({ customer: app.stripe_customer_id, return_url: `${origin}/learn/#mentorship` });
   return { url: s.url };
 }
+
+// ---------- a 4-weekly payment fails (Nathan, 3 Dec 2026) ----------
+// info@ is told every time, with the amount and when Stripe tries again; the
+// mentee gets a short note with a link to update their card. When Stripe has
+// no more retries left (next_payment_attempt empty), info@ and the mentor are
+// told it's the last one, so somebody follows up. Nothing is changed or
+// cancelled here: the office decides.
+
+export function mentorshipSubMeta(invoice) {
+  const m = invoice?.parent?.subscription_details?.metadata || invoice?.subscription_details?.metadata || null;
+  return m && m.kind === SUB_KIND ? m : null;
+}
+
+export async function onSubscriptionPaymentFailed(invoice) {
+  const meta = mentorshipSubMeta(invoice);
+  if (!meta?.application_id) return;
+  const { data: app } = await db.from("mentor_applications").select("*").eq("id", meta.application_id).maybeSingle();
+  const mentor = app ? await mentorById(app.mentor_id) : null;
+  const amount = `€${((invoice.amount_due || 0) / 100).toFixed(2)}`;
+  const next = invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null;
+  const who = app ? `${nameOf(app)} (${app.email})` : invoice.customer_email || "A mentee";
+  const lastTry = !next;
+  await sendMail({ to: OFFICE, subject: lastTry ? `Mentorship payment failed, no more retries: ${app ? nameOf(app) : who}` : `Mentorship payment failed: ${app ? nameOf(app) : who}`,
+    ...plain([`${who}'s BirdBox Mentorship payment of ${amount}${mentor ? ` (mentor ${mentor.name})` : ""} failed. Attempt ${invoice.attempt_count || 1}.`,
+      lastTry ? "Stripe has no more automatic retries for this payment. Please contact them; their mentorship hasn't been changed or cancelled." : `Stripe will try again on ${next.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. They've been asked to update their card.`,
+      `Stripe invoice: ${invoice.hosted_invoice_url || invoice.id}`]),
+    onceKey: `ma-subfail-${invoice.id}-${invoice.attempt_count || 1}` });
+  if (app) {
+    const link = learnStartLink(app.email, 14);
+    await sendMail({ to: app.email, subject: "We couldn't take your mentorship payment",
+      text: [`Hi ${first(app.first_name)},`, `Your BirdBox Mentorship payment of ${amount} didn't go through.${next ? ` We'll try again on ${next.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.` : ""}`, `You can update your card in your BirdBox account, under Mentorship → Manage payments: ${link}`, `If anything's changed, just reply to this email.`, `BirdBox Coaching`].join("\n\n"),
+      html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>Your BirdBox Mentorship payment of ${esc(amount)} didn't go through.${next ? ` We'll try again on ${esc(next.toLocaleDateString("en-GB", { day: "numeric", month: "long" }))}.` : ""}</p><p>You can update your card in your BirdBox account, under Mentorship → Manage payments.</p>${button(link, "Update my card")}<p>If anything's changed, just reply to this email.</p><p>BirdBox Coaching</p>`),
+      onceKey: `ma-subfail-mentee-${invoice.id}-${invoice.attempt_count || 1}` });
+    if (lastTry && mentor?.email) await sendMail({ to: mentor.email, subject: `Payment problem: ${nameOf(app)}`, ...plain([`Hi ${first(mentor.name)},`, `${nameOf(app)}'s mentorship payment has failed and Stripe won't retry it again. The office is following up; you don't need to do anything, but you may want to hold off booking their next call until it's sorted.`, `BirdBox Coaching`]) });
+  }
+}
