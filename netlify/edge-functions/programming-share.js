@@ -36,7 +36,9 @@ export default async (request, context) => {
 
   const title = `One-to-one programming with ${coach.name} | ${NAME[brand]}`;
   const description = `Your training, written for you by ${coach.name.split(" ")[0]}, with video feedback in the app. Apply and your coach will be in touch within two working days.`;
-  const image = `${SITE}/share/programming/${code}-${brand}.png?v=1`;
+  // the card as a small JPEG through Netlify's image service (about 80 KB,
+  // not 950 KB): WhatsApp leaves out a preview picture much over 300 KB
+  const image = `${SITE}/.netlify/images?url=${encodeURIComponent(`/share/programming/${code}-${brand}.png`)}&fm=jpg&q=80`;
   const link = `${SITE}/${brand}/programming/?coach=${code}`;
 
   let html = await res.text();
@@ -51,6 +53,7 @@ export default async (request, context) => {
     `<meta property="og:description" content="${esc(description)}">`,
     `<meta property="og:url" content="${esc(link)}">`,
     `<meta property="og:image" content="${esc(image)}">`,
+    `<meta property="og:image:type" content="image/jpeg">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
     `<meta name="twitter:card" content="summary_large_image">`,
