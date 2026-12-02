@@ -455,3 +455,160 @@ export async function approveRefund(bookingId, byName) {
   if (app) await sendMail({ to: app.email, subject: `Refund on its way: ${eur(amount)}`, ...plain([`Hi ${first(app.first_name)},`, `We've refunded ${eur(amount)} for your BirdBox Mentorship discovery call to the card you paid with. It can take 5 to 10 days to show.`, `BirdBox Coaching`]) });
   return { ok: true, amount, refund: refund.id };
 }
+
+// ---------- step 7: the Discovery Report and the subscription (Nathan, 3 Dec 2026) ----------
+//   the mentor edits the drafted report and sends it → it goes into the
+//   mentee's portfolio in Learn. With the offer, Learn shows "Confirm your
+//   mentorship" → Stripe Checkout (card entered again, Nathan 25 Nov), €70
+//   (or €85 with Nathan) a week, paid every 4 weeks, first payment on the
+//   start date (4 Jan 2027). "Not a fit": the report is sent, no offer.
+
+export const SUB_KIND = "mentorship-sub";
+const REPORT_FIELDS = ["where_you_are", "what_you_want", "strengths", "focus_areas", "first_steps", "starting_topics"];
+
+export function cleanReport(b = {}) {
+  const s = (v, n = 2000) => String(v ?? "").trim().slice(0, n);
+  const list = (v, n = 6) => (Array.isArray(v) ? v : []).map((x) => s(x, 400)).filter(Boolean).slice(0, n);
+  return {
+    where_you_are: s(b.where_you_are), what_you_want: s(b.what_you_want),
+    strengths: list(b.strengths), first_steps: list(b.first_steps), starting_topics: list(b.starting_topics),
+    focus_areas: (Array.isArray(b.focus_areas) ? b.focus_areas : []).map((f) => ({ title: s(f?.title, 200), why: s(f?.why, 800) })).filter((f) => f.title).slice(0, 5),
+  };
+}
+
+export function reportText(body) {
+  const r = cleanReport(body);
+  return [
+    `Where you are now\n${r.where_you_are}`,
+    `What you want from mentorship\n${r.what_you_want}`,
+    r.strengths.length ? `Your strengths\n${r.strengths.map((x) => "- " + x).join("\n")}` : "",
+    `Your three focus areas\n${r.focus_areas.map((f, i) => `${i + 1}. ${f.title}: ${f.why}`).join("\n")}`,
+    r.first_steps.length ? `First steps\n${r.first_steps.map((x) => "- " + x).join("\n")}` : "",
+    r.starting_topics.length ? `Where we'll start\n${r.starting_topics.map((x) => "- " + x).join("\n")}` : "",
+  ].filter(Boolean).join("\n\n");
+}
+
+export async function sendReport(app, body, outcome, byStaff) {
+  if (!REPORT_FIELDS.length || !["offer", "not_a_fit"].includes(outcome)) return { error: "Choose whether to offer mentorship." };
+  const r = cleanReport(body);
+  if (!r.where_you_are || r.focus_areas.length < 1) return { error: "The report needs at least 'Where you are now' and one focus area." };
+  const now = new Date().toISOString();
+  const { data: sent } = await db.from("mentor_reports").update({ status: "sent", body: r, outcome, sent_at: now, sent_by: byStaff.id, updated_at: now })
+    .eq("application_id", app.id).neq("status", "sent").select("id").maybeSingle();
+  if (!sent) return { error: "This report has already been sent, or there's no draft yet." };
+  await db.from("mentor_applications").update({ status: outcome === "offer" ? "accepted" : "declined", updated_at: now }).eq("id", app.id);
+  const mentor = await mentorById(app.mentor_id), link = learnStartLink(app.email, 30);
+  const offer = outcome === "offer";
+  const lines = [`Hi ${first(app.first_name)},`, `Thank you for your discovery call. ${mentor.name} has written your Discovery Report, and it's in your mentorship portfolio in your BirdBox account.`,
+    offer ? `${first(mentor.name)} would love to work with you. You can confirm your mentorship there too: it starts on Monday 4 January 2027.` : `${first(mentor.name)} has explained in the report what we think is the right next step for you.`,
+    `Open my BirdBox account: ${link}`, `BirdBox Coaching`];
+  await sendMail({ to: app.email, subject: "Your Discovery Report is ready", text: lines.join("\n\n"),
+    html: shell(`${lines.slice(0, 3).map((l) => `<p>${esc(l)}</p>`).join("")}${button(link, offer ? "Read my report and confirm" : "Read my report")}<p>BirdBox Coaching</p>`), onceKey: `ma-report-${app.id}` });
+  await sendMail({ to: OFFICE, subject: `Discovery Report sent: ${nameOf(app)} (${offer ? "offered mentorship" : "not a fit"})`, ...plain([
+    `${mentor.name} sent ${nameOf(app)}'s Discovery Report${byStaff.id !== app.mentor_id ? ` (sent by ${byStaff.full_name})` : ""}.`,
+    offer ? "They've been offered mentorship and can confirm in Learn." : "Marked not a fit: no offer was made.", "", reportText(r)]) });
+  return { ok: true };
+}
+
+const DAY_MS = 86400000;
+export const MENTORSHIP_START = "2027-01-04";
+
+// Stripe Checkout for the subscription: their mentor's weekly price × 4, every 4 weeks.
+export async function subscriptionCheckout(app, origin) {
+  if (app.status !== "accepted" || app.stripe_subscription_id) return { error: app.stripe_subscription_id ? "You're already enrolled." : "There's no offer to confirm." };
+  const { MENTOR_TEAM, priceOf } = await import("../../portal/mentor/mentor-team.js");
+  const team = MENTOR_TEAM.find((m) => m.id === app.mentor_id);
+  const weekly = priceOf(team || {}), gross = weekly * 4 * 100;
+  const mentor = await mentorById(app.mentor_id);
+  let amount = gross, taxRates;
+  if (!app.reverse_charge) {
+    const tr = await vatRateFor(app.country);
+    if (tr) {
+      taxRates = [tr];
+      const rate = await stripe.taxRates.retrieve(tr);
+      if (!rate.inclusive) {
+        const pct = Number(rate.percentage) || 0, base = Math.round(gross / (1 + pct / 100));
+        const tries = [0, 1, -1, 2, -2, 3, -3].map((d) => base + d);
+        amount = tries.find((x) => x + Math.round(x * pct / 100) === gross) ?? tries.filter((x) => x + Math.round(x * pct / 100) < gross).sort((a, b) => b - a)[0] ?? base;
+      }
+    }
+  }
+  // first payment on the start date; after that date has passed, straight away
+  const startMs = Date.parse(`${app.starts_on || MENTORSHIP_START}T08:00:00Z`);
+  const trialEnd = startMs - Date.now() > 2 * DAY_MS ? Math.floor(startMs / 1000) : null;
+  const meta = { kind: SUB_KIND, application_id: app.id, mentor_id: app.mentor_id };
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription", customer: app.stripe_customer_id, currency: "eur",
+    payment_method_types: ["card"], payment_method_collection: "always",
+    line_items: [{ quantity: 1, ...(taxRates ? { tax_rates: taxRates } : {}), price_data: {
+      currency: "eur", unit_amount: amount, recurring: { interval: "week", interval_count: 4 },
+      product_data: { name: `BirdBox Mentorship with ${mentor?.name || "your mentor"}`, description: `€${weekly} a week, paid every 4 weeks` } } }],
+    subscription_data: { metadata: meta, ...(trialEnd ? { trial_end: trialEnd } : {}), description: `BirdBox Mentorship with ${mentor?.name || "your mentor"}` },
+    metadata: meta,
+    custom_text: { submit: { message: trialEnd ? `Your first payment of €${weekly * 4} is taken on ${new Date(startMs).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, when your mentorship starts, then every 4 weeks. Cancel any time from your BirdBox account.` : `€${weekly * 4} now, then every 4 weeks. Cancel any time from your BirdBox account.` } },
+    success_url: `${origin}/learn/?mentorship=enrolled#mentorship`,
+    cancel_url: `${origin}/learn/#mentorship`,
+  }, { idempotencyKey: `ma-sub-${app.id}-${Math.floor(Date.now() / 600000)}` });
+  return { url: session.url };
+}
+
+export const isMentorshipSub = (session) => session?.metadata?.kind === SUB_KIND;
+
+// Checkout finished: they're enrolled.
+export async function onSubscriptionConfirmed(session) {
+  const id = session.metadata?.application_id;
+  if (!id) return;
+  const sub = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+  const { data: app } = await db.from("mentor_applications").update({ stripe_subscription_id: sub, enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq("id", id).is("stripe_subscription_id", null).select("*").maybeSingle();
+  if (!app) return;
+  const mentor = await mentorById(app.mentor_id);
+  await sendMail({ to: app.email, subject: "You're enrolled: BirdBox Mentorship starts 4 January", ...plain([`Hi ${first(app.first_name)},`,
+    `You're enrolled in BirdBox Mentorship with ${mentor.name}, starting Monday 4 January 2027. Your first payment is taken then, and every 4 weeks after. You can manage or cancel your mentorship in your BirdBox account, under Mentorship.`,
+    `${first(mentor.name)} will be in touch about your first weekly call.`, `BirdBox Coaching`]), onceKey: `ma-enrolled-${app.id}` });
+  if (mentor.email) await sendMail({ to: mentor.email, subject: `Enrolled: ${nameOf(app)}`, ...plain([`Hi ${first(mentor.name)},`, `${nameOf(app)} has confirmed their mentorship with you, starting Monday 4 January 2027.`, `BirdBox Coaching`]) });
+  await sendMail({ to: OFFICE, subject: `Enrolled: ${nameOf(app)} with ${mentor.name}`, ...plain([`${nameOf(app)} (${app.email}) confirmed their BirdBox Mentorship subscription with ${mentor.name}. Stripe subscription ${sub}.`]) });
+}
+
+// Manage payments in Learn: Stripe's own page for their subscription.
+export async function billingPortal(app, origin) {
+  if (!app.stripe_customer_id || !app.stripe_subscription_id) return { error: "No mentorship subscription found." };
+  const s = await stripe.billingPortal.sessions.create({ customer: app.stripe_customer_id, return_url: `${origin}/learn/#mentorship` });
+  return { url: s.url };
+}
+
+// ---------- a 4-weekly payment fails (Nathan, 3 Dec 2026) ----------
+// info@ is told every time, with the amount and when Stripe tries again; the
+// mentee gets a short note with a link to update their card. When Stripe has
+// no more retries left (next_payment_attempt empty), info@ and the mentor are
+// told it's the last one, so somebody follows up. Nothing is changed or
+// cancelled here: the office decides.
+
+export function mentorshipSubMeta(invoice) {
+  const m = invoice?.parent?.subscription_details?.metadata || invoice?.subscription_details?.metadata || null;
+  return m && m.kind === SUB_KIND ? m : null;
+}
+
+export async function onSubscriptionPaymentFailed(invoice) {
+  const meta = mentorshipSubMeta(invoice);
+  if (!meta?.application_id) return;
+  const { data: app } = await db.from("mentor_applications").select("*").eq("id", meta.application_id).maybeSingle();
+  const mentor = app ? await mentorById(app.mentor_id) : null;
+  const amount = `€${((invoice.amount_due || 0) / 100).toFixed(2)}`;
+  const next = invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null;
+  const who = app ? `${nameOf(app)} (${app.email})` : invoice.customer_email || "A mentee";
+  const lastTry = !next;
+  await sendMail({ to: OFFICE, subject: lastTry ? `Mentorship payment failed, no more retries: ${app ? nameOf(app) : who}` : `Mentorship payment failed: ${app ? nameOf(app) : who}`,
+    ...plain([`${who}'s BirdBox Mentorship payment of ${amount}${mentor ? ` (mentor ${mentor.name})` : ""} failed. Attempt ${invoice.attempt_count || 1}.`,
+      lastTry ? "Stripe has no more automatic retries for this payment. Please contact them; their mentorship hasn't been changed or cancelled." : `Stripe will try again on ${next.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. They've been asked to update their card.`,
+      `Stripe invoice: ${invoice.hosted_invoice_url || invoice.id}`]),
+    onceKey: `ma-subfail-${invoice.id}-${invoice.attempt_count || 1}` });
+  if (app) {
+    const link = learnStartLink(app.email, 14);
+    await sendMail({ to: app.email, subject: "We couldn't take your mentorship payment",
+      text: [`Hi ${first(app.first_name)},`, `Your BirdBox Mentorship payment of ${amount} didn't go through.${next ? ` We'll try again on ${next.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.` : ""}`, `You can update your card in your BirdBox account, under Mentorship → Manage payments: ${link}`, `If anything's changed, just reply to this email.`, `BirdBox Coaching`].join("\n\n"),
+      html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>Your BirdBox Mentorship payment of ${esc(amount)} didn't go through.${next ? ` We'll try again on ${esc(next.toLocaleDateString("en-GB", { day: "numeric", month: "long" }))}.` : ""}</p><p>You can update your card in your BirdBox account, under Mentorship → Manage payments.</p>${button(link, "Update my card")}<p>If anything's changed, just reply to this email.</p><p>BirdBox Coaching</p>`),
+      onceKey: `ma-subfail-mentee-${invoice.id}-${invoice.attempt_count || 1}` });
+    if (lastTry && mentor?.email) await sendMail({ to: mentor.email, subject: `Payment problem: ${nameOf(app)}`, ...plain([`Hi ${first(mentor.name)},`, `${nameOf(app)}'s mentorship payment has failed and Stripe won't retry it again. The office is following up; you don't need to do anything, but you may want to hold off booking their next call until it's sorted.`, `BirdBox Coaching`]) });
+  }
+}

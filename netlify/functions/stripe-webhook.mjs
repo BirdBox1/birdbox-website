@@ -27,7 +27,7 @@
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { isMentorshipApply, onMentorshipCardSaved } from "../lib/mentorship-apply.mjs";
-import { isMentorshipCall, confirmBooked } from "../lib/mentorship-flow.mjs";
+import { isMentorshipCall, confirmBooked, isMentorshipSub, onSubscriptionConfirmed, mentorshipSubMeta, onSubscriptionPaymentFailed } from "../lib/mentorship-flow.mjs";
 import Stripe from "stripe";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
@@ -199,6 +199,12 @@ async function onCheckoutCompleted(session) {
   // (mode "setup"). Lives in netlify/lib/mentorship-apply.mjs.
   if (isMentorshipApply(session)) {
     await onMentorshipCardSaved(session);
+    return;
+  }
+
+  // BirdBox Mentorship subscription confirmed in Learn (mentorship-flow.mjs)
+  if (isMentorshipSub(session)) {
+    await onSubscriptionConfirmed(session);
     return;
   }
 
@@ -1597,6 +1603,11 @@ async function onInvoiceFailed(invoice) {
   // The €150 discovery call: the person sees the failure in Learn and the
   // hourly job lets the held time go (mentorship-followup.mjs).
   if (isMentorshipCall(invoice)) return;
+  // A BirdBox Mentorship 4-weekly payment: alert info@, ask them to update their card.
+  if (mentorshipSubMeta(invoice)) {
+    await onSubscriptionPaymentFailed(invoice);
+    return;
+  }
   // A monthly payment on an online course plan.
   if (onlinePlanMeta(invoice)) {
     await onOnlinePlanFailed(invoice);

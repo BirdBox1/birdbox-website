@@ -15,7 +15,8 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { MENTOR_TEAM } from "../../portal/mentor/mentor-team.js";
-import { openingSlots, bookDiscoveryCall, CALL_FEE_CENTS, moveByMentee, cancelByMentee, canMove, movedAlready, refundIfCancelled, MOVE_HOURS, REFUND_HOURS } from "../lib/mentorship-flow.mjs";
+import { openingSlots, bookDiscoveryCall, CALL_FEE_CENTS, moveByMentee, cancelByMentee, canMove, movedAlready, refundIfCancelled, MOVE_HOURS, REFUND_HOURS, subscriptionCheckout, billingPortal } from "../lib/mentorship-flow.mjs";
+import { priceOf } from "../../portal/mentor/mentor-team.js";
 
 async function myApplication(email) {
   const { data, error } = await db.from("mentor_applications").select("*")
@@ -41,6 +42,10 @@ const __watched = async (req) => {
         const r = await moveByMentee(a, body.starts_at);
         return r.error ? json({ error: r.error }, 409) : json(r);
       }
+      if (body.action === "subscribe" || body.action === "manage") {
+        const r = body.action === "subscribe" ? await subscriptionCheckout(a, new URL(req.url).origin) : await billingPortal(a, new URL(req.url).origin);
+        return r.error ? json({ error: r.error }, 409) : json({ ok: true, url: r.url });
+      }
       if (body.action === "cancel") {
         const r = await cancelByMentee(a);
         return r.error ? json({ error: r.error }, 409) : json(r);
@@ -56,13 +61,22 @@ const __watched = async (req) => {
 
     if (!a) return json({ application: null }, 200, "private, no-store");
     let mentor = null;
-    if (a.mentor_id && ["call_offered", "call_booked", "accepted"].includes(a.status)) {
+    if (a.mentor_id && ["call_offered", "call_booked", "accepted", "declined"].includes(a.status)) {
       const t = MENTOR_TEAM.find((m) => m.id === a.mentor_id);
       const { data: s } = await db.from("staff").select("full_name").eq("id", a.mentor_id).maybeSingle();
       mentor = { name: s?.full_name || t?.name || "Your mentor", photo: t ? `/birdbox-team/${t.photo}.jpeg` : null };
     }
     const out = { status: a.status, first_name: a.first_name, tz: a.tz, starts_on: a.starts_on, created_at: a.created_at, mentor, fee: CALL_FEE_CENTS / 100 };
     if (a.status === "call_offered") out.slots = (await openingSlots(a.mentor_id, 21)).slots;
+    // the Discovery Report in their portfolio, once sent; the offer with it
+    if (["accepted", "declined"].includes(a.status)) {
+      const { data: rep } = await db.from("mentor_reports").select("body, outcome, sent_at").eq("application_id", a.id).eq("status", "sent").maybeSingle();
+      if (rep) out.report = { ...rep.body, outcome: rep.outcome, sent_at: rep.sent_at };
+      if (a.status === "accepted") {
+        const t = MENTOR_TEAM.find((m) => m.id === a.mentor_id);
+        out.offer = { weekly: priceOf(t || {}), starts_on: a.starts_on, enrolled: !!a.stripe_subscription_id };
+      }
+    }
     if (a.booking_id && ["call_booked", "accepted"].includes(a.status)) {
       const { data: b } = await db.from("mentor_bookings").select("starts_at, ends_at, status, room_url, note").eq("id", a.booking_id).maybeSingle();
       if (b && b.status !== "cancelled") {
