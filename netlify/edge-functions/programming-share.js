@@ -36,16 +36,20 @@ export default async (request, context) => {
 
   const title = `One-to-one programming with ${coach.name} | ${NAME[brand]}`;
   const description = `Your training, written for you by ${coach.name.split(" ")[0]}, with video feedback in the app. Apply and your coach will be in touch within two working days.`;
-  // the card as a small JPEG through Netlify's image service (about 80 KB,
-  // not 950 KB): WhatsApp leaves out a preview picture much over 300 KB
-  const image = `${SITE}/.netlify/images?url=${encodeURIComponent(`/share/programming/${code}-${brand}.png`)}&fm=jpg&q=80`;
+  // the card as an ~80 KB JPEG (WhatsApp leaves out a preview picture much
+  // over 300 KB), at a plain .jpg address (netlify.toml passes it to the image service),
+  // which WhatsApp takes more readily than one with ?url=…&fm=…
+  const image = `${SITE}/share/coach-link/${code}/${brand}/card.jpg`;
   const link = `${SITE}/${brand}/programming/?coach=${code}`;
 
   let html = await res.text();
   // take out the page's own preview tags, then add the coach's
   html = html.replace(/<meta\s+(?:property|name)="(?:og:[^"]+|twitter:[^"]+|description)"[^>]*>\s*/gi, "");
-  html = html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)}</title>`);
-  html = html.replace("</head>", () => [
+  html = html.replace(/<title>[\s\S]*?<\/title>\s*/, "");
+  // right at the start of <head>: WhatsApp reads only the first part of a
+  // page, and the page's styles push the end of <head> past it (2 Dec 2026)
+  html = html.replace(/<head(\s[^>]*)?>/i, (open) => [open,
+    `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="BirdBox Coaching">`,
@@ -53,11 +57,11 @@ export default async (request, context) => {
     `<meta property="og:description" content="${esc(description)}">`,
     `<meta property="og:url" content="${esc(link)}">`,
     `<meta property="og:image" content="${esc(image)}">`,
+    `<meta property="og:image:secure_url" content="${esc(image)}">`,
     `<meta property="og:image:type" content="image/jpeg">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
     `<meta name="twitter:card" content="summary_large_image">`,
-    "</head>",
   ].join("\n"));
   const headers = new Headers(res.headers);
   headers.delete("content-length");
