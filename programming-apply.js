@@ -21,6 +21,19 @@ const regionName = (c) => { try { return new Intl.DisplayNames(["en"], { type: "
 
 const SESSIONS = ["1-2", "3-4", "5-7", "8-10", "10+"];
 
+// a coach's own link, ?coach=barney (Nathan, 2 Dec 2026): the application
+// goes to that coach. Kept for this visit in case they look round the site first.
+function coachLink() {
+  let c = "";
+  try { c = new URLSearchParams(location.search).get("coach") || ""; } catch { /* none */ }
+  c = c.toLowerCase().replace(/[^a-z]/g, "").slice(0, 40);
+  try {
+    if (c) sessionStorage.setItem("bbap-coach", c);
+    else c = sessionStorage.getItem("bbap-coach") || "";
+  } catch { /* storage off: the link still works on this page */ }
+  return c;
+}
+
 let n = 0;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -67,9 +80,19 @@ export function mountApplyForm(box, opts = {}) {
   $("edu").onchange = () => { $("eduwhich").closest(".l1-field").hidden = $("edu").value !== "yes"; };
 
   // coaches with room for one-to-one, as a preference
-  fetch(APPLY).then((r) => r.json()).then((d) => {
+  const loadCoaches = () => fetch(APPLY).then((r) => r.json()).then((d) => {
     for (const c of d.coaches || []) $("coach").appendChild(new Option(c.name, c.id));
   }).catch(() => { /* the office matches them */ });
+
+  // through a coach's own link: say who it is with instead of the choice
+  let link = opts.coachLink ?? coachLink();
+  if (link) {
+    fetch(APPLY + "?coach=" + encodeURIComponent(link)).then((r) => r.json()).then((d) => {
+      if (!d.coach) { link = ""; return loadCoaches(); }
+      const f = $("coach").closest(".l1-field");
+      f.innerHTML = `<label>Your coach</label><p class="bbap-with">You are applying to work with <b>${esc(d.coach.name)}</b>.</p>`;
+    }).catch(() => { link = ""; loadCoaches(); });
+  } else loadCoaches();
 
   const say = (message, ok) => {
     const note = $("note");
@@ -106,7 +129,8 @@ export function mountApplyForm(box, opts = {}) {
           kit: $("kit").value.trim(),
           injuries: $("injuries").value.trim(),
           education: $("edu").value === "yes" ? (tidy("eduwhich") || "Yes") : "",
-          coach_id: $("coach").value,
+          coach_id: link ? "" : ($("coach")?.value || ""),
+          coach_link: link || "",
           website: $("website").value || "",
         }),
       });
