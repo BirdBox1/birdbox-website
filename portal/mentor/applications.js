@@ -20,9 +20,12 @@ const STAGES = [
   ["allocated", "Waiting for the mentor to accept"],
   ["call_offered", "Waiting for the mentee to book"],
   ["call_booked", "Discovery call booked"],
-  ["accepted", "Enrolled for January"],
+  ["accepted", "Offered · waiting to confirm"],
+  ["enrolled", "Enrolled for January"],
 ];
-const STATUS_LABEL = { applied: "Needs a mentor", allocated: "Waiting for mentor", call_offered: "Waiting to book", call_booked: "Call booked", accepted: "Enrolled", declined: "Declined", withdrawn: "Withdrawn" };
+// "accepted" = report sent with an offer; enrolled once they confirm the subscription
+const stageOf = (a) => a.status === "accepted" && a.enrolled_at ? "enrolled" : a.status;
+const STATUS_LABEL = { applied: "Needs a mentor", allocated: "Waiting for mentor", call_offered: "Waiting to book", call_booked: "Call booked", accepted: "Offered", declined: "Declined", withdrawn: "Withdrawn" };
 const HOUR = 3600000, DAY = 24 * HOUR;
 
 let STATE = null;   // { me, applications, mentors, started, open, bookings, minOpen }
@@ -59,6 +62,7 @@ const MK = {
     { id: "dan", name: "Dane Leavy", email: "dane@example.com", price: 70, tz: "America/New_York", places: 3 },
   ],
   bookings: { b1: { id: "b1", starts_at: ISO(NOW - 5 * 60000), ends_at: ISO(NOW + 55 * 60000), status: "booked", transcript_ready_at: ISO(NOW) } },
+  reports: {},
   refunds: [{ id: "r1", mentee_name: "Kim Lee", mentee_email: "kim@example.com", starts_at: ISO(NOW + 4 * DAY), cancelled_at: ISO(NOW - 2 * HOUR), cancel_reason: "Cancelled by mentee more than 48 hours before · refund €145 to approve" }],
   apps: [
     { id: "a1", email: "rachel@example.com", first_name: "Rachel", last_name: "Kim", phone: "+1 6175550101", country: "US", tz: "America/New_York", status: "applied", preferred_mentor: "dan", mentor_id: null, created_at: ISO(NOW - 1 * DAY),
@@ -77,7 +81,7 @@ async function mock(method, b = {}) {
   await new Promise((r) => setTimeout(r, 150));
   const live = ["applied", "allocated", "call_offered", "call_booked", "accepted"];
   MK.mentors.forEach((m) => { m.taken = MK.apps.filter((a) => a.mentor_id === m.id && live.includes(a.status)).length; m.placesLeft = Math.max(0, m.places - m.taken); });
-  if (method === "GET") return JSON.parse(JSON.stringify({ me: { id: "nat", name: "Nathan Bird (local test)", admin: true }, applications: MK.apps, mentors: MK.mentors, started: 1, open: MK.open, bookings: MK.bookings, minOpen: 3, refunds: MK.refunds }));
+  if (method === "GET") return JSON.parse(JSON.stringify({ me: { id: "nat", name: "Nathan Bird (local test)", admin: true }, applications: MK.apps, mentors: MK.mentors, started: 1, open: MK.open, bookings: MK.bookings, minOpen: 3, refunds: MK.refunds, reports: MK.reports }));
   if (b.action === "approve_refund") { MK.refunds = MK.refunds.filter((r) => r.id !== b.booking_id); return { ok: true }; }
   const a = MK.apps.find((x) => x.id === b.id); if (!a) throw new Error("Application not found.");
   const m = MK.mentors.find((x) => x.id === (b.mentor_id || a.mentor_id));
@@ -174,7 +178,7 @@ function card(a, admin) {
   const head = `<div class="row between" style="align-items:flex-start;gap:8px">
       <div><b style="font-size:15px">${esc(nameOf(a))}</b>
         <div class="small muted">${esc(COUNTRY(a.country))}${a.tz ? ` · ${esc(a.tz.replace(/_/g, " "))} · ${nowIn(a.tz)} there now` : ""}</div></div>
-      <span class="chip ${warn ? "warn" : a.status === "call_booked" || a.status === "accepted" ? "good" : "acc"}">${STATUS_LABEL[a.status] || a.status}</span></div>`;
+      <span class="chip ${warn ? "warn" : a.status === "call_booked" || a.status === "accepted" ? "good" : "acc"}">${a.enrolled_at ? "Enrolled" : STATUS_LABEL[a.status] || a.status}</span></div>`;
   let act = stageLine(a);
   if (a.status === "applied" && a.mentor_reply_note) act += `<div class="small" style="background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:6px 9px">Couldn't take them: ${esc(a.mentor_reply_note)}</div>`;
   if (admin && a.status === "applied") {
@@ -184,6 +188,7 @@ function card(a, admin) {
   if (a.status === "allocated" && (admin || a.mentor_id === STATE.me.id)) act += answerBox(a, admin);
   if (admin && a.status === "allocated") act += `<details class="small"><summary class="muted" style="cursor:pointer">Change mentor</summary>
       <div class="stack" style="gap:6px;padding-top:6px"><select class="in" data-pick="${a.id}">${mentorOptions(a)}</select><div class="row"><button class="btn sm adm" data-alloc="${a.id}">Allocate ›</button><button class="btn sm ghost" data-status="${a.id}:applied">Back to "needs a mentor"</button></div></div></details>`;
+  act += reportBox(a);
   const notes = admin ? `<label class="small muted" style="display:block">Office notes (only admins see these)
       <textarea class="in" data-note="${a.id}" rows="2" style="margin-top:4px;min-height:44px" placeholder="Anything to remember about ${esc(a.first_name || "them")}">${esc(a.office_notes || "")}</textarea></label>` : "";
   const end = admin && !["withdrawn", "declined", "accepted"].includes(a.status)
@@ -208,7 +213,7 @@ async function board(el) {
     </div>
     ${(STATE.refunds || []).length ? `<div class="card pad stack" style="gap:8px;margin-bottom:14px;border-color:var(--warn)"><b>Refunds to approve</b>${STATE.refunds.map((r) => { const amt = /refund €150/.test(r.cancel_reason) ? "€150" : "€145";
       return `<div class="row between wrap" style="gap:8px;border-top:1px solid var(--rule);padding-top:8px"><div class="small"><b>${esc(r.mentee_name)}</b> · call was ${callTime(r.starts_at)} · ${esc(r.cancel_reason.split(" · ")[0])}<br><span class="muted">${esc(r.mentee_email || "")} · cancelled ${ago(r.cancelled_at)}</span></div><button class="btn adm sm" data-refund="${r.id}" data-amt="${amt}">Approve ${amt} refund</button></div>`; }).join("")}</div>` : ""}
-    <div style="display:grid;grid-template-columns:repeat(${STAGES.length},minmax(250px,1fr));gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px">${STAGES.map(([k, label]) => { const list = live.filter((a) => a.status === k); return `<div class="stack" style="gap:10px"><h2 class="sec" style="margin:0">${label} <span class="chip ${(k === "applied" || k === "allocated") && list.length ? "warn" : ""}">${list.length}</span></h2>${list.map((a) => card(a, true)).join("") || `<div class="card empty small">Nobody here</div>`}</div>`; }).join("")}</div>
+    <div style="display:grid;grid-template-columns:repeat(${STAGES.length},minmax(250px,1fr));gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px">${STAGES.map(([k, label]) => { const list = live.filter((a) => stageOf(a) === k); return `<div class="stack" style="gap:10px"><h2 class="sec" style="margin:0">${label} <span class="chip ${(k === "applied" || k === "allocated") && list.length ? "warn" : ""}">${list.length}</span></h2>${list.map((a) => card(a, true)).join("") || `<div class="card empty small">Nobody here</div>`}</div>`; }).join("")}</div>
     ${out.length ? `<details style="margin-top:20px"><summary class="small muted" style="cursor:pointer">Withdrawn or declined (${out.length})</summary><div class="stack" style="gap:8px;margin-top:10px">${out.map((a) => `<div class="card pad row between"><span><b>${esc(nameOf(a))}</b> <span class="small muted">${esc(a.email)} · ${STATUS_LABEL[a.status]}</span></span><button class="btn sm ghost" data-status="${a.id}:applied">Bring back</button></div>`).join("")}</div></details>` : ""}
     <h2 class="sec" style="margin-top:26px">Mentor places</h2>
     <div class="card"><table class="tbl" style="width:100%;font-size:13px;border-collapse:collapse">${STATE.mentors.map((m) => `<tr style="border-top:1px solid var(--rule)"><td style="padding:7px 12px">${esc(m.name)}</td><td class="muted">€${m.price} a week</td><td>${m.taken} allocated</td><td>${m.places} places set</td><td><b>${m.placesLeft}</b> left</td></tr>`).join("")}</table></div>
@@ -237,6 +242,8 @@ function wire(el, redraw) {
     catch (e) { b.disabled = false; toast(e.message); }
   });
   el.querySelectorAll("[data-transcript]").forEach((b) => b.onclick = () => showTranscript(b.dataset.transcript));
+  el.querySelectorAll("[data-draft]").forEach((b) => b.onclick = () => { b.disabled = true; draftReport(b.dataset.draft); });
+  el.querySelectorAll("[data-report]").forEach((b) => b.onclick = () => reportDialog(b.dataset.report));
   el.querySelectorAll("[data-alloc]").forEach((b) => b.onclick = () => {
     const id = b.dataset.alloc, sel = b.closest(".card").querySelector(`[data-pick="${id}"]`);
     allocateDialog(id, sel.value, redraw);
@@ -294,6 +301,57 @@ async function allocateDialog(id, mentorId, done) {
       toast(`Allocated to ${first(m.name)}.${r.sent ? ` ${first(m.name)} is emailed to accept.` : " No email sent."}`);
       done();
     } catch (err) { e.target.disabled = false; e.target.textContent = "Allocate"; toast(err.message); }
+  };
+}
+
+// ---------- the Discovery Report ----------
+const REPORT_HELP = { where_you_are: "Where you are now", what_you_want: "What you want from mentorship", strengths: "Your strengths (one per line)", focus_areas: "Your three focus areas (one per line: Title: why)", first_steps: "First steps (one per line)", starting_topics: "Where we'll start: topics (one per line)" };
+function reportBox(a) {
+  const r = STATE.reports?.[a.id], b = a.booking_id ? STATE.bookings?.[a.booking_id] : null;
+  const canAct = STATE.me.admin || a.mentor_id === STATE.me.id;
+  if (!["call_booked", "accepted", "declined"].includes(a.status) || !canAct) return "";
+  if (r?.status === "sent") return `<div class="small" style="border-top:1px solid var(--rule);padding-top:8px"><b>Discovery Report sent</b> ${when(r.sent_at)} · ${r.outcome === "offer" ? (a.enrolled_at ? "enrolled" : "offered mentorship") : "not a fit"} <button class="linkish small" data-report="${a.id}">View</button></div>`;
+  if (r?.status === "drafting") { setTimeout(() => { if (location.hash.includes("allocate") || location.hash.includes("new")) route(); }, 15000); return `<div class="small muted" style="border-top:1px solid var(--rule);padding-top:8px">Drafting the Discovery Report from the transcript… (a minute or two)</div>`; }
+  if (r?.status === "draft") return `<div style="border-top:1px solid var(--rule);padding-top:8px"><button class="btn pri sm" data-report="${a.id}">Edit and send the Discovery Report</button></div>`;
+  if (!b?.transcript_ready_at) return "";
+  return `<div style="border-top:1px solid var(--rule);padding-top:8px">${r?.status === "failed" ? `<div class="small" style="color:var(--bad)">${esc(r.error || "The draft failed.")}</div>` : ""}<button class="btn sm" data-draft="${a.id}">${r?.status === "failed" ? "Try drafting again" : "Draft the Discovery Report"}</button></div>`;
+}
+async function draftReport(appId) {
+  if (LOCAL) { MK.reports[appId] = { status: "draft", body: { where_you_are: "You lead a busy 6am class and want your feedback to change how people move.", what_you_want: "To feel confident coaching a team by spring.", strengths: ["Members trust you", "You notice faults quickly"], focus_areas: [{ title: "Fewer, better cues", why: "You said you talk through every rep." }, { title: "Leading your coaches", why: "You've just become head coach." }, { title: "Class flow", why: "Warm-ups run over." }], first_steps: ["Film one class this week"], starting_topics: ["Cueing", "Running a group class"] } }; route(); return; }
+  const { data: { session } } = await window.MENTOR_DB.auth.getSession();
+  await fetch("/.netlify/functions/mentor-report-background", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify({ application_id: appId }) });
+  toast("Drafting the report. It takes a minute or two."); setTimeout(() => route(), 1500);
+}
+function reportDialog(appId) {
+  const a = STATE.applications.find((x) => x.id === appId), r = STATE.reports?.[appId]; if (!r) return;
+  const sent = r.status === "sent", body = r.body || {};
+  const lines = (v) => (v || []).join("\n");
+  const val = { where_you_are: body.where_you_are || "", what_you_want: body.what_you_want || "", strengths: lines(body.strengths), focus_areas: (body.focus_areas || []).map((f) => `${f.title}: ${f.why}`).join("\n"), first_steps: lines(body.first_steps), starting_topics: lines(body.starting_topics) };
+  const d = document.createElement("div"); d.className = "pal-bg"; d.style.alignItems = "flex-start";
+  d.innerHTML = `<div class="pal" style="width:min(820px,94vw);padding:18px;display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow-y:auto">
+    <div class="row between"><b style="font-size:17px">Discovery Report: ${esc(nameOf(a))}</b><button class="btn ghost sm" data-x>✕</button></div>
+    <p class="small muted" style="margin:0">${sent ? "Sent. This is what they see in their portfolio." : "Drafted from the call transcript. Check every line: it goes to " + esc(first(a.first_name) || "them") + " as written."}</p>
+    ${Object.entries(REPORT_HELP).map(([k, label]) => `<label class="small"><b>${label}</b><textarea class="in" data-f="${k}" rows="${["where_you_are", "what_you_want", "focus_areas"].includes(k) ? 4 : 3}" ${sent ? "readonly" : ""} style="margin-top:4px">${esc(val[k])}</textarea></label>`).join("")}
+    ${sent ? "" : `<div class="stack" style="gap:6px;border-top:1px solid var(--rule);padding-top:10px">
+      <label class="row" style="gap:8px;justify-content:flex-start"><input type="radio" name="rp-out" value="offer" checked style="width:auto"> <span><b>Offer mentorship</b>: they can confirm in BirdBox Learn (first payment 4 January)</span></label>
+      <label class="row" style="gap:8px;justify-content:flex-start"><input type="radio" name="rp-out" value="not_a_fit" style="width:auto"> <span><b>Not a fit</b>: send the report, no offer (the office is told)</span></label></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" id="rp-save">Save draft</button><button class="btn pri" id="rp-send">Send to ${esc(first(a.first_name) || "them")}</button></div>`}
+    <div id="rp-msg" class="small"></div></div>`;
+  document.body.append(d);
+  d.querySelectorAll("[data-x]").forEach((x) => x.onclick = () => d.remove());
+  if (sent) return;
+  const read = () => { const g = (k) => d.querySelector(`[data-f="${k}"]`).value; const ls = (k) => g(k).split("\n").map((x) => x.trim()).filter(Boolean);
+    return { where_you_are: g("where_you_are"), what_you_want: g("what_you_want"), strengths: ls("strengths"), first_steps: ls("first_steps"), starting_topics: ls("starting_topics"),
+      focus_areas: ls("focus_areas").map((l) => { const i = l.indexOf(":"); return i > 0 ? { title: l.slice(0, i).trim(), why: l.slice(i + 1).trim() } : { title: l, why: "" }; }) }; };
+  const msg = d.querySelector("#rp-msg");
+  d.querySelector("#rp-save").onclick = async () => { try { if (LOCAL) MK.reports[appId].body = read(); else await api("POST", { action: "save_report", id: appId, report: read() }); msg.textContent = "Saved."; } catch (e) { msg.textContent = e.message; } };
+  d.querySelector("#rp-send").onclick = async (e) => {
+    const outcome = d.querySelector('input[name="rp-out"]:checked').value;
+    if (!confirm(outcome === "offer" ? `Send the report to ${nameOf(a)} and offer mentorship?` : `Send the report to ${nameOf(a)} with no offer?`)) return;
+    e.target.disabled = true;
+    try { if (LOCAL) { Object.assign(MK.reports[appId], { status: "sent", outcome, sent_at: new Date().toISOString(), body: read() }); MK.apps.find((x) => x.id === appId).status = outcome === "offer" ? "accepted" : "declined"; } else await api("POST", { action: "send_report", id: appId, report: read(), outcome });
+      d.remove(); toast(`Report sent to ${first(a.first_name) || "them"}.`); route(); }
+    catch (err) { e.target.disabled = false; msg.textContent = err.message; }
   };
 }
 

@@ -27,7 +27,7 @@
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { isMentorshipApply, onMentorshipCardSaved } from "../lib/mentorship-apply.mjs";
-import { isMentorshipCall, confirmBooked } from "../lib/mentorship-flow.mjs";
+import { isMentorshipCall, confirmBooked, isMentorshipSub, onSubscriptionConfirmed } from "../lib/mentorship-flow.mjs";
 import Stripe from "stripe";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
@@ -199,6 +199,12 @@ async function onCheckoutCompleted(session) {
   // (mode "setup"). Lives in netlify/lib/mentorship-apply.mjs.
   if (isMentorshipApply(session)) {
     await onMentorshipCardSaved(session);
+    return;
+  }
+
+  // BirdBox Mentorship subscription confirmed in Learn (mentorship-flow.mjs)
+  if (isMentorshipSub(session)) {
+    await onSubscriptionConfirmed(session);
     return;
   }
 

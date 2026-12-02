@@ -29,7 +29,7 @@ import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, sendMail } from "../lib/directory.mjs";
 import { canUseMentor } from "../../portal/mentor/access.js";
 import { MENTOR_TEAM, priceOf } from "../../portal/mentor/mentor-team.js";
-import { MIN_OPEN, openingSlots, allocatedEmail, acceptedEmail, cantTakeEmail, mentorById, releaseHold, approveRefund, TO_APPROVE } from "../lib/mentorship-flow.mjs";
+import { MIN_OPEN, openingSlots, allocatedEmail, acceptedEmail, cantTakeEmail, mentorById, releaseHold, approveRefund, TO_APPROVE, cleanReport, sendReport } from "../lib/mentorship-flow.mjs";
 
 const LIVE = ["applied", "allocated", "call_offered", "call_booked", "accepted"];
 const COLS = "id, email, first_name, last_name, phone, country, tz, answers, preferred_mentor, mentor_id, business_name, vat_number, vat_checked, reverse_charge, status, starts_on, office_notes, created_at, updated_at, allocated_at, mentor_replied_at, mentor_reply_note, booking_id, reminded_at";
@@ -107,9 +107,15 @@ const __watched = async (req) => {
         const { data: due } = await db.from("mentor_bookings").select("id, mentee_name, mentee_email, starts_at, cancel_reason, cancelled_at, mentor_id").not("application_id", "is", null).like("cancel_reason", `%${TO_APPROVE}%`).order("cancelled_at");
         refunds = due || [];
       }
+      // Discovery Reports (draft or sent) for the people on the board
+      const reports = {};
+      if (rows.length) {
+        const { data: reps } = await db.from("mentor_reports").select("application_id, status, body, outcome, sent_at, error, updated_at").in("application_id", rows.map((a) => a.id));
+        (reps || []).forEach((r) => { reports[r.application_id] = r; });
+      }
       const apps = rows.map((a) => isAdmin ? a : { ...a, office_notes: undefined, vat_number: undefined, business_name: undefined });
       return json({ me: { id: me.id, name: me.full_name, admin: isAdmin }, applications: apps,
-        mentors: isAdmin ? mentors : mentors.filter((m) => m.id === me.id), started, open, bookings, minOpen: MIN_OPEN, refunds });
+        mentors: isAdmin ? mentors : mentors.filter((m) => m.id === me.id), started, open, bookings, minOpen: MIN_OPEN, refunds, reports });
     }
 
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -150,6 +156,17 @@ const __watched = async (req) => {
       if (e2) throw e2;
       await sendMail(cantTakeEmail(app, mentor, reason));
       return json({ ok: true });
+    }
+
+    // ---------- the Discovery Report: the mentor (or an admin) saves and sends it ----------
+    if (body.action === "save_report" || body.action === "send_report") {
+      if (!isAdmin && !mine) return json({ error: "This person isn't allocated to you." }, 403);
+      if (body.action === "save_report") {
+        const { data: saved } = await db.from("mentor_reports").update({ body: cleanReport(body.report), updated_at: now }).eq("application_id", app.id).eq("status", "draft").select("id").maybeSingle();
+        return saved ? json({ ok: true }) : json({ error: "There's no draft to save (it may already be sent)." }, 409);
+      }
+      const r = await sendReport(app, body.report, body.outcome, me);
+      return r.error ? json({ error: r.error }, 409) : json(r);
     }
 
     // ---------- admins only from here ----------
