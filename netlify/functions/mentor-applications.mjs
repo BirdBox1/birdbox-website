@@ -75,6 +75,13 @@ const __watched = async (req) => {
   const isAdmin = me.role === "admin";
 
   try {
+    if (req.method === "GET" && new URL(req.url).searchParams.get("transcript")) {
+      // the discovery call transcript, for the call's mentor or an admin
+      const { data: b } = await db.from("mentor_bookings").select("mentor_id, mentee_name, starts_at, call_language, transcript").eq("id", new URL(req.url).searchParams.get("transcript")).maybeSingle();
+      if (!b) return json({ error: "Call not found." }, 404);
+      if (!isAdmin && b.mentor_id !== me.id) return json({ error: "This isn't your call." }, 403);
+      return json({ mentee: b.mentee_name, starts_at: b.starts_at, language: b.call_language, transcript: b.transcript || null });
+    }
     if (req.method === "GET") {
       let q = db.from("mentor_applications").select(COLS).neq("status", "pending_card").order("created_at", { ascending: true });
       if (!isAdmin) q = q.eq("mentor_id", me.id);
@@ -91,7 +98,7 @@ const __watched = async (req) => {
       const bookingIds = rows.map((a) => a.booking_id).filter(Boolean);
       const bookings = {};
       if (bookingIds.length) {
-        const { data: bs } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status").in("id", bookingIds);
+        const { data: bs } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status, call_language, room_opened_at, transcript_ready_at").in("id", bookingIds);
         (bs || []).forEach((b) => { bookings[b.id] = b; });
       }
       const apps = rows.map((a) => isAdmin ? a : { ...a, office_notes: undefined, vat_number: undefined, business_name: undefined });

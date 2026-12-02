@@ -55,8 +55,14 @@ const __watched = async (req) => {
     const out = { status: a.status, first_name: a.first_name, tz: a.tz, starts_on: a.starts_on, created_at: a.created_at, mentor, fee: CALL_FEE_CENTS / 100 };
     if (a.status === "call_offered") out.slots = (await openingSlots(a.mentor_id, 21)).slots;
     if (a.booking_id && ["call_booked", "accepted"].includes(a.status)) {
-      const { data: b } = await db.from("mentor_bookings").select("starts_at, ends_at, status").eq("id", a.booking_id).maybeSingle();
-      if (b && b.status !== "cancelled") out.booking = { starts_at: b.starts_at, ends_at: b.ends_at };
+      const { data: b } = await db.from("mentor_bookings").select("starts_at, ends_at, status, room_url").eq("id", a.booking_id).maybeSingle();
+      if (b && b.status !== "cancelled") {
+        out.booking = { starts_at: b.starts_at, ends_at: b.ends_at };
+        // The Join button: from 15 minutes before until an hour after the end.
+        // The room only exists once the mentor has started the call (mentor-call.mjs).
+        const now = Date.now(), open = now > Date.parse(b.starts_at) - 15 * 60000 && now < Date.parse(b.ends_at) + 3600000;
+        if (open && b.status === "booked") { out.booking.join_window = true; if (b.room_url) out.booking.room_url = b.room_url; }
+      }
     }
     return json({ application: out }, 200, "private, no-store");
   } catch (err) {

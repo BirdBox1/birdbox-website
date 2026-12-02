@@ -22,6 +22,7 @@ import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { canUseMentor } from "../../portal/mentor/access.js";
 import { openSlots, clashes, DEFAULT_SETTINGS, zonedToUtc, mondayOf, addDays, utcToZoned } from "../../portal/mentor/slots.js";
+import { isCallLanguage } from "../../portal/mentor/languages.js";
 
 async function whoIs(req) {
   const user = await userFrom(req);
@@ -108,6 +109,7 @@ const __watched = async (req) => {
       if (s.notice_hours != null) row.notice_hours = int(s.notice_hours, 0, 168);
       if (s.max_per_day != null) row.max_per_day = int(s.max_per_day, 1, 12);
       if (s.places != null) row.places = int(s.places, 0, 20);
+      if (s.call_language != null) { if (!isCallLanguage(s.call_language)) return json({ error: "Unknown language" }, 400); row.call_language = s.call_language; }
       const r = await db.from("mentor_settings").upsert(row, { onConflict: "staff_id" });
       if (r.error) throw r.error;
       return json({ ok: true });

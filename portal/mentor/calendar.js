@@ -7,6 +7,7 @@
 // without touching the database.
 
 import * as S from "./slots.js";
+import { CALL_LANGUAGES } from "./languages.js";
 
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const FIRST = 6 * 60, SLOTS = 32, SLOT = 30; // 06:00 to 22:00
@@ -161,6 +162,7 @@ function draw(keepScroll) {
           <label class="row between"><span>Least notice</span>${sel("notice_hours", [2, 6, 12, 24, 48], "hours")}</label>
           <label class="row between"><span>Most calls a day</span>${sel("max_per_day", [2, 3, 4, 5, 6, 8], "")}</label>
           <label class="row between"><span><b>Mentees I can take</b><br><span class="small muted">Shown to coaches as places left</span></span>${sel("places", [0, 1, 2, 3, 4, 5, 6, 8, 10], "")}</label>
+          <label class="row between"><span><b>Usual call language</b><br><span class="small muted">For transcripts. You confirm it at each call</span></span><select class="in" style="width:170px" data-set="call_language">${CALL_LANGUAGES.map((l) => `<option value="${l.code}" ${l.code === (s.call_language || "en") ? "selected" : ""}>${l.name}</option>`).join("")}</select></label>
           <label class="row between"><span>Time zone</span><select class="in" style="width:170px" data-set="tz">${(TZS.includes(tz) ? TZS : [tz, ...TZS]).map((z) => `<option ${z === tz ? "selected" : ""}>${z}</option>`).join("")}</select></label>
           <span class="small muted">Mentees always see times in their own time zone.</span></div></div>
         <div class="card pad"><h2 class="sec">What a mentee sees</h2>
@@ -188,7 +190,7 @@ function wire() {
   el.querySelectorAll("[data-slot]").forEach((b) => b.onclick = () => bookDialog({ starts_at: b.dataset.slot, kind: C.kind === "opening" ? "opening" : "weekly" }));
   el.querySelectorAll("[data-b]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); callDialog(b.dataset.b); });
   el.querySelectorAll("[data-set]").forEach((x) => x.onchange = async () => {
-    const key = x.dataset.set, val = key === "tz" ? x.value : +x.value;
+    const key = x.dataset.set, val = key === "tz" || key === "call_language" ? x.value : +x.value;
     d.settings[key] = val; recompute(); draw(true); status("Saving…");
     try { await api("POST", { action: "save_settings", mentor: d.mentor, settings: { [key]: val } }); status("Saved ✓"); if (key === "tz") await load(true); }
     catch (e) { toast("Not saved: " + e.message); await load(true); }
@@ -250,10 +252,12 @@ function callDialog(id) {
     <div class="small muted">${b.kind === "opening" ? "Opening call" : "Weekly call"} · ${whenLabel(b.starts_at, tz)} (${esc(tz)}) · ${b.status}</div>${b.note ? `<div class="small">“${esc(b.note)}”</div>` : ""}
     <label class="row" style="gap:8px"><input type="checkbox" id="cl-rec" ${b.record ? "checked" : ""}> Record this call</label>
     <label class="row" style="gap:8px"><input type="checkbox" id="cl-tr" ${b.transcribe ? "checked" : ""}> Transcribe it too</label>
+    ${b.status === "booked" ? `<button class="btn pri" id="cl-start">▶ Start call</button>` : ""}
     <div class="row wrap"><button class="btn sm" id="cl-move">Move…</button><button class="btn sm" id="cl-done">Mark done</button><button class="btn sm" id="cl-miss">Missed</button><button class="btn sm" id="cl-cancel" style="color:var(--bad)">Cancel call</button></div>
     <div class="hidden stack" id="cl-movebox" style="gap:6px"><select class="in" id="cl-when">${(d.slots[b.kind] || []).map((x) => `<option value="${x.starts_at}">${whenLabel(x.starts_at, tz)}</option>`).join("")}</select><button class="btn pri sm" id="cl-movego">Move to this time</button></div>`);
   const up = async (patch, msg) => { try { await api("POST", { action: "update_booking", mentor: d.mentor, id: b.id, ...patch }); dlg.remove(); toast(msg); await load(true); } catch (e) { toast(e.message); } };
   dlg.querySelector("[data-x]").onclick = () => dlg.remove();
+  const st = dlg.querySelector("#cl-start"); if (st) st.onclick = () => { dlg.remove(); window.startCall(b.id); };
   dlg.querySelector("#cl-rec").onchange = (e) => api("POST", { action: "update_booking", mentor: d.mentor, id: b.id, record: e.target.checked }).then(() => toast("Saved"));
   dlg.querySelector("#cl-tr").onchange = (e) => api("POST", { action: "update_booking", mentor: d.mentor, id: b.id, transcribe: e.target.checked }).then(() => toast("Saved"));
   dlg.querySelector("#cl-done").onclick = () => up({ status: "done" }, "Marked done");
