@@ -280,6 +280,14 @@
   .course .card-income { flex-basis: 100%; text-align: right; font-size: 0.72rem; font-weight: 700; color: var(--good); margin-top: 0.15rem; font-variant-numeric: tabular-nums; }
   .course .card-expected { flex-basis: 100%; text-align: right; font-size: 0.68rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
   .course .card-failed { flex-basis: 100%; text-align: right; font-size: 0.68rem; font-weight: 700; color: var(--bad); font-variant-numeric: tabular-nums; }
+  /* On a phone the date, seats and money sit under the title, left
+     aligned, and may wrap — before, they kept to one line and ran
+     into the Copy link column. */
+  @media (max-width: 34rem) {
+    .course .topright { flex: 1 1 100%; justify-content: flex-start; white-space: normal; min-width: 0; }
+    .course .card-income, .course .card-expected,
+    .course .card-failed, .course .card-online { text-align: left; }
+  }
 
   /* Sits with the tabs rather than above the list, so it reads as
      part of choosing what you are looking at. */
@@ -3594,6 +3602,8 @@ async function courseMoney(rows, income, namedOn) {
     if (!v.stripe_tax_rate_id || v.seminars_exempt || !(raw > 0)) continue;
     vatOf[String(v.code).toUpperCase()] = raw <= 1 ? raw : raw / 100;
   }
+  // The venue's rate, for the card's "after VAT and fees" figure.
+  for (const id of ids) out[id].vatRate = vatOf[String(byId[id].country || "").toUpperCase()] || 0;
 
   for (const p of pays.data || []) {
     const r = p.registrations;
@@ -3941,6 +3951,10 @@ async function loadCourses() {
     alertBox.append(el);
   }
 
+  // Stripe fees already looked up, for the admin money lines.
+  const feesByCourse = isAdmin() ? await storedCourseFees(courses.map((c) => c.id)) : {};
+  const feePainters = {};
+
   list.innerHTML = "";
   for (const c of courses) {
     const b = BRAND[c.brand] || BRAND.birdbox;
@@ -3998,20 +4012,40 @@ async function loadCourses() {
     if (isAdmin()) {
       const incEl = document.createElement("span");
       incEl.className = "card-income";
-      const m = money2[c.id] || { received: income[c.id] || 0, owed: 0, failed: 0 };
-      incEl.textContent = money(m.received, c.currency) + " received";
-      incEl.title = "Money in so far, including VAT, after refunds";
+      const m = money2[c.id] || { received: income[c.id] || 0, owed: 0, failed: 0, vatRate: 0 };
       el.querySelector(".topright").append(incEl);
 
       // What it comes to once every payment plan and balance has been
       // paid. Only shown when something is still to come.
+      let expEl = null;
       if (m.owed) {
-        const expEl = document.createElement("span");
+        expEl = document.createElement("span");
         expEl.className = "card-expected";
-        expEl.textContent = money(m.received + m.owed, c.currency) + " expected";
-        expEl.title = `Once every payment plan and balance is paid: ${money(m.owed, c.currency)} still to come, including VAT`;
         el.querySelector(".topright").append(expEl);
       }
+
+      // Shown after VAT and Stripe's fees, so the card reads as the
+      // money the course actually brings in (Nathan, 2 Dec 2026). The
+      // fees arrive a moment later; see fillCourseFees().
+      const paint = (fee, checked) => {
+        const n = netMoney(m, fee);
+        incEl.textContent = money(n.netIn, c.currency) + " after VAT & fees";
+        incEl.title =
+          `Taken in ${money(m.received, c.currency)} including VAT, after refunds\n` +
+          `− VAT ${money(n.vatIn, c.currency)}` + (m.vatRate ? ` (${+(m.vatRate * 100).toFixed(2)}%)` : " (none on this course)") + "\n" +
+          (fee ? `− Stripe fees ${money(n.feeIn, c.currency)}` : checked ? "− Stripe fees: none found" : "− Stripe fees: still being looked up") +
+          "\nMoney that did not go through Stripe (imports, bank transfers) has no fee.";
+        if (expEl) {
+          expEl.textContent = money(n.netAll, c.currency) + " expected";
+          expEl.title =
+            `Once every payment plan and balance is paid, after VAT and fees.\n` +
+            `${money(m.received + m.owed, c.currency)} including VAT in all; ` +
+            `${money(m.owed, c.currency)} of it still to come` +
+            (n.feeRate ? `, with fees on that estimated at ${(n.feeRate * 100).toFixed(1)}% (this course's rate so far).` : ".");
+        }
+      };
+      paint(feesByCourse[c.id]);
+      feePainters[c.id] = paint;
       if (m.failed) {
         const failEl = document.createElement("span");
         failEl.className = "card-failed";
@@ -4152,6 +4186,78 @@ async function loadCourses() {
     }
 
     list.appendChild(el);
+  }
+
+  if (isAdmin() && courses.length) fillCourseFees(courses.map((c) => c.id), feePainters);
+}
+
+// Money after VAT and Stripe's fees, for one course card.
+//   netIn  — what has come in so far
+//   netAll — what it will be once everything owed is paid; fees on the
+//            part still to come are estimated at this course's rate
+function netMoney(m, fee) {
+  const rate = m.vatRate || 0;
+  const vatIn = Math.round(m.received - m.received / (1 + rate));
+  const feeIn = fee ? fee.fee_cents : 0;
+  const feeRate = fee && fee.gross_cents ? fee.fee_cents / fee.gross_cents : 0;
+  const owedFee = Math.round((m.owed || 0) * feeRate);
+  const all = m.received + (m.owed || 0);
+  const vatAll = Math.round(all - all / (1 + rate));
+  return {
+    vatIn, feeIn, feeRate,
+    netIn: m.received - vatIn - feeIn,
+    netAll: all - vatAll - feeIn - owedFee,
+  };
+}
+
+// Fees already stored, totalled per course, the same way course-fees
+// does: a payment reached two ways (a session and its payment intent)
+// counts once.
+async function storedCourseFees(ids) {
+  const out = {};
+  const { data, error } = await db.from("course_stripe_fees")
+    .select("course_id, payment_intent, gross_cents, fee_cents, found")
+    .in("course_id", ids);
+  if (error) { console.error("Could not load Stripe fees:", error.message); return out; }
+  const counted = new Set();
+  for (const r of data || []) {
+    if (!r.found) continue;
+    if (r.payment_intent) {
+      if (counted.has(r.payment_intent)) continue;
+      counted.add(r.payment_intent);
+    }
+    const t = (out[r.course_id] = out[r.course_id] || { fee_cents: 0, gross_cents: 0 });
+    t.fee_cents += r.fee_cents;
+    t.gross_cents += r.gross_cents;
+  }
+  return out;
+}
+
+// Asks Stripe for any fees not looked up yet, a batch at a time, and
+// repaints the cards as they come in. Quietly gives up on an error:
+// the card then shows what it already had.
+let feeRun = 0;
+async function fillCourseFees(ids, painters) {
+  const run = ++feeRun;
+  for (let round = 0; round < 15; round++) {
+    let out;
+    try {
+      const { data: { session } } = await db.auth.getSession();
+      const res = await fetch("/.netlify/functions/course-fees", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + (session && session.access_token) },
+        body: JSON.stringify({ course_ids: ids }),
+      });
+      if (!res.ok) throw new Error("course-fees " + res.status);
+      out = await res.json();
+    } catch (err) {
+      console.error("Could not look up Stripe fees:", err.message);
+      return;
+    }
+    // The page moved on (another tab or a reload of the list).
+    if (run !== feeRun) return;
+    for (const id of ids) if (painters[id]) painters[id]((out.fees || {})[id], true);
+    if (!out.pending || !out.added) return;
   }
 }
 
