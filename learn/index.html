@@ -223,6 +223,11 @@
   .bar .who a.acct:hover{text-decoration:underline}
   .pane h2.t{font-size:20px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
   .pane .sub{color:var(--ink);font-size:15px;line-height:1.6;margin:0 0 20px;max-width:60ch}
+  .mtdays{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+  .mtday{flex:none;min-width:70px;padding:8px 6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:13px;line-height:1.35;cursor:pointer;border-radius:6px}
+  .mtday.on,.mttime.on{border-color:#2f7fd0;background:#16202d}
+  .mttimes{display:flex;flex-wrap:wrap;gap:8px}
+  .mttime{padding:9px 14px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;border-radius:6px}
   .mts{list-style:none;padding:0;margin:4px 0 18px;display:flex;flex-direction:column;gap:12px}
   .mts li{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;font-size:15px;line-height:1.5}
   .mts li i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;border:2px solid var(--line);color:var(--muted)}
@@ -3066,7 +3071,7 @@ async function loadMentorship() {
     return;
   }
   // how many of the four steps are finished; the next one is "now"
-  const at = { applied: 1, allocated: 2, call_offered: 2, call_booked: 3, accepted: 4 }[app.status] ?? 1;
+  const at = { applied: 1, allocated: 1, call_offered: 2, call_booked: 3, accepted: 4 }[app.status] ?? 1;
   const first = app.mentor ? app.mentor.name.split(" ")[0] : "your mentor";
   const step = (n, title, text) => { const cls = at >= n ? "done" : at + 1 === n ? "now" : ""; return `<li class="${cls}"><i>${at >= n ? "✓" : n}</i><div><b>${title}</b><span>${text}</span></div></li>`; };
   // pending_card = filled in the form but the card wasn't saved on the Stripe page
@@ -3076,16 +3081,75 @@ async function loadMentorship() {
       <div class="btns"><a class="btn main" href="/mentorship/apply/">Finish pre-registering →</a></div>`;
     return;
   }
+  const tz = app.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const callWhen = (iso) => { const d = new Date(iso); const o = (x) => d.toLocaleString("en-GB", { timeZone: tz, ...x }); return `${o({ weekday: "long", day: "numeric", month: "long" })} at ${o({ hour: "2-digit", minute: "2-digit", hour12: false })}`; };
   const mentorBox = app.mentor ? `<div class="mtm">${app.mentor.photo ? `<img src="${mtEsc(app.mentor.photo)}" alt="">` : ""}<div><span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)">Your mentor</span><br><b>${mtEsc(app.mentor.name)}</b></div></div>` : "";
+  let callText = `Your mentor offers you times for your 60 to 90 minute call. The €150 fee is only taken once your call is booked.`;
+  if (app.status === "call_offered") callText = `Pick a time that suits you below. Times are in your time zone (${mtEsc(tz.replace(/_/g, " "))}).`;
+  if (app.booking) callText = `<b style="color:var(--ink)">${mtEsc(callWhen(app.booking.starts_at))}</b> (${mtEsc(tz.replace(/_/g, " "))}) with ${mtEsc(first)}. It's in the calendar invite we emailed you, and the video link follows before the call. €150 paid.`;
+  else if (app.status === "call_booked") callText = "Your call is booked. The €150 fee was taken when you booked.";
   box.innerHTML = `<p class="k">BirdBox Mentorship · starts Monday 4 January 2027</p>
-    <h3>${app.status === "accepted" ? "You're enrolled" : "You're pre-registered"}</h3>
+    <h3>${app.status === "accepted" ? "You're enrolled" : app.status === "call_offered" ? "Book your discovery call" : app.status === "call_booked" ? "Your discovery call is booked" : "You're pre-registered"}</h3>
     <ol class="mts">
-      ${step(1, "Pre-registered", "Your card is saved to hold your place. Nothing has been charged.")}
+      ${step(1, "Pre-registered", "Your card is saved to hold your place.")}
       ${step(2, app.mentor ? `Matched with ${mtEsc(app.mentor.name)}` : "We match you with your mentor", app.mentor ? mentorBox : "We take your preference and time zone into account, and email you as soon as you're matched.")}
-      ${step(3, "Discovery call", app.status === "call_booked" ? "Your call is booked. The €150 fee was taken when you booked." : `${app.mentor ? mtEsc(first) : "Your mentor"} offers you times for your 60 to 90 minute call. The €150 fee is only taken once your call is booked.`)}
+      ${step(3, "Discovery call", callText)}
       ${step(4, "You're enrolled", "After your call you get your Discovery Report, and your mentorship programme is set up here, ready for 4 January.")}
     </ol>
+    <div id="mt-book"></div>
     <p class="sub" style="font-size:14px;color:var(--muted);margin:0">Questions? Reply to any of our emails or write to info@birdboxcoaching.com.</p>`;
+  if (app.status === "call_offered") mtBookPicker($("mt-book"), app, tz, first, callWhen);
+}
+
+// Picking a discovery-call time (Nathan, 2 Dec 2026): the mentor's open
+// times from the mentor portal, shown in the mentee's time zone. Booking
+// takes the €150 from the card they saved when they pre-registered.
+function mtBookPicker(el, app, tz, mentorFirst, callWhen) {
+  const slots = app.slots || [];
+  if (!slots.length) {
+    el.innerHTML = `<div class="card" style="padding:14px 16px;margin:0 0 16px;max-width:560px"><b>No open times right now.</b><p class="sub" style="margin:6px 0 0">${mtEsc(mentorFirst)}'s diary is full for the next 3 weeks. Please check back in a day or two, or reply to any of our emails and we'll find you a time.</p></div>`;
+    return;
+  }
+  const dayKey = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: tz });
+  const days = [...new Set(slots.map((s) => dayKey(s.starts_at)))];
+  let pick = days[0], chosen = null;
+  const draw = () => {
+    const dayBtn = (d) => { const s = slots.find((x) => dayKey(x.starts_at) === d); const dt = new Date(s.starts_at);
+      const w = dt.toLocaleDateString("en-GB", { timeZone: tz, weekday: "short" }), dm = dt.toLocaleDateString("en-GB", { timeZone: tz, day: "numeric", month: "short" });
+      return `<button type="button" data-d="${d}" class="mtday${d === pick ? " on" : ""}"><b>${w}</b><br>${dm}</button>`; };
+    const times = slots.filter((s) => dayKey(s.starts_at) === pick);
+    el.innerHTML = `<div class="card mtpick" style="padding:16px;margin:0 0 16px;max-width:620px">
+      <p style="margin:0 0 10px"><b>Pick a day</b></p>
+      <div class="mtdays">${days.map(dayBtn).join("")}</div>
+      <p style="margin:14px 0 10px"><b>Pick a time</b></p>
+      <div class="mttimes">${times.map((s) => `<button type="button" data-t="${s.starts_at}" class="mttime${chosen === s.starts_at ? " on" : ""}">${new Date(s.starts_at).toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false })}</button>`).join("")}</div>
+      <div id="mt-confirm"></div></div>`;
+    el.querySelectorAll("[data-d]").forEach((b) => b.onclick = () => { pick = b.dataset.d; chosen = null; draw(); });
+    el.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { chosen = b.dataset.t; draw(); });
+    if (chosen) {
+      const c = el.querySelector("#mt-confirm");
+      c.innerHTML = `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px">
+        <p style="margin:0 0 6px"><b>${mtEsc(callWhen(chosen))}</b> with ${mtEsc(mentorFirst)}</p>
+        <p class="sub" style="margin:0 0 12px;font-size:14px">€${app.fee || 150} is taken from the card you saved when you pre-registered, and you'll get an invoice and a calendar invite by email.</p>
+        <div class="btns"><button type="button" class="btn main" id="mt-go-book">Book and pay €${app.fee || 150}</button></div>
+        <div id="mt-book-msg" class="msg"></div></div>`;
+      c.querySelector("#mt-go-book").onclick = async (e) => {
+        const msg = c.querySelector("#mt-book-msg"); e.target.disabled = true; msg.className = "msg"; msg.textContent = "Booking…";
+        try {
+          const { data: { session } } = await db.auth.getSession();
+          const r = await fetch("/.netlify/functions/learn-mentorship", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: JSON.stringify({ action: "book", starts_at: chosen }) });
+          const out = await r.json().catch(() => ({}));
+          if (out.pending && out.payUrl) { msg.textContent = "Your bank needs you to confirm the payment. Taking you to Stripe…"; location.href = out.payUrl; return; }
+          if (!r.ok || !out.ok) throw new Error(out.error || "Something went wrong. Please try again.");
+          mtAppP = null; loadMentorship();
+        } catch (err) {
+          e.target.disabled = false; msg.className = "msg err"; msg.textContent = err.message;
+          if (/gone/.test(err.message)) { mtAppP = null; setTimeout(loadMentorship, 1500); }
+        }
+      };
+    }
+  };
+  draw();
 }
 
 // ---------------- certificates ----------------

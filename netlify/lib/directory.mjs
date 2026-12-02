@@ -249,7 +249,7 @@ export async function userFrom(req) {
 
 // onceKey: Resend sends at most one email per key in 24 hours (used by the
 // hourly health check, which Netlify sometimes runs twice).
-export async function sendMail({ to, subject, text, html, replyTo, onceKey }) {
+export async function sendMail({ to, subject, text, html, replyTo, onceKey, attachments }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn("No Resend key; email not sent to", to, subject); return false; }
   try {
@@ -259,6 +259,8 @@ export async function sendMail({ to, subject, text, html, replyTo, onceKey }) {
         ...(onceKey ? { "Idempotency-Key": onceKey } : {}) },
       body: JSON.stringify({
         from: `BirdBox Coaching <${FROM}>`, to: [to], reply_to: replyTo || OFFICE, subject, text, html,
+        // e.g. a calendar invite: [{ filename, content (base64), content_type }]
+        ...(attachments?.length ? { attachments } : {}),
       }),
     });
     if (!res.ok) { console.error("Resend rejected", subject, "to", to, await res.text()); return false; }
