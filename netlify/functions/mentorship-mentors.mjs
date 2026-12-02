@@ -26,6 +26,13 @@ const __watched = async () => {
     const { data, error } = await db.from("staff").select("id, country, active").in("id", MENTOR_TEAM.map((m) => m.id));
     if (error) throw error;
     const byId = Object.fromEntries((data || []).map((s) => [s.id, s]));
+    // No country on their staff record? Use their current travel base (coach_bases),
+    // the latest one that has started.
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: bases } = await db.from("coach_bases").select("staff_id, country, effective_from")
+      .in("staff_id", MENTOR_TEAM.map((m) => m.id)).lte("effective_from", today).order("effective_from", { ascending: false });
+    const baseCountry = {};
+    (bases || []).forEach((b) => { if (b.country && !baseCountry[b.staff_id]) baseCountry[b.staff_id] = b.country; });
     // Places: what each mentor set in their calendar page (0 until they do),
     // minus mentees already allocated to them.
     const { data: sets } = await db.from("mentor_settings").select("staff_id, places").in("staff_id", MENTOR_TEAM.map((m) => m.id));
@@ -34,7 +41,7 @@ const __watched = async () => {
     const { data: apps } = await db.from("mentor_applications").select("mentor_id").not("mentor_id", "is", null).not("status", "in", "(withdrawn,declined,pending_card)");
     (apps || []).forEach((a) => { taken[a.mentor_id] = (taken[a.mentor_id] || 0) + 1; });
     const mentors = MENTOR_TEAM.filter((m) => byId[m.id]?.active)
-      .map((m) => ({ id: m.id, name: m.name, founder: !!m.founder, region: REGION(byId[m.id].country), photo: `/birdbox-team/${m.photo}.jpeg`,
+      .map((m) => ({ id: m.id, name: m.name, founder: !!m.founder, region: REGION(byId[m.id].country || baseCountry[m.id]), photo: `/birdbox-team/${m.photo}.jpeg`,
         price: priceOf(m), placesLeft: Math.max(0, (places[m.id] || 0) - (taken[m.id] || 0)) }));
     return json({ mentors }, 200, "public, max-age=60");
   } catch (err) {
