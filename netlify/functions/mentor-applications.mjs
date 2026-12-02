@@ -29,7 +29,7 @@ import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, sendMail } from "../lib/directory.mjs";
 import { canUseMentor } from "../../portal/mentor/access.js";
 import { MENTOR_TEAM, priceOf } from "../../portal/mentor/mentor-team.js";
-import { MIN_OPEN, openingSlots, allocatedEmail, acceptedEmail, cantTakeEmail, mentorById, releaseHold } from "../lib/mentorship-flow.mjs";
+import { MIN_OPEN, openingSlots, allocatedEmail, acceptedEmail, cantTakeEmail, mentorById, releaseHold, approveRefund, TO_APPROVE } from "../lib/mentorship-flow.mjs";
 
 const LIVE = ["applied", "allocated", "call_offered", "call_booked", "accepted"];
 const COLS = "id, email, first_name, last_name, phone, country, tz, answers, preferred_mentor, mentor_id, business_name, vat_number, vat_checked, reverse_charge, status, starts_on, office_notes, created_at, updated_at, allocated_at, mentor_replied_at, mentor_reply_note, booking_id, reminded_at";
@@ -101,13 +101,24 @@ const __watched = async (req) => {
         const { data: bs } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status, call_language, room_opened_at, transcript_ready_at").in("id", bookingIds);
         (bs || []).forEach((b) => { bookings[b.id] = b; });
       }
+      // refunds waiting for an admin to approve (Nathan, 3 Dec 2026: the office approves each)
+      let refunds = [];
+      if (isAdmin) {
+        const { data: due } = await db.from("mentor_bookings").select("id, mentee_name, mentee_email, starts_at, cancel_reason, cancelled_at, mentor_id").not("application_id", "is", null).like("cancel_reason", `%${TO_APPROVE}%`).order("cancelled_at");
+        refunds = due || [];
+      }
       const apps = rows.map((a) => isAdmin ? a : { ...a, office_notes: undefined, vat_number: undefined, business_name: undefined });
       return json({ me: { id: me.id, name: me.full_name, admin: isAdmin }, applications: apps,
-        mentors: isAdmin ? mentors : mentors.filter((m) => m.id === me.id), started, open, bookings, minOpen: MIN_OPEN });
+        mentors: isAdmin ? mentors : mentors.filter((m) => m.id === me.id), started, open, bookings, minOpen: MIN_OPEN, refunds });
     }
 
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const body = await req.json().catch(() => ({}));
+    if (body.action === "approve_refund") {
+      if (!isAdmin) return json({ error: "Only admins can approve refunds." }, 403);
+      const r = await approveRefund(body.booking_id, me.full_name);
+      return r.error ? json({ error: r.error }, 409) : json(r);
+    }
     const { data: app, error } = await db.from("mentor_applications").select(COLS).eq("id", body.id || "").maybeSingle();
     if (error) throw error;
     if (!app) return json({ error: "Application not found." }, 404);

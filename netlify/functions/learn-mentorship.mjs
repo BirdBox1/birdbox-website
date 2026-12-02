@@ -15,7 +15,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { MENTOR_TEAM } from "../../portal/mentor/mentor-team.js";
-import { openingSlots, bookDiscoveryCall, CALL_FEE_CENTS } from "../lib/mentorship-flow.mjs";
+import { openingSlots, bookDiscoveryCall, CALL_FEE_CENTS, moveByMentee, cancelByMentee, canMove, movedAlready, refundIfCancelled, MOVE_HOURS, REFUND_HOURS } from "../lib/mentorship-flow.mjs";
 
 async function myApplication(email) {
   const { data, error } = await db.from("mentor_applications").select("*")
@@ -35,8 +35,17 @@ const __watched = async (req) => {
 
     if (req.method === "POST") {
       const body = await req.json().catch(() => ({}));
-      if (body.action !== "book") return json({ error: "Unknown action." }, 400);
       if (!a) return json({ error: "We couldn't find your pre-registration." }, 404);
+      if (body.action === "move") {
+        if (!Date.parse(body.starts_at || "")) return json({ error: "Pick a time." }, 400);
+        const r = await moveByMentee(a, body.starts_at);
+        return r.error ? json({ error: r.error }, 409) : json(r);
+      }
+      if (body.action === "cancel") {
+        const r = await cancelByMentee(a);
+        return r.error ? json({ error: r.error }, 409) : json(r);
+      }
+      if (body.action !== "book") return json({ error: "Unknown action." }, 400);
       if (a.status === "call_booked") return json({ error: "Your discovery call is already booked." }, 409);
       if (!Date.parse(body.starts_at || "")) return json({ error: "Pick a time." }, 400);
       const r = await bookDiscoveryCall(a, body.starts_at);
@@ -55,9 +64,11 @@ const __watched = async (req) => {
     const out = { status: a.status, first_name: a.first_name, tz: a.tz, starts_on: a.starts_on, created_at: a.created_at, mentor, fee: CALL_FEE_CENTS / 100 };
     if (a.status === "call_offered") out.slots = (await openingSlots(a.mentor_id, 21)).slots;
     if (a.booking_id && ["call_booked", "accepted"].includes(a.status)) {
-      const { data: b } = await db.from("mentor_bookings").select("starts_at, ends_at, status, room_url").eq("id", a.booking_id).maybeSingle();
+      const { data: b } = await db.from("mentor_bookings").select("starts_at, ends_at, status, room_url, note").eq("id", a.booking_id).maybeSingle();
       if (b && b.status !== "cancelled") {
-        out.booking = { starts_at: b.starts_at, ends_at: b.ends_at };
+        out.booking = { starts_at: b.starts_at, ends_at: b.ends_at, can_move: canMove(b), moved: movedAlready(b),
+          refund_if_cancelled: refundIfCancelled(b) / 100, move_hours: MOVE_HOURS, refund_hours: REFUND_HOURS };
+        if (canMove(b)) out.slots = (await openingSlots(a.mentor_id, 21)).slots;
         // The Join button: from 15 minutes before until an hour after the end.
         // The room only exists once the mentor has started the call (mentor-call.mjs).
         const now = Date.now(), open = now > Date.parse(b.starts_at) - 15 * 60000 && now < Date.parse(b.ends_at) + 3600000;

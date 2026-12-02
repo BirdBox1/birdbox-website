@@ -59,6 +59,7 @@ const MK = {
     { id: "dan", name: "Dane Leavy", email: "dane@example.com", price: 70, tz: "America/New_York", places: 3 },
   ],
   bookings: { b1: { id: "b1", starts_at: ISO(NOW - 5 * 60000), ends_at: ISO(NOW + 55 * 60000), status: "booked", transcript_ready_at: ISO(NOW) } },
+  refunds: [{ id: "r1", mentee_name: "Kim Lee", mentee_email: "kim@example.com", starts_at: ISO(NOW + 4 * DAY), cancelled_at: ISO(NOW - 2 * HOUR), cancel_reason: "Cancelled by mentee more than 48 hours before · refund €145 to approve" }],
   apps: [
     { id: "a1", email: "rachel@example.com", first_name: "Rachel", last_name: "Kim", phone: "+1 6175550101", country: "US", tz: "America/New_York", status: "applied", preferred_mentor: "dan", mentor_id: null, created_at: ISO(NOW - 1 * DAY),
       answers: { role: "Head coach", years: "3–5", gym: "Harbor CrossFit, Boston", help: ["Leading a coaching team", "Feedback and cueing"], why: "I've just become head coach and want to lead my team better without losing my own coaching.", quals: "CF-L2, TCC Level 1", times: ["Weekday lunchtimes"], heard: "Instagram" }, office_notes: "" },
@@ -76,7 +77,8 @@ async function mock(method, b = {}) {
   await new Promise((r) => setTimeout(r, 150));
   const live = ["applied", "allocated", "call_offered", "call_booked", "accepted"];
   MK.mentors.forEach((m) => { m.taken = MK.apps.filter((a) => a.mentor_id === m.id && live.includes(a.status)).length; m.placesLeft = Math.max(0, m.places - m.taken); });
-  if (method === "GET") return JSON.parse(JSON.stringify({ me: { id: "nat", name: "Nathan Bird (local test)", admin: true }, applications: MK.apps, mentors: MK.mentors, started: 1, open: MK.open, bookings: MK.bookings, minOpen: 3 }));
+  if (method === "GET") return JSON.parse(JSON.stringify({ me: { id: "nat", name: "Nathan Bird (local test)", admin: true }, applications: MK.apps, mentors: MK.mentors, started: 1, open: MK.open, bookings: MK.bookings, minOpen: 3, refunds: MK.refunds }));
+  if (b.action === "approve_refund") { MK.refunds = MK.refunds.filter((r) => r.id !== b.booking_id); return { ok: true }; }
   const a = MK.apps.find((x) => x.id === b.id); if (!a) throw new Error("Application not found.");
   const m = MK.mentors.find((x) => x.id === (b.mentor_id || a.mentor_id));
   if (b.action === "preview_allocate") return { open: MK.open[m.id], minOpen: 3, email: { to: m.email, subject: `New mentee waiting for you: ${a.first_name} ${a.last_name}`,
@@ -204,6 +206,8 @@ async function board(el) {
       ${STATE.started ? `<span class="chip" title="Filled in the form but didn't save a card on the Stripe page">${STATE.started} started, card not saved</span>` : ""}
       ${zero ? `<span class="chip warn">Every mentor has 0 places set, so the form can't offer names yet. Each mentor sets places in Calendar &amp; availability.</span>` : ""}
     </div>
+    ${(STATE.refunds || []).length ? `<div class="card pad stack" style="gap:8px;margin-bottom:14px;border-color:var(--warn)"><b>Refunds to approve</b>${STATE.refunds.map((r) => { const amt = /refund €150/.test(r.cancel_reason) ? "€150" : "€145";
+      return `<div class="row between wrap" style="gap:8px;border-top:1px solid var(--rule);padding-top:8px"><div class="small"><b>${esc(r.mentee_name)}</b> · call was ${callTime(r.starts_at)} · ${esc(r.cancel_reason.split(" · ")[0])}<br><span class="muted">${esc(r.mentee_email || "")} · cancelled ${ago(r.cancelled_at)}</span></div><button class="btn adm sm" data-refund="${r.id}" data-amt="${amt}">Approve ${amt} refund</button></div>`; }).join("")}</div>` : ""}
     <div style="display:grid;grid-template-columns:repeat(${STAGES.length},minmax(250px,1fr));gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px">${STAGES.map(([k, label]) => { const list = live.filter((a) => a.status === k); return `<div class="stack" style="gap:10px"><h2 class="sec" style="margin:0">${label} <span class="chip ${(k === "applied" || k === "allocated") && list.length ? "warn" : ""}">${list.length}</span></h2>${list.map((a) => card(a, true)).join("") || `<div class="card empty small">Nobody here</div>`}</div>`; }).join("")}</div>
     ${out.length ? `<details style="margin-top:20px"><summary class="small muted" style="cursor:pointer">Withdrawn or declined (${out.length})</summary><div class="stack" style="gap:8px;margin-top:10px">${out.map((a) => `<div class="card pad row between"><span><b>${esc(nameOf(a))}</b> <span class="small muted">${esc(a.email)} · ${STATUS_LABEL[a.status]}</span></span><button class="btn sm ghost" data-status="${a.id}:applied">Bring back</button></div>`).join("")}</div></details>` : ""}
     <h2 class="sec" style="margin-top:26px">Mentor places</h2>
@@ -226,6 +230,12 @@ async function mine(el) {
 function wire(el, redraw) {
   el.querySelector("#ma-refresh")?.addEventListener("click", redraw);
   el.querySelectorAll("[data-start]").forEach((b) => b.onclick = () => window.startCall(b.dataset.start));
+  el.querySelectorAll("[data-refund]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Refund ${b.dataset.amt} to their card now? This can't be undone.`)) return;
+    b.disabled = true;
+    try { await api("POST", { action: "approve_refund", booking_id: b.dataset.refund }); toast(`${b.dataset.amt} refunded. They've been emailed.`); redraw(); }
+    catch (e) { b.disabled = false; toast(e.message); }
+  });
   el.querySelectorAll("[data-transcript]").forEach((b) => b.onclick = () => showTranscript(b.dataset.transcript));
   el.querySelectorAll("[data-alloc]").forEach((b) => b.onclick = () => {
     const id = b.dataset.alloc, sel = b.closest(".card").querySelector(`[data-pick="${id}"]`);
