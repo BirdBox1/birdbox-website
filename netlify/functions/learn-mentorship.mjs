@@ -1,36 +1,64 @@
 // netlify/functions/learn-mentorship.mjs
 //
-// GET -> { application: null | { status, first_name, starts_on, created_at, mentor } }
-//
 // The signed-in person's own BirdBox Mentorship pre-registration, for the
 // Mentorship tab in BirdBox Learn (Nathan, 2 Dec 2026). Found by their
 // login email. mentor_applications has no browser access, so this is the
 // only way the tab can see it, and it only ever returns their own.
+//
+// GET  -> { application: null | { status, first_name, tz, starts_on, created_at, mentor,
+//            slots?: [{starts_at, ends_at}], booking?: {starts_at, ends_at}, fee } }
+//         slots: the mentor's open discovery-call times, once the mentor
+//         has accepted them (status call_offered)
+// POST { action: "book", starts_at } -> { ok, booking } | { pending, payUrl } | { error }
+//         holds the time and takes the €150 from their saved card
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { MENTOR_TEAM } from "../../portal/mentor/mentor-team.js";
+import { openingSlots, bookDiscoveryCall, CALL_FEE_CENTS } from "../lib/mentorship-flow.mjs";
+
+async function myApplication(email) {
+  const { data, error } = await db.from("mentor_applications").select("*")
+    .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
+    .order("created_at", { ascending: false }).limit(5);
+  if (error) throw error;
+  const rows = data || [];
+  // The live one if there is one; otherwise the latest (withdrawn / declined).
+  return rows.find((r) => !["withdrawn", "declined"].includes(r.status)) || rows[0] || null;
+}
 
 const __watched = async (req) => {
   const user = await userFrom(req);
   if (!user?.email) return json({ error: "Please log in again." }, 401);
   try {
-    const { data, error } = await db.from("mentor_applications")
-      .select("status, first_name, mentor_id, starts_on, created_at")
-      .ilike("email", user.email.replace(/[%_\\]/g, "\\$&"))
-      .order("created_at", { ascending: false }).limit(5);
-    if (error) throw error;
-    // The live one if there is one; otherwise the latest (withdrawn / declined).
-    const rows = data || [];
-    const a = rows.find((r) => !["withdrawn", "declined"].includes(r.status)) || rows[0];
+    const a = await myApplication(user.email);
+
+    if (req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      if (body.action !== "book") return json({ error: "Unknown action." }, 400);
+      if (!a) return json({ error: "We couldn't find your pre-registration." }, 404);
+      if (a.status === "call_booked") return json({ error: "Your discovery call is already booked." }, 409);
+      if (!Date.parse(body.starts_at || "")) return json({ error: "Pick a time." }, 400);
+      const r = await bookDiscoveryCall(a, body.starts_at);
+      if (r.error) return json({ error: r.error }, 409);
+      if (r.pending) return json({ pending: true, payUrl: r.payUrl });
+      return json({ ok: true, booking: { starts_at: r.booking.starts_at, ends_at: r.booking.ends_at } });
+    }
+
     if (!a) return json({ application: null }, 200, "private, no-store");
     let mentor = null;
-    if (a.mentor_id) {
+    if (a.mentor_id && ["call_offered", "call_booked", "accepted"].includes(a.status)) {
       const t = MENTOR_TEAM.find((m) => m.id === a.mentor_id);
       const { data: s } = await db.from("staff").select("full_name").eq("id", a.mentor_id).maybeSingle();
       mentor = { name: s?.full_name || t?.name || "Your mentor", photo: t ? `/birdbox-team/${t.photo}.jpeg` : null };
     }
-    return json({ application: { status: a.status, first_name: a.first_name, starts_on: a.starts_on, created_at: a.created_at, mentor } }, 200, "private, no-store");
+    const out = { status: a.status, first_name: a.first_name, tz: a.tz, starts_on: a.starts_on, created_at: a.created_at, mentor, fee: CALL_FEE_CENTS / 100 };
+    if (a.status === "call_offered") out.slots = (await openingSlots(a.mentor_id, 21)).slots;
+    if (a.booking_id && ["call_booked", "accepted"].includes(a.status)) {
+      const { data: b } = await db.from("mentor_bookings").select("starts_at, ends_at, status").eq("id", a.booking_id).maybeSingle();
+      if (b && b.status !== "cancelled") out.booking = { starts_at: b.starts_at, ends_at: b.ends_at };
+    }
+    return json({ application: out }, 200, "private, no-store");
   } catch (err) {
     console.error("learn-mentorship", err);
     return json({ error: "Something went wrong." }, 500);

@@ -1,0 +1,309 @@
+// netlify/lib/mentorship-flow.mjs
+//
+// BirdBox Mentorship, from allocation to a booked discovery call
+// (Nathan, 2 Dec 2026):
+//
+//   applied      → an admin allocates a mentor (New mentees board)
+//   allocated    → the mentor accepts in the portal, only with at least
+//                  MIN_OPEN open discovery-call times in the next 14 days,
+//                  or says they can't take them (back to applied)
+//   call_offered → the mentee picks a time in BirdBox Learn and the €150
+//                  is charged to the card they saved, on a Stripe invoice
+//   call_booked  → everyone is emailed, with a calendar invite
+//
+// Used by mentor-applications.mjs (portal), learn-mentorship.mjs (Learn),
+// the Stripe webhook and mentorship-followup.mjs (hourly reminders).
+
+import { db, sendMail, OFFICE } from "./directory.mjs";
+import { stripe } from "./mentorship-apply.mjs";
+import { learnStartLink } from "../functions/learnworlds.mjs";
+import { openSlots, clashes, DEFAULT_SETTINGS } from "../../portal/mentor/slots.js";
+
+export const MIN_OPEN = 3;             // open times a mentor needs before accepting
+export const CALL_FEE_CENTS = 15000;   // €150, VAT included (reverse charge: no VAT)
+export const CALL_KIND = "mentorship-call";
+export const SITE = "https://birdboxcoaching.com";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const first = (name) => String(name || "").split(" ")[0] || "there";
+
+// ---------- open times ----------
+
+export async function settingsFor(id) {
+  const { data } = await db.from("mentor_settings").select("*").eq("staff_id", id).maybeSingle();
+  return { ...DEFAULT_SETTINGS, ...(data || {}) };
+}
+
+// The mentor's open discovery-call times for the next `days` days.
+export async function openingSlots(mentorId, days = 21) {
+  const settings = await settingsFor(mentorId);
+  const today = new Date().toISOString().slice(0, 10);
+  const [avail, off, books] = await Promise.all([
+    db.from("mentor_availability").select("weekday, start_min, end_min").eq("staff_id", mentorId),
+    db.from("mentor_time_off").select("starts_on, ends_on").eq("staff_id", mentorId).gte("ends_on", today),
+    db.from("mentor_bookings").select("starts_at, ends_at, status").eq("mentor_id", mentorId).eq("status", "booked")
+      .gte("ends_at", new Date().toISOString()).lt("starts_at", new Date(Date.now() + (days + 2) * 86400000).toISOString()),
+  ]);
+  for (const r of [avail, off, books]) if (r.error) throw r.error;
+  const slots = openSlots({ settings, availability: avail.data || [], timeOff: off.data || [], bookings: books.data || [], kind: "opening", days });
+  return { settings, slots: slots.map((s) => ({ starts_at: s.starts_at, ends_at: s.ends_at })) };
+}
+
+// ---------- dates ----------
+
+export function when(iso, tz) {
+  const d = new Date(iso);
+  const opt = (o) => d.toLocaleString("en-GB", { timeZone: tz || "Europe/Dublin", ...o });
+  return `${opt({ weekday: "long", day: "numeric", month: "long" })} at ${opt({ hour: "2-digit", minute: "2-digit", hour12: false })} (${(tz || "Europe/Dublin").replace(/_/g, " ")})`;
+}
+
+// ---------- calendar invite ----------
+
+const icsDate = (iso) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const icsText = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const fold = (line) => { const out = []; let l = line; while (l.length > 74) { out.push(l.slice(0, 74)); l = " " + l.slice(74); } out.push(l); return out.join("\r\n"); };
+
+export function inviteFor({ booking, mentor, mentee, cancel = false }) {
+  const lines = [
+    "BEGIN:VCALENDAR", "PRODID:-//BirdBox Coaching//Mentorship//EN", "VERSION:2.0", "CALSCALE:GREGORIAN",
+    `METHOD:${cancel ? "CANCEL" : "REQUEST"}`,
+    "BEGIN:VEVENT",
+    `UID:${booking.id}@birdboxcoaching.com`,
+    `DTSTAMP:${icsDate(new Date().toISOString())}`,
+    `DTSTART:${icsDate(booking.starts_at)}`,
+    `DTEND:${icsDate(booking.ends_at)}`,
+    `SUMMARY:${icsText(`BirdBox Mentorship discovery call: ${mentee.name} with ${mentor.name}`)}`,
+    `DESCRIPTION:${icsText("Your BirdBox Mentorship discovery call. The video link will follow before the call. Questions: info@birdboxcoaching.com")}`,
+    "LOCATION:Video call (link to follow)",
+    `ORGANIZER;CN=BirdBox Coaching:mailto:${OFFICE}`,
+    `ATTENDEE;CN=${icsText(mentor.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${mentor.email}`,
+    `ATTENDEE;CN=${icsText(mentee.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${mentee.email}`,
+    `SEQUENCE:${cancel ? 1 : 0}`, `STATUS:${cancel ? "CANCELLED" : "CONFIRMED"}`,
+    "BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Discovery call in 30 minutes", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR",
+  ];
+  const body = lines.map(fold).join("\r\n") + "\r\n";
+  return [{ filename: "discovery-call.ics", content: Buffer.from(body).toString("base64"), content_type: `text/calendar; charset=utf-8; method=${cancel ? "CANCEL" : "REQUEST"}` }];
+}
+
+// ---------- emails ----------
+
+const shell = (inner) => `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#16181b;max-width:560px">${inner}</div>`;
+const button = (href, label) => `<p><a href="${esc(href)}" style="display:inline-block;background:#2f7fd0;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:7px">${esc(label)}</a></p>`;
+const plain = (lines) => ({ text: lines.join("\n\n"), html: shell(lines.map((l) => `<p>${esc(l)}</p>`).join("")) });
+
+export function answerLines(app) {
+  const a = app.answers || {};
+  return [
+    `Where: ${app.country || "-"} · their time zone ${app.tz || "-"}`,
+    `Role: ${a.role || "-"} · coaching ${a.years || "-"} years${a.gym ? " · " + a.gym : ""}`,
+    `Wants help with: ${(a.help || []).join(", ") || "-"}`,
+    a.why ? `In their words: "${a.why}"` : "",
+    a.quals ? `Qualifications: ${a.quals}` : "",
+    `Best times for calls: ${(a.times || []).join(", ") || "-"}`,
+  ].filter(Boolean);
+}
+const nameOf = (app) => `${app.first_name || ""} ${app.last_name || ""}`.trim() || app.email;
+
+// 1. Allocated: to the mentor, who must accept in the portal.
+export function allocatedEmail(app, mentor) {
+  const m = plain([
+    `Hi ${first(mentor.name)},`,
+    `${nameOf(app)} has been allocated to you for BirdBox Mentorship, starting Monday 4 January 2027. Please accept them, or let us know you can't, in the mentor portal under New mentees.`,
+    `To accept, you need at least ${MIN_OPEN} open times for a discovery call in the next 2 weeks, so set your availability first if you haven't.`,
+    ...answerLines(app),
+    `Mentor portal: ${SITE}/portal/mentor/#new`,
+    `BirdBox Coaching`,
+  ]);
+  return { to: mentor.email, subject: `New mentee waiting for you: ${nameOf(app)}`, ...m };
+}
+
+// 2. Accepted: to the mentee, with the booking button.
+export function acceptedEmail(app, mentor) {
+  const link = learnStartLink(app.email, 30);
+  const mf = first(mentor.name), who = first(app.first_name);
+  const text = [
+    `Hi ${who},`,
+    `Good news: your mentor for BirdBox Mentorship is ${mentor.name}.`,
+    `Your first step is your discovery call (60 to 90 minutes). Pick a time that suits you from ${mf}'s diary in your BirdBox account, under Mentorship. Times are shown in your time zone. The €150 fee is taken from the card you saved when you book.`,
+    `Book my discovery call: ${link}`,
+    `Your mentorship starts on Monday 4 January 2027. Any questions, just reply to this email.`,
+    `BirdBox Coaching`,
+  ].join("\n\n");
+  const html = shell(`<p>Hi ${esc(who)},</p>
+    <p>Good news: your mentor for BirdBox Mentorship is <b>${esc(mentor.name)}</b>.</p>
+    <p>Your first step is your discovery call (60 to 90 minutes). Pick a time that suits you from ${esc(mf)}'s diary in your BirdBox account, under Mentorship. Times are shown in your time zone. The €150 fee is taken from the card you saved when you book.</p>
+    ${button(link, "Book my discovery call")}
+    <p>Your mentorship starts on <b>Monday 4 January 2027</b>. Any questions, just reply to this email.</p><p>BirdBox Coaching</p>`);
+  return { to: app.email, subject: `Meet your BirdBox mentor: ${mentor.name}`, text, html };
+}
+
+// 3. Mentor can't take them: to the office.
+export function cantTakeEmail(app, mentor, reason) {
+  return { to: OFFICE, subject: `Mentor can't take ${nameOf(app)}`, ...plain([
+    `${mentor.name} can't take ${nameOf(app)} (${app.email}) for BirdBox Mentorship.`,
+    `Reason: ${reason || "none given"}`,
+    `They're back under "Needs a mentor" on New mentees. Nothing was sent to ${first(app.first_name)}.`,
+  ]) };
+}
+
+// 4. Booked: mentee, mentor and office.
+export function bookedEmails({ app, mentor, booking, invoiceUrl }) {
+  const mentee = { name: nameOf(app), email: app.email };
+  const invite = inviteFor({ booking, mentor, mentee });
+  const link = learnStartLink(app.email, 30);
+  const theirTime = when(booking.starts_at, app.tz);
+  const mentorTime = when(booking.starts_at, mentor.tz);
+  const toMentee = {
+    to: app.email, subject: `Discovery call booked: ${theirTime}`, attachments: invite,
+    text: [`Hi ${first(app.first_name)},`, `Your BirdBox Mentorship discovery call with ${mentor.name} is booked for ${theirTime}.`,
+      `It's in the attached calendar invite. The video link follows before the call. The call is transcribed (not video recorded), and your Discovery Report goes into your mentorship portfolio.`,
+      `€150 has been charged to your saved card.${invoiceUrl ? " Your invoice: " + invoiceUrl : ""}`,
+      `Your BirdBox account: ${link}`, `BirdBox Coaching`].join("\n\n"),
+    html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>Your BirdBox Mentorship discovery call with <b>${esc(mentor.name)}</b> is booked for <b>${esc(theirTime)}</b>.</p>
+      <p>It's in the attached calendar invite. The video link follows before the call. The call is transcribed (not video recorded), and your Discovery Report goes into your mentorship portfolio.</p>
+      <p>€150 has been charged to your saved card.${invoiceUrl ? ` <a href="${esc(invoiceUrl)}">View your invoice</a>.` : ""}</p>
+      ${button(link, "Open my BirdBox account")}<p>BirdBox Coaching</p>`),
+  };
+  const mentorLines = [`Hi ${first(mentor.name)},`, `${nameOf(app)} has booked their discovery call with you for ${mentorTime}. It's in the attached calendar invite.`,
+    `The €150 has been paid.`, ...answerLines(app), `Mentor portal: ${SITE}/portal/mentor/#new`, `BirdBox Coaching`];
+  const toMentor = { to: mentor.email, subject: `Discovery call booked: ${nameOf(app)}, ${mentorTime}`, attachments: invite, ...plain(mentorLines) };
+  const toOffice = { to: OFFICE, subject: `Discovery call booked: ${nameOf(app)} with ${mentor.name}`, ...plain([
+    `${nameOf(app)} (${app.email}) booked their discovery call with ${mentor.name} for ${when(booking.starts_at, "Europe/Dublin")}.`,
+    `€150 paid.${invoiceUrl ? " Invoice: " + invoiceUrl : ""}`]) };
+  return [toMentee, toMentor, toOffice];
+}
+
+// ---------- mentors ----------
+
+export async function mentorById(id) {
+  const [{ data: s }, settings] = await Promise.all([
+    db.from("staff").select("id, full_name, email").eq("id", id).maybeSingle(),
+    settingsFor(id),
+  ]);
+  return s ? { id: s.id, name: s.full_name, email: s.email, tz: settings.tz } : null;
+}
+
+// ---------- the €150 ----------
+
+async function vatRateFor(country) {
+  const { data } = await db.from("vat_rates").select("code, stripe_tax_rate_id").eq("code", String(country || "").toUpperCase()).maybeSingle();
+  return data?.stripe_tax_rate_id?.startsWith("txr_") ? data.stripe_tax_rate_id : null;
+}
+
+// Hold the time and charge the saved card on a Stripe invoice.
+// Returns { ok, booking } when paid now, or { pending, payUrl } when the
+// bank wants the person to confirm (they finish on Stripe's page and the
+// webhook completes the booking), or { error }.
+export async function bookDiscoveryCall(app, startsAt) {
+  if (app.status !== "call_offered" || !app.mentor_id) return { error: "This call can't be booked right now." };
+  if (!app.stripe_customer_id || !app.payment_method_id) return { error: "We couldn't find your saved card. Please reply to your email and we'll sort it." };
+  const { settings, slots } = await openingSlots(app.mentor_id, 21);
+  const slot = slots.find((s) => s.starts_at === new Date(startsAt).toISOString());
+  if (!slot) return { error: "That time has just gone. Please pick another." };
+
+  // a time already held for this person (a payment they didn't finish) is let go first
+  if (app.booking_id) await releaseHold(app);
+
+  const startsMs = Date.parse(slot.starts_at), endsMs = Date.parse(slot.ends_at);
+  const { data: near } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status").eq("mentor_id", app.mentor_id).eq("status", "booked")
+    .gte("starts_at", new Date(startsMs - 4 * 3600000).toISOString()).lte("starts_at", new Date(endsMs + 4 * 3600000).toISOString());
+  if (clashes({ startsMs, endsMs, bookings: near || [], bufferMin: settings.buffer_minutes })) return { error: "That time has just gone. Please pick another." };
+  const ins = await db.from("mentor_bookings").insert({
+    mentor_id: app.mentor_id, application_id: app.id, mentee_name: nameOf(app), mentee_email: app.email, kind: "opening",
+    starts_at: slot.starts_at, ends_at: slot.ends_at, record: false, transcribe: true, note: "BirdBox Mentorship discovery call (awaiting payment)",
+  }).select("*").single();
+  if (ins.error) { if (ins.error.code === "23505") return { error: "That time has just gone. Please pick another." }; throw ins.error; }
+  const booking = ins.data;
+  await db.from("mentor_applications").update({ booking_id: booking.id, updated_at: new Date().toISOString() }).eq("id", app.id);
+
+  const mentor = await mentorById(app.mentor_id);
+  const meta = { kind: CALL_KIND, application_id: app.id, booking_id: booking.id };
+  try {
+    const taxRate = app.reverse_charge ? null : await vatRateFor(app.country);
+    // €150 is the price with VAT. A Stripe rate that adds VAT on top gets
+    // the amount before VAT, worked out so the total is exactly €150.
+    let amount = CALL_FEE_CENTS;
+    if (taxRate) {
+      const tr = await stripe.taxRates.retrieve(taxRate);
+      if (!tr.inclusive) {
+        const pct = Number(tr.percentage) || 0;
+        const base = Math.round(CALL_FEE_CENTS / (1 + pct / 100));
+        const tries = [0, 1, -1, 2, -2, 3, -3].map((d) => base + d);
+        // exactly €150 if the rate allows it, otherwise a cent under (17% can't make €150.00 exactly)
+        amount = tries.find((x) => x + Math.round(x * pct / 100) === CALL_FEE_CENTS)
+          ?? tries.filter((x) => x + Math.round(x * pct / 100) < CALL_FEE_CENTS).sort((a, b) => b - a)[0] ?? base;
+      }
+    }
+    const invoice = await stripe.invoices.create({
+      customer: app.stripe_customer_id, collection_method: "charge_automatically", auto_advance: false,
+      default_payment_method: app.payment_method_id, currency: "eur", metadata: meta,
+      description: `BirdBox Mentorship discovery call with ${mentor?.name || "your mentor"}`,
+    }, { idempotencyKey: `ma-call-inv-${booking.id}` });
+    await stripe.invoiceItems.create({
+      customer: app.stripe_customer_id, invoice: invoice.id, currency: "eur", amount,
+      description: `BirdBox Mentorship discovery call (60 to 90 minutes) with ${mentor?.name || "your mentor"}, ${when(slot.starts_at, app.tz)}`,
+      ...(taxRate ? { tax_rates: [taxRate] } : {}), metadata: meta,
+    }, { idempotencyKey: `ma-call-item-${booking.id}` });
+    const fin = await stripe.invoices.finalizeInvoice(invoice.id);
+    if (fin.total > CALL_FEE_CENTS || fin.total < CALL_FEE_CENTS - 1) {
+      // never charge anything but €150: stop and tell the office
+      await stripe.invoices.voidInvoice(fin.id);
+      await sendMail({ to: OFFICE, subject: "Check: discovery call invoice total", text: `The €150 invoice for ${nameOf(app)} came to ${(fin.total / 100).toFixed(2)} EUR, so it was voided and nothing was charged. Check the VAT rate for ${app.country}.` });
+      throw new Error("invoice total mismatch");
+    }
+    let paid;
+    try { paid = await stripe.invoices.pay(fin.id, { payment_method: app.payment_method_id }); }
+    catch (err) {
+      // The bank wants them to confirm (3D Secure), or the card was declined.
+      const again = await stripe.invoices.retrieve(fin.id);
+      if (again.status === "open" && again.hosted_invoice_url) {
+        await db.from("mentor_bookings").update({ note: "BirdBox Mentorship discovery call (waiting for the card to be confirmed)" }).eq("id", booking.id);
+        return { pending: true, payUrl: again.hosted_invoice_url };
+      }
+      throw err;
+    }
+    if (paid.status !== "paid") return { pending: true, payUrl: paid.hosted_invoice_url };
+    const done = await confirmBooked(paid);
+    return { ok: true, booking: done?.booking || booking };
+  } catch (err) {
+    console.error("mentorship book", err.message);
+    await releaseHold({ ...app, booking_id: booking.id });
+    return { error: err?.raw?.message ? `Your card couldn't be charged: ${err.raw.message}` : "Your card couldn't be charged. Please try again, or reply to your email and we'll help." };
+  }
+}
+
+// Let go of a held time whose payment wasn't finished.
+export async function releaseHold(app) {
+  if (!app.booking_id) return;
+  await db.from("mentor_bookings").update({ status: "cancelled", cancel_reason: "Payment not finished", cancelled_at: new Date().toISOString() })
+    .eq("id", app.booking_id).eq("status", "booked");
+  await db.from("mentor_applications").update({ booking_id: null, updated_at: new Date().toISOString() }).eq("id", app.id).eq("status", "call_offered");
+}
+
+// The €150 invoice is paid (straight away, or later via the webhook).
+// Safe to run twice: only the first moves the person to call_booked.
+export async function confirmBooked(invoice) {
+  const id = invoice.metadata?.application_id, bookingId = invoice.metadata?.booking_id;
+  if (!id || !bookingId) return null;
+  const pi = typeof invoice.payment_intent === "string" ? invoice.payment_intent : invoice.payment_intent?.id
+    || invoice.payments?.data?.[0]?.payment?.payment_intent || null;
+  const { data: moved } = await db.from("mentor_applications")
+    .update({ status: "call_booked", booking_id: bookingId, payment_intent_id: pi, updated_at: new Date().toISOString() })
+    .eq("id", id).eq("status", "call_offered").select("*").maybeSingle();
+  const { data: booking } = await db.from("mentor_bookings").select("*").eq("id", bookingId).maybeSingle();
+  if (!moved) return { booking };
+  if (booking && booking.status !== "booked") {
+    // The hold was let go before the payment came through: hold it again if the time is still free.
+    const back = await db.from("mentor_bookings").update({ status: "booked", cancel_reason: null, cancelled_at: null }).eq("id", bookingId);
+    await sendMail({ to: OFFICE, subject: `Check: late payment for a discovery call`, text: back.error
+      ? `${nameOf(moved)} (${moved.email}) paid €150 after their held time was released, and someone else has since booked that time. Agree a new time with them and move the call in the mentor's calendar.`
+      : `${nameOf(moved)} (${moved.email}) paid €150 after their held time was released. The call has been put back in the mentor's diary.` });
+  }
+  await db.from("mentor_bookings").update({ note: "BirdBox Mentorship discovery call (paid)" }).eq("id", bookingId);
+  const mentor = await mentorById(moved.mentor_id);
+  if (mentor && booking) for (const m of bookedEmails({ app: moved, mentor, booking, invoiceUrl: invoice.hosted_invoice_url })) await sendMail({ ...m, onceKey: `ma-booked-${bookingId}-${m.to}` });
+  return { booking, app: moved };
+}
+
+export const isMentorshipCall = (invoice) => invoice?.metadata?.kind === CALL_KIND;

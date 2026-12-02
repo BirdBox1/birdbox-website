@@ -27,6 +27,7 @@
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { isMentorshipApply, onMentorshipCardSaved } from "../lib/mentorship-apply.mjs";
+import { isMentorshipCall, confirmBooked } from "../lib/mentorship-flow.mjs";
 import Stripe from "stripe";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
@@ -608,6 +609,14 @@ async function maybeEnrol({ registrationId, meta, email, firstName, lastName, la
 // the balance was collected
 // ---------------------------------------------------------------
 async function onInvoicePaid(invoice) {
+  // The €150 BirdBox Mentorship discovery call (mentorship-flow.mjs). Usually
+  // already confirmed when it was charged; this covers a card the bank asked
+  // the person to confirm on Stripe's page. Safe to run twice.
+  if (isMentorshipCall(invoice)) {
+    await confirmBooked(invoice);
+    return;
+  }
+
   // The online course sold by invoice from the portal: enrol them in
   // LearnWorlds and email them. Lives in online-invoice.mjs.
   if (isOnlineInvoice(invoice)) {
@@ -1585,6 +1594,9 @@ async function onGroupInvoiceOverdue(invoice) {
 // an attempt failed — Stripe will keep retrying
 // ---------------------------------------------------------------
 async function onInvoiceFailed(invoice) {
+  // The €150 discovery call: the person sees the failure in Learn and the
+  // hourly job lets the held time go (mentorship-followup.mjs).
+  if (isMentorshipCall(invoice)) return;
   // A monthly payment on an online course plan.
   if (onlinePlanMeta(invoice)) {
     await onOnlinePlanFailed(invoice);
@@ -1615,6 +1627,7 @@ async function onInvoiceFailed(invoice) {
 // Stripe has given up retrying
 // ---------------------------------------------------------------
 async function onInvoiceGivenUp(invoice) {
+  if (isMentorshipCall(invoice)) return;
   if (isOnlineInvoice(invoice)) {
     await onOnlineInvoiceOverdue(invoice);
     return;

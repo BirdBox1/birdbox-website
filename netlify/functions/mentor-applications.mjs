@@ -1,30 +1,38 @@
 // netlify/functions/mentor-applications.mjs
 //
-// New mentees board in the mentor portal (Nathan, 2 Dec 2026): the real
-// BirdBox Mentorship pre-registrations from /mentorship/apply/.
-// The only way in to mentor_applications (no browser policies, see
-// sql/mentor-applications.sql).
+// New mentees in the mentor portal (Nathan, 2 Dec 2026): the BirdBox
+// Mentorship pre-registrations from /mentorship/apply/, and the steps that
+// follow (see netlify/lib/mentorship-flow.mjs):
 //
-// Who sees what (Nathan, 25 Nov): admins (Nathan, Michaela) see everyone
-// and allocate mentors. Anyone else who can use the mentor portal sees only
-// the people allocated to them, and can't change anything here.
+//   applied      admin allocates a mentor → the mentor is emailed
+//   allocated    the mentor accepts (needs MIN_OPEN open discovery-call
+//                times in the next 14 days) → the mentee is emailed to book
+//                in Learn; or says they can't → back to applied, office told
+//   call_offered waiting for the mentee to book and pay in Learn
+//   call_booked  booked and paid
 //
-// GET  -> { me, applications, mentors, started }
-// POST (admins only) { action, id, ... }
-//   preview_allocate { id, mentor_id }               -> the two emails, nothing sent
-//   allocate         { id, mentor_id, email_mentee, email_mentor }
-//   note             { id, office_notes }
-//   set_status       { id, status: "withdrawn" | "declined" | "applied" }
+// Who sees what (Nathan, 25 Nov): admins (Nathan, Michaela) see everyone,
+// allocate, keep notes and can accept for a mentor. Anyone else who can use
+// the mentor portal sees only the people allocated to them, and can accept
+// or turn down only those.
+//
+// GET  -> { me, applications, mentors, started, open: {mentorId: count}, bookings: {id: booking} }
+// POST { action, id, ... }
+//   preview_allocate { id, mentor_id }   admins: the mentor's email, nothing sent
+//   allocate         { id, mentor_id, email_mentor }
+//   accept           { id }              the allocated mentor, or an admin
+//   cant_take        { id, reason }      the allocated mentor, or an admin
+//   note             { id, office_notes }   admins
+//   set_status       { id, status: "withdrawn" | "declined" | "applied" }   admins
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, sendMail } from "../lib/directory.mjs";
-import { learnStartLink } from "./learnworlds.mjs";
 import { canUseMentor } from "../../portal/mentor/access.js";
 import { MENTOR_TEAM, priceOf } from "../../portal/mentor/mentor-team.js";
+import { MIN_OPEN, openingSlots, allocatedEmail, acceptedEmail, cantTakeEmail, mentorById, releaseHold } from "../lib/mentorship-flow.mjs";
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LIVE = ["applied", "allocated", "call_offered", "call_booked", "accepted"];
-const COLS = "id, email, first_name, last_name, phone, country, tz, answers, preferred_mentor, mentor_id, business_name, vat_number, vat_checked, reverse_charge, status, starts_on, office_notes, created_at, updated_at";
+const COLS = "id, email, first_name, last_name, phone, country, tz, answers, preferred_mentor, mentor_id, business_name, vat_number, vat_checked, reverse_charge, status, starts_on, office_notes, created_at, updated_at, allocated_at, mentor_replied_at, mentor_reply_note, booking_id, reminded_at";
 
 async function whoIs(req) {
   const user = await userFrom(req);
@@ -53,45 +61,11 @@ async function mentorList() {
   }));
 }
 
-function emailsFor(app, mentor) {
-  const a = app.answers || {};
-  const first = app.first_name || "there";
-  const mFirst = mentor.name.split(" ")[0];
-  const link = learnStartLink(app.email, 30);
-  const mentee = {
-    to: app.email,
-    subject: `Meet your BirdBox mentor: ${mentor.name}`,
-    text: [
-      `Hi ${first},`,
-      `Good news: your mentor for BirdBox Mentorship is ${mentor.name}.`,
-      `${mFirst} will offer you times for your discovery call (60 to 90 minutes) and we'll email you when they're ready to pick from. The €150 fee is only taken once your call is booked.`,
-      `Your mentorship starts on Monday 4 January 2027. You can see each step in your BirdBox account: ${link}`,
-      `Any questions, just reply to this email.`,
-      `BirdBox Coaching`,
-    ].join("\n\n"),
-  };
-  mentee.html = `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#16181b;max-width:560px">
-    <p>Hi ${esc(first)},</p>
-    <p>Good news: your mentor for BirdBox Mentorship is <b>${esc(mentor.name)}</b>.</p>
-    <p>${esc(mFirst)} will offer you times for your discovery call (60 to 90 minutes) and we'll email you when they're ready to pick from. The €150 fee is only taken once your call is booked.</p>
-    <p>Your mentorship starts on <b>Monday 4 January 2027</b>.</p>
-    <p><a href="${esc(link)}" style="display:inline-block;background:#2f7fd0;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:7px">Open my BirdBox account</a></p>
-    <p>Any questions, just reply to this email.</p><p>BirdBox Coaching</p></div>`;
-  const lines = [
-    `Hi ${mFirst},`,
-    `${app.first_name} ${app.last_name} is your new BirdBox Mentorship mentee, starting Monday 4 January 2027.`,
-    `Where: ${app.country || "-"} · their time zone ${app.tz || "-"}`,
-    `Role: ${a.role || "-"} · coaching ${a.years || "-"} years${a.gym ? " · " + a.gym : ""}`,
-    `Wants help with: ${(a.help || []).join(", ") || "-"}`,
-    a.why ? `In their words: "${a.why}"` : "",
-    a.quals ? `Qualifications: ${a.quals}` : "",
-    `Best times for calls: ${(a.times || []).join(", ") || "-"}`,
-    `Next: you'll offer them times for their discovery call from the mentor portal. We'll let you know when that's open.`,
-    `BirdBox Coaching`,
-  ].filter(Boolean);
-  const mentorMail = { to: mentor.email, subject: `New mentee: ${app.first_name} ${app.last_name}`, text: lines.join("\n\n"),
-    html: `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#16181b;max-width:560px">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}</div>` };
-  return { mentee, mentor: mentorMail };
+// Open discovery-call times in the next 14 days, for the mentors who need it shown.
+async function openCounts(ids) {
+  const out = {};
+  await Promise.all([...new Set(ids)].map(async (id) => { try { out[id] = (await openingSlots(id, 14)).slots.length; } catch { out[id] = null; } }));
+  return out;
 }
 
 const __watched = async (req) => {
@@ -106,49 +80,89 @@ const __watched = async (req) => {
       if (!isAdmin) q = q.eq("mentor_id", me.id);
       const [{ data, error }, mentors] = await Promise.all([q, mentorList()]);
       if (error) throw error;
-      // People who filled in the form but haven't saved a card yet (admins only, a count).
+      const rows = data || [];
       let started = 0;
       if (isAdmin) {
         const { count } = await db.from("mentor_applications").select("id", { count: "exact", head: true }).eq("status", "pending_card");
         started = count || 0;
       }
-      const apps = (data || []).map((a) => isAdmin ? a : { ...a, office_notes: undefined, vat_number: undefined, business_name: undefined });
+      const waiting = rows.filter((a) => a.status === "allocated").map((a) => a.mentor_id);
+      const open = await openCounts([...waiting, me.id]);
+      const bookingIds = rows.map((a) => a.booking_id).filter(Boolean);
+      const bookings = {};
+      if (bookingIds.length) {
+        const { data: bs } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status").in("id", bookingIds);
+        (bs || []).forEach((b) => { bookings[b.id] = b; });
+      }
+      const apps = rows.map((a) => isAdmin ? a : { ...a, office_notes: undefined, vat_number: undefined, business_name: undefined });
       return json({ me: { id: me.id, name: me.full_name, admin: isAdmin }, applications: apps,
-        mentors: isAdmin ? mentors : mentors.filter((m) => m.id === me.id), started });
+        mentors: isAdmin ? mentors : mentors.filter((m) => m.id === me.id), started, open, bookings, minOpen: MIN_OPEN });
     }
 
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-    if (!isAdmin) return json({ error: "Only admins can change applications." }, 403);
     const body = await req.json().catch(() => ({}));
     const { data: app, error } = await db.from("mentor_applications").select(COLS).eq("id", body.id || "").maybeSingle();
     if (error) throw error;
     if (!app) return json({ error: "Application not found." }, 404);
     const now = new Date().toISOString();
+    const mine = app.mentor_id === me.id;
+
+    // ---------- the allocated mentor (or an admin): accept or can't take ----------
+    if (body.action === "accept" || body.action === "cant_take") {
+      if (!isAdmin && !mine) return json({ error: "This person isn't allocated to you." }, 403);
+      if (app.status !== "allocated") return json({ error: "This person has already been answered." }, 409);
+      const mentor = await mentorById(app.mentor_id);
+      if (!mentor) return json({ error: "Mentor not found." }, 400);
+      if (body.action === "accept") {
+        const open = (await openingSlots(app.mentor_id, 14)).slots.length;
+        if (open < MIN_OPEN) return json({ error: `You need at least ${MIN_OPEN} open discovery-call times in the next 2 weeks (you have ${open}). Add availability in Calendar & availability first.`, open }, 409);
+        const { data: moved, error: e2 } = await db.from("mentor_applications")
+          .update({ status: "call_offered", mentor_replied_at: now, mentor_reply_note: null, reminded_at: null, updated_at: now })
+          .eq("id", app.id).eq("status", "allocated").select("id").maybeSingle();
+        if (e2) throw e2;
+        if (!moved) return json({ error: "This person has already been answered." }, 409);
+        const sent = await sendMail({ ...acceptedEmail(app, mentor), onceKey: `ma-accepted-${app.id}-${mentor.id}` });
+        return json({ ok: true, sent });
+      }
+      const reason = String(body.reason || "").trim().slice(0, 500);
+      if (!reason) return json({ error: "Say briefly why, so we can find them the right mentor." }, 400);
+      const { error: e2 } = await db.from("mentor_applications")
+        .update({ status: "applied", mentor_id: null, mentor_replied_at: now, mentor_reply_note: `${mentor.name}: ${reason}`, reminded_at: null, updated_at: now })
+        .eq("id", app.id).eq("status", "allocated");
+      if (e2) throw e2;
+      await sendMail(cantTakeEmail(app, mentor, reason));
+      return json({ ok: true });
+    }
+
+    // ---------- admins only from here ----------
+    if (!isAdmin) return json({ error: "Only admins can change applications." }, 403);
 
     if (body.action === "preview_allocate" || body.action === "allocate") {
       if (!["applied", "allocated"].includes(app.status)) return json({ error: "This person is past the allocation step." }, 409);
-      const mentor = (await mentorList()).find((m) => m.id === body.mentor_id);
-      if (!mentor) return json({ error: "Pick a mentor from the team." }, 400);
-      const mails = emailsFor(app, mentor);
-      if (body.action === "preview_allocate") return json({ emails: mails });
-      const { error: e2 } = await db.from("mentor_applications").update({ mentor_id: mentor.id, status: "allocated", updated_at: now }).eq("id", app.id);
+      const team = (await mentorList()).find((m) => m.id === body.mentor_id);
+      if (!team) return json({ error: "Pick a mentor from the team." }, 400);
+      const mentor = await mentorById(team.id);
+      const mail = allocatedEmail(app, mentor);
+      if (body.action === "preview_allocate") return json({ email: mail, open: (await openCounts([team.id]))[team.id], minOpen: MIN_OPEN });
+      const { error: e2 } = await db.from("mentor_applications")
+        .update({ mentor_id: team.id, status: "allocated", allocated_at: now, mentor_replied_at: null, reminded_at: null, updated_at: now }).eq("id", app.id);
       if (e2) throw e2;
-      const sent = { mentee: false, mentor: false };
-      if (body.email_mentee) sent.mentee = await sendMail({ ...mails.mentee, onceKey: `ma-mentee-${app.id}-${mentor.id}` });
-      if (body.email_mentor && mentor.email) sent.mentor = await sendMail({ ...mails.mentor, onceKey: `ma-mentor-${app.id}-${mentor.id}` });
+      const sent = body.email_mentor && mentor.email ? await sendMail({ ...mail, onceKey: `ma-alloc-${app.id}-${team.id}-${now.slice(0, 13)}` }) : false;
       return json({ ok: true, sent });
     }
     if (body.action === "note") {
-      const { error: e2 } = await db.from("mentor_applications").update({ office_notes: String(body.office_notes || "").slice(0, 4000), updated_at: now }).eq("id", app.id);
+      // the note doesn't touch updated_at, which the reminders don't use either
+      const { error: e2 } = await db.from("mentor_applications").update({ office_notes: String(body.office_notes || "").slice(0, 4000) }).eq("id", app.id);
       if (e2) throw e2;
       return json({ ok: true });
     }
     if (body.action === "set_status") {
       const to = body.status;
       if (!["withdrawn", "declined", "applied"].includes(to)) return json({ error: "Unknown status." }, 400);
-      // "applied" = undo: back to waiting for a mentor (clears the mentor).
-      const patch = to === "applied" ? { status: "applied", mentor_id: null, updated_at: now } : { status: to, updated_at: now };
-      if (to === "applied" && !["allocated", "withdrawn", "declined"].includes(app.status)) return json({ error: "Can't move this one back." }, 409);
+      if (to === "applied" && !["allocated", "call_offered", "withdrawn", "declined"].includes(app.status)) return json({ error: "Can't move this one back." }, 409);
+      if (app.status === "call_offered" && app.booking_id) await releaseHold(app);
+      // "applied" = back to waiting for a mentor (clears the mentor). A booked call stays in the diary: cancel it there.
+      const patch = to === "applied" ? { status: "applied", mentor_id: null, booking_id: null, reminded_at: null, updated_at: now } : { status: to, updated_at: now };
       const { error: e2 } = await db.from("mentor_applications").update(patch).eq("id", app.id);
       if (e2) throw e2;
       return json({ ok: true });
