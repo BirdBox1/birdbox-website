@@ -3067,7 +3067,7 @@ async function loadMentorship() {
   if (!app) return;
   if (!live) {
     box.innerHTML = `<p class="k">BirdBox Mentorship</p><h3>Your pre-registration is closed</h3>
-      <p class="sub" style="margin-bottom:0">Your pre-registration is no longer active. If you'd like to talk about it, reply to any of our emails or write to info@birdboxcoaching.com.</p>`;
+      <p class="sub" style="margin-bottom:0">Your pre-registration is no longer active. If you cancelled your discovery call and a refund is due, we'll email you when it's on its way. If you'd like to join later, reply to any of our emails or write to info@birdboxcoaching.com.</p>`;
     return;
   }
   // how many of the four steps are finished; the next one is "now"
@@ -3086,7 +3086,7 @@ async function loadMentorship() {
   const mentorBox = app.mentor ? `<div class="mtm">${app.mentor.photo ? `<img src="${mtEsc(app.mentor.photo)}" alt="">` : ""}<div><span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)">Your mentor</span><br><b>${mtEsc(app.mentor.name)}</b></div></div>` : "";
   let callText = `Your mentor offers you times for your 60 to 90 minute call. The €150 fee is only taken once your call is booked.`;
   if (app.status === "call_offered") callText = `Pick a time that suits you below. Times are in your time zone (${mtEsc(tz.replace(/_/g, " "))}).`;
-  if (app.booking) callText = `<b style="color:var(--ink)">${mtEsc(callWhen(app.booking.starts_at))}</b> (${mtEsc(tz.replace(/_/g, " "))}) with ${mtEsc(first)}. It's in the calendar invite we emailed you, and the video link follows before the call. €150 paid.`;
+  if (app.booking) callText = `<b style="color:var(--ink)">${mtEsc(callWhen(app.booking.starts_at))}</b> (${mtEsc(tz.replace(/_/g, " "))}) with ${mtEsc(first)}. It's in the calendar invite we emailed you. Come back here from 15 minutes before: a Join button appears as soon as ${mtEsc(first)} opens the call. €150 paid.`;
   else if (app.status === "call_booked") callText = "Your call is booked. The €150 fee was taken when you booked.";
   box.innerHTML = `<p class="k">BirdBox Mentorship · starts Monday 4 January 2027</p>
     <h3>${app.status === "accepted" ? "You're enrolled" : app.status === "call_offered" ? "Book your discovery call" : app.status === "call_booked" ? "Your discovery call is booked" : "You're pre-registered"}</h3>
@@ -3100,6 +3100,33 @@ async function loadMentorship() {
     <p class="sub" style="font-size:14px;color:var(--muted);margin:0">Questions? Reply to any of our emails or write to info@birdboxcoaching.com.</p>`;
   if (app.status === "call_offered") mtBookPicker($("mt-book"), app, tz, first, callWhen);
   if (app.booking?.join_window) mtJoinBox($("mt-book"), app, first);
+  else if (app.status === "call_booked" && app.booking) mtChangeBox($("mt-book"), app, tz, first, callWhen);
+}
+
+// Moving or cancelling the discovery call (Nathan, 3 Dec 2026): move once,
+// free, up to 12 hours before; cancel more than 48 hours before for €145
+// back (once the office approves), later for nothing.
+function mtChangeBox(el, app, tz, mentorFirst, callWhen) {
+  const b = app.booking, refund = b.refund_if_cancelled;
+  el.innerHTML = `<div class="card" style="padding:14px 16px;margin:0 0 16px;max-width:620px">
+    <p class="sub" style="margin:0 0 10px;font-size:14px">${b.can_move ? `Need a different time? You can move your call once, free, up to ${b.move_hours} hours before.` : b.moved ? "You've used your one free move." : `Calls can be moved up to ${b.move_hours} hours before.`} ${refund ? `If you cancel more than ${b.refund_hours} hours before, you get €${refund} back (€150 less a €5 card-fee charge).` : `Cancelling now, within ${b.refund_hours} hours of the call, isn't refundable.`}</p>
+    <div class="btns">${b.can_move ? `<button type="button" class="btn" id="mt-move">Move my call</button>` : ""}<button type="button" class="btn" id="mt-cancel" style="border-color:var(--line);color:var(--muted)">Cancel my call</button></div>
+    <div id="mt-change"></div><div id="mt-change-msg" class="msg"></div></div>`;
+  const msg = el.querySelector("#mt-change-msg");
+  const post = async (body) => {
+    const { data: { session } } = await db.auth.getSession();
+    const r = await fetch("/.netlify/functions/learn-mentorship", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: JSON.stringify(body) });
+    const out = await r.json().catch(() => ({})); if (!r.ok || !out.ok) throw new Error(out.error || "Something went wrong. Please try again."); return out;
+  };
+  const mv = el.querySelector("#mt-move");
+  if (mv) mv.onclick = () => mtBookPicker(el.querySelector("#mt-change"), app, tz, mentorFirst, callWhen, { action: "move", post });
+  el.querySelector("#mt-cancel").onclick = async (e) => {
+    const sure = confirm(refund ? `Cancel your discovery call with ${mentorFirst}? You'll get €${refund} back (€150 less a €5 card-fee charge).` : `Cancel your discovery call with ${mentorFirst}? It's within ${b.refund_hours} hours, so the €150 isn't refundable.`);
+    if (!sure) return;
+    e.target.disabled = true; msg.className = "msg"; msg.textContent = "Cancelling…";
+    try { await post({ action: "cancel" }); mtAppP = null; loadMentorship(); }
+    catch (err) { e.target.disabled = false; msg.className = "msg err"; msg.textContent = err.message; }
+  };
 }
 
 // Joining the discovery call (Nathan, 3 Dec 2026): from 15 minutes before.
@@ -3118,7 +3145,8 @@ function mtJoinBox(el, app, mentorFirst) {
 // Picking a discovery-call time (Nathan, 2 Dec 2026): the mentor's open
 // times from the mentor portal, shown in the mentee's time zone. Booking
 // takes the €150 from the card they saved when they pre-registered.
-function mtBookPicker(el, app, tz, mentorFirst, callWhen) {
+function mtBookPicker(el, app, tz, mentorFirst, callWhen, mode) {
+  const moving = mode?.action === "move";
   const slots = app.slots || [];
   if (!slots.length) {
     el.innerHTML = `<div class="card" style="padding:14px 16px;margin:0 0 16px;max-width:560px"><b>No open times right now.</b><p class="sub" style="margin:6px 0 0">${mtEsc(mentorFirst)}'s diary is full for the next 3 weeks. Please check back in a day or two, or reply to any of our emails and we'll find you a time.</p></div>`;
@@ -3144,11 +3172,16 @@ function mtBookPicker(el, app, tz, mentorFirst, callWhen) {
       const c = el.querySelector("#mt-confirm");
       c.innerHTML = `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px">
         <p style="margin:0 0 6px"><b>${mtEsc(callWhen(chosen))}</b> with ${mtEsc(mentorFirst)}</p>
-        <p class="sub" style="margin:0 0 12px;font-size:14px">€${app.fee || 150} is taken from the card you saved when you pre-registered, and you'll get an invoice and a calendar invite by email.</p>
-        <div class="btns"><button type="button" class="btn main" id="mt-go-book">Book and pay €${app.fee || 150}</button></div>
+        <p class="sub" style="margin:0 0 12px;font-size:14px">${moving ? "Your call moves to this time and everyone gets the updated calendar invite. This is your one free move." : `€${app.fee || 150} is taken from the card you saved when you pre-registered, and you'll get an invoice and a calendar invite by email.`}</p>
+        <div class="btns"><button type="button" class="btn main" id="mt-go-book">${moving ? "Move to this time" : `Book and pay €${app.fee || 150}`}</button></div>
         <div id="mt-book-msg" class="msg"></div></div>`;
       c.querySelector("#mt-go-book").onclick = async (e) => {
-        const msg = c.querySelector("#mt-book-msg"); e.target.disabled = true; msg.className = "msg"; msg.textContent = "Booking…";
+        const msg = c.querySelector("#mt-book-msg"); e.target.disabled = true; msg.className = "msg"; msg.textContent = moving ? "Moving…" : "Booking…";
+        if (moving) {
+          try { await mode.post({ action: "move", starts_at: chosen }); mtAppP = null; loadMentorship(); }
+          catch (err) { e.target.disabled = false; msg.className = "msg err"; msg.textContent = err.message; }
+          return;
+        }
         try {
           const { data: { session } } = await db.auth.getSession();
           const r = await fetch("/.netlify/functions/learn-mentorship", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: JSON.stringify({ action: "book", starts_at: chosen }) });

@@ -63,7 +63,7 @@ const icsDate = (iso) => new Date(iso).toISOString().replace(/[-:]/g, "").replac
 const icsText = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const fold = (line) => { const out = []; let l = line; while (l.length > 74) { out.push(l.slice(0, 74)); l = " " + l.slice(74); } out.push(l); return out.join("\r\n"); };
 
-export function inviteFor({ booking, mentor, mentee, cancel = false }) {
+export function inviteFor({ booking, mentor, mentee, cancel = false, sequence = null }) {
   const lines = [
     "BEGIN:VCALENDAR", "PRODID:-//BirdBox Coaching//Mentorship//EN", "VERSION:2.0", "CALSCALE:GREGORIAN",
     `METHOD:${cancel ? "CANCEL" : "REQUEST"}`,
@@ -78,7 +78,8 @@ export function inviteFor({ booking, mentor, mentee, cancel = false }) {
     `ORGANIZER;CN=BirdBox Coaching:mailto:${OFFICE}`,
     `ATTENDEE;CN=${icsText(mentor.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${mentor.email}`,
     `ATTENDEE;CN=${icsText(mentee.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${mentee.email}`,
-    `SEQUENCE:${cancel ? 1 : 0}`, `STATUS:${cancel ? "CANCELLED" : "CONFIRMED"}`,
+    // a changed or cancelled call keeps its UID and gets a higher SEQUENCE, so calendars update the event
+    `SEQUENCE:${sequence ?? Math.floor(Date.now() / 1000)}`, `STATUS:${cancel ? "CANCELLED" : "CONFIRMED"}`,
     "BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Discovery call in 30 minutes", "END:VALARM",
     "END:VEVENT", "END:VCALENDAR",
   ];
@@ -336,4 +337,121 @@ export async function fetchTranscript(bookingId, timeoutMs = 8000) {
   if (mentor?.email) await sendMail({ to: mentor.email, subject: `Transcript ready: ${b.mentee_name}`, text: [`Hi ${first(mentor.name)},`, ...lines, "BirdBox Coaching"].join("\n\n"), onceKey: `ma-transcript-${b.id}` });
   await sendMail({ to: OFFICE, subject: `Transcript ready: ${b.mentee_name} with ${mentor?.name || "their mentor"}`, text: lines.join("\n\n"), onceKey: `ma-transcript-office-${b.id}` });
   return true;
+}
+
+
+// ---------- moving and cancelling the discovery call (Nathan, 3 Dec 2026) ----------
+//   the mentee can move it ONCE, free, up to 12 hours before
+//   the mentee cancels more than 48 hours before → €145 back (€150 less a €5 card-fee charge), once the office approves
+//   the mentee cancels later, or doesn't turn up → no refund
+//   BirdBox cancels → €150 back, once the office approves; the mentee can book again
+// The state lives in mentor_bookings.cancel_reason / note, so no extra columns.
+
+export const MOVE_HOURS = 12, REFUND_HOURS = 48, REFUND_CENTS = 14500, CARD_FEE_CENTS = 500;
+export const MOVED_MARK = "moved by mentee";
+export const TO_APPROVE = "to approve";
+const H = 3600000;
+
+export const movedAlready = (b) => String(b?.note || "").includes(MOVED_MARK);
+export const canMove = (b, now = Date.now()) => b?.status === "booked" && !movedAlready(b) && Date.parse(b.starts_at) - now >= MOVE_HOURS * H;
+export const refundIfCancelled = (b, now = Date.now()) => Date.parse(b.starts_at) - now > REFUND_HOURS * H ? REFUND_CENTS : 0;
+export const eur = (c) => `€${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+
+async function appForBooking(b) {
+  if (!b?.application_id) return null;
+  const { data } = await db.from("mentor_applications").select("*").eq("id", b.application_id).maybeSingle();
+  return data;
+}
+
+// The mentee moves their call to another open time (once).
+export async function moveByMentee(app, startsAt) {
+  const { data: b } = await db.from("mentor_bookings").select("*").eq("id", app.booking_id || "").maybeSingle();
+  if (!b || app.status !== "call_booked") return { error: "There's no booked call to move." };
+  if (movedAlready(b)) return { error: "You've already moved this call once. To change it again, reply to any of our emails." };
+  if (!canMove(b)) return { error: `Calls can be moved up to ${MOVE_HOURS} hours before. To change it now, reply to any of our emails.` };
+  const { slots } = await openingSlots(b.mentor_id, 21);
+  const slot = slots.find((x) => x.starts_at === new Date(startsAt).toISOString());
+  if (!slot) return { error: "That time has just gone. Please pick another." };
+  const upd = await db.from("mentor_bookings").update({ starts_at: slot.starts_at, ends_at: slot.ends_at,
+    note: `${b.note || "BirdBox Mentorship discovery call"} (${MOVED_MARK} from ${b.starts_at})`,
+    room_url: null, host_url: null, meeting_id: null, call_language: null, room_opened_at: null }).eq("id", b.id).eq("status", "booked").select("*").maybeSingle();
+  if (upd.error) { if (upd.error.code === "23505") return { error: "That time has just gone. Please pick another." }; throw upd.error; }
+  const nb = upd.data, mentor = await mentorById(b.mentor_id);
+  const mentee = { name: nameOf(app), email: app.email };
+  const invite = inviteFor({ booking: nb, mentor, mentee });
+  const was = (tz) => when(b.starts_at, tz), now = (tz) => when(nb.starts_at, tz);
+  await sendMail({ to: app.email, subject: `Discovery call moved: ${now(app.tz)}`, attachments: invite, ...plain([`Hi ${first(app.first_name)},`,
+    `Your discovery call with ${mentor.name} is now ${now(app.tz)} (it was ${was(app.tz)}). The calendar invite is updated.`,
+    `This was your one free move. To change it again, reply to this email.`, `BirdBox Coaching`]) });
+  if (mentor.email) await sendMail({ to: mentor.email, subject: `Moved: discovery call with ${nameOf(app)}`, attachments: invite, ...plain([`Hi ${first(mentor.name)},`,
+    `${nameOf(app)} has moved their discovery call to ${now(mentor.tz)} (it was ${was(mentor.tz)}). Your calendar invite is updated.`, `BirdBox Coaching`]) });
+  await sendMail({ to: OFFICE, subject: `Discovery call moved: ${nameOf(app)} with ${mentor.name}`, ...plain([`${nameOf(app)} moved their call with ${mentor.name} to ${now("Europe/Dublin")} (was ${was("Europe/Dublin")}). That was their one free move.`]) });
+  return { ok: true, booking: { starts_at: nb.starts_at, ends_at: nb.ends_at } };
+}
+
+// The mentee cancels their call.
+export async function cancelByMentee(app) {
+  const { data: b } = await db.from("mentor_bookings").select("*").eq("id", app.booking_id || "").maybeSingle();
+  if (!b || app.status !== "call_booked" || b.status !== "booked") return { error: "There's no booked call to cancel." };
+  if (Date.parse(b.starts_at) < Date.now()) return { error: "This call's time has passed." };
+  const refund = refundIfCancelled(b);
+  const reason = refund ? `Cancelled by mentee more than ${REFUND_HOURS} hours before · refund ${eur(refund)} ${TO_APPROVE}` : `Cancelled by mentee within ${REFUND_HOURS} hours · no refund`;
+  const { data: done } = await db.from("mentor_bookings").update({ status: "cancelled", cancelled_at: new Date().toISOString(), cancel_reason: reason }).eq("id", b.id).eq("status", "booked").select("id").maybeSingle();
+  if (!done) return { error: "There's no booked call to cancel." };
+  await db.from("mentor_applications").update({ status: "withdrawn", updated_at: new Date().toISOString() }).eq("id", app.id);
+  const mentor = await mentorById(b.mentor_id), mentee = { name: nameOf(app), email: app.email };
+  const cancelInvite = inviteFor({ booking: b, mentor, mentee, cancel: true });
+  await sendMail({ to: app.email, subject: "Your discovery call is cancelled", attachments: cancelInvite, ...plain([`Hi ${first(app.first_name)},`,
+    `Your discovery call with ${mentor.name} on ${when(b.starts_at, app.tz)} is cancelled.`,
+    refund ? `As you cancelled more than ${REFUND_HOURS} hours before, we'll refund ${eur(refund)} (the €150 less a €5 card-fee charge) to your card. You'll get an email when it's on its way; it can take 5 to 10 days to show.` : `As it was cancelled within ${REFUND_HOURS} hours of the call, the €150 isn't refundable.`,
+    `If you'd like to join BirdBox Mentorship later, just reply to this email.`, `BirdBox Coaching`]) });
+  if (mentor.email) await sendMail({ to: mentor.email, subject: `Cancelled: discovery call with ${nameOf(app)}`, attachments: cancelInvite, ...plain([`Hi ${first(mentor.name)},`, `${nameOf(app)} has cancelled their discovery call on ${when(b.starts_at, mentor.tz)}. It's off your calendar.`, `BirdBox Coaching`]) });
+  await sendMail({ to: OFFICE, subject: refund ? `Refund ${eur(refund)} to approve: ${nameOf(app)} cancelled` : `Cancelled, no refund: ${nameOf(app)}`, ...plain([
+    `${nameOf(app)} (${app.email}) cancelled their discovery call with ${mentor.name} on ${when(b.starts_at, "Europe/Dublin")}.`,
+    refund ? `It was more than ${REFUND_HOURS} hours before, so ${eur(refund)} is due back. Approve it on New mentees: ${SITE}/portal/mentor/#a-allocate` : `It was within ${REFUND_HOURS} hours, so there's no refund.`]) });
+  return { ok: true, refund };
+}
+
+// Staff cancelled a mentee's call (from the calendar): €150 due back once the office approves, and they can book again.
+export async function onStaffCancelled(bookingId, by) {
+  const { data: b } = await db.from("mentor_bookings").select("*").eq("id", bookingId).maybeSingle();
+  const app = await appForBooking(b);
+  if (!b || !app || app.booking_id !== b.id || app.status !== "call_booked") return;
+  await db.from("mentor_bookings").update({ cancel_reason: `Cancelled by BirdBox${by ? " (" + by + ")" : ""} · refund ${eur(CALL_FEE_CENTS)} ${TO_APPROVE}${b.cancel_reason ? " · " + b.cancel_reason : ""}` }).eq("id", b.id);
+  await db.from("mentor_applications").update({ status: "call_offered", booking_id: null, reminded_at: null, mentor_replied_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", app.id);
+  const mentor = await mentorById(b.mentor_id), link = learnStartLink(app.email, 30);
+  await sendMail({ to: app.email, subject: "We need to rearrange your discovery call", attachments: inviteFor({ booking: b, mentor, mentee: { name: nameOf(app), email: app.email }, cancel: true }),
+    text: [`Hi ${first(app.first_name)},`, `We're sorry: ${mentor.name} can't make your discovery call on ${when(b.starts_at, app.tz)}, so it's cancelled.`, `Your €150 will be refunded in full. Please pick a new time in your BirdBox account, under Mentorship: ${link}`, `BirdBox Coaching`].join("\n\n"),
+    html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>We're sorry: ${esc(mentor.name)} can't make your discovery call on ${esc(when(b.starts_at, app.tz))}, so it's cancelled.</p><p>Your €150 will be refunded in full. Please pick a new time in your BirdBox account.</p>${button(link, "Pick a new time")}<p>BirdBox Coaching</p>`) });
+  await sendMail({ to: OFFICE, subject: `Refund ${eur(CALL_FEE_CENTS)} to approve: we cancelled ${nameOf(app)}'s call`, ...plain([`${mentor.name}'s discovery call with ${nameOf(app)} on ${when(b.starts_at, "Europe/Dublin")} was cancelled by us${by ? " (" + by + ")" : ""}. They've been asked to book a new time.`, `${eur(CALL_FEE_CENTS)} is due back. Approve it on New mentees: ${SITE}/portal/mentor/#a-allocate`]) });
+}
+
+// Staff moved a mentee's call (from the calendar): tell the mentee, with the updated invite.
+export async function onStaffMoved(bookingId, oldStartsAt) {
+  const { data: b } = await db.from("mentor_bookings").select("*").eq("id", bookingId).maybeSingle();
+  const app = await appForBooking(b);
+  if (!b || !app || app.booking_id !== b.id) return;
+  await db.from("mentor_bookings").update({ room_url: null, host_url: null, meeting_id: null, call_language: null, room_opened_at: null }).eq("id", b.id);
+  const mentor = await mentorById(b.mentor_id), invite = inviteFor({ booking: b, mentor, mentee: { name: nameOf(app), email: app.email } });
+  await sendMail({ to: app.email, subject: `Your discovery call has moved: ${when(b.starts_at, app.tz)}`, attachments: invite, ...plain([`Hi ${first(app.first_name)},`,
+    `${mentor.name} has had to move your discovery call. It's now ${when(b.starts_at, app.tz)} (it was ${when(oldStartsAt, app.tz)}). The calendar invite is updated.`,
+    `If the new time doesn't suit you, just reply to this email.`, `BirdBox Coaching`]) });
+}
+
+// The office approves a refund: €145 (mentee cancelled in time) or €150 (we cancelled).
+export async function approveRefund(bookingId, byName) {
+  const { data: b } = await db.from("mentor_bookings").select("*").eq("id", bookingId).maybeSingle();
+  if (!b || !String(b.cancel_reason || "").includes(TO_APPROVE)) return { error: "No refund is waiting for this call." };
+  const amount = /refund €150/.test(b.cancel_reason) ? CALL_FEE_CENTS : REFUND_CENTS;
+  const found = await stripe.invoices.search({ query: `metadata['booking_id']:'${b.id}'` });
+  const inv = (found.data || []).find((i) => i.status === "paid");
+  if (!inv) return { error: "The €150 payment for this call wasn't found in Stripe. Refund it there by hand." };
+  let pi = typeof inv.payment_intent === "string" ? inv.payment_intent : inv.payment_intent?.id;
+  if (!pi) { const full = await stripe.invoices.retrieve(inv.id, { expand: ["payments"] }); pi = full.payments?.data?.[0]?.payment?.payment_intent || null; }
+  if (!pi) return { error: "The payment couldn't be found in Stripe. Refund it there by hand." };
+  const refund = await stripe.refunds.create({ payment_intent: pi, amount, metadata: { kind: CALL_KIND, booking_id: b.id, approved_by: byName || "" } }, { idempotencyKey: `ma-refund-${b.id}` });
+  await db.from("mentor_bookings").update({ cancel_reason: b.cancel_reason.replace(TO_APPROVE, `refunded ${new Date().toISOString().slice(0, 10)}${byName ? " by " + byName : ""}`) }).eq("id", b.id);
+  const app = await appForBooking(b);
+  if (app) await sendMail({ to: app.email, subject: `Refund on its way: ${eur(amount)}`, ...plain([`Hi ${first(app.first_name)},`, `We've refunded ${eur(amount)} for your BirdBox Mentorship discovery call to the card you paid with. It can take 5 to 10 days to show.`, `BirdBox Coaching`]) });
+  return { ok: true, amount, refund: refund.id };
 }

@@ -23,6 +23,7 @@ import { db, json, userFrom } from "../lib/directory.mjs";
 import { canUseMentor } from "../../portal/mentor/access.js";
 import { openSlots, clashes, DEFAULT_SETTINGS, zonedToUtc, mondayOf, addDays, utcToZoned } from "../../portal/mentor/slots.js";
 import { isCallLanguage } from "../../portal/mentor/languages.js";
+import { onStaffCancelled, onStaffMoved } from "../lib/mentorship-flow.mjs";
 
 async function whoIs(req) {
   const user = await userFrom(req);
@@ -174,6 +175,13 @@ const __watched = async (req) => {
       }
       const r = await db.from("mentor_bookings").update(patch).eq("id", b.id);
       if (r.error) throw r.error;
+      // A BirdBox Mentorship discovery call: tell the mentee (and the office about the €150)
+      if (b.application_id && b.status === "booked") {
+        try {
+          if (patch.status === "cancelled") await onStaffCancelled(b.id, me.full_name);
+          else if (patch.starts_at && patch.starts_at !== b.starts_at) await onStaffMoved(b.id, b.starts_at);
+        } catch (err) { console.error("mentor-calendar mentorship notice", err); }
+      }
       return json({ ok: true });
     }
 
