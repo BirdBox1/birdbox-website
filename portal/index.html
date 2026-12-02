@@ -4027,21 +4027,28 @@ async function loadCourses() {
       // Shown after VAT and Stripe's fees, so the card reads as the
       // money the course actually brings in (Nathan, 2 Dec 2026). The
       // fees arrive a moment later; see fillCourseFees().
-      const paint = (fee, checked) => {
+      const paint = (fee, checked, eurRate) => {
         const n = netMoney(m, fee);
-        incEl.textContent = money(n.netIn, c.currency) + " after VAT & fees";
+        incEl.textContent = money(n.netIn, c.currency) + " after VAT and fees";
+        // Not euro or US dollar: the net figure in euro as well, at
+        // today's ECB rate (Nathan, 2 Dec 2026). On the expected line
+        // when there is one, otherwise on this one.
+        const inEur = (cents) => eurRate && !["EUR", "USD"].includes(String(c.currency).toUpperCase())
+          ? " / (" + eurMoney(cents * eurRate) + ")" : "";
+        if (!expEl) incEl.textContent = money(n.netIn, c.currency) + inEur(n.netIn) + " after VAT and fees";
         incEl.title =
           `Taken in ${money(m.received, c.currency)} including VAT, after refunds\n` +
           `− VAT ${money(n.vatIn, c.currency)}` + (m.vatRate ? ` (${+(m.vatRate * 100).toFixed(2)}%)` : " (none on this course)") + "\n" +
           (fee ? `− Stripe fees ${money(n.feeIn, c.currency)}` : checked ? "− Stripe fees: none found" : "− Stripe fees: still being looked up") +
           "\nMoney that did not go through Stripe (imports, bank transfers) has no fee.";
         if (expEl) {
-          expEl.textContent = money(n.netAll, c.currency) + " expected";
+          expEl.textContent = money(n.netAll, c.currency) + inEur(n.netAll) + " net expected";
           expEl.title =
             `Once every payment plan and balance is paid, after VAT and fees.\n` +
             `${money(m.received + m.owed, c.currency)} including VAT in all; ` +
             `${money(m.owed, c.currency)} of it still to come` +
-            (n.feeRate ? `, with fees on that estimated at ${(n.feeRate * 100).toFixed(1)}% (this course's rate so far).` : ".");
+            (n.feeRate ? `, with fees on that estimated at ${(n.feeRate * 100).toFixed(1)}% (this course's rate so far).` : ".") +
+            (inEur(1) ? `\nEuro at today's ECB rate: 1 ${c.currency} = ${(+eurRate).toFixed(4)} EUR.` : "");
         }
       };
       paint(feesByCourse[c.id]);
@@ -4188,7 +4195,10 @@ async function loadCourses() {
     list.appendChild(el);
   }
 
-  if (isAdmin() && courses.length) fillCourseFees(courses.map((c) => c.id), feePainters);
+  if (isAdmin() && courses.length) {
+    for (const c of courses) courseCurrency[c.id] = c.currency;
+    fillCourseFees(courses.map((c) => c.id), feePainters, [...new Set(courses.map((c) => c.currency).filter(Boolean))]);
+  }
 }
 
 // Money after VAT and Stripe's fees, for one course card.
@@ -4237,7 +4247,11 @@ async function storedCourseFees(ids) {
 // repaints the cards as they come in. Quietly gives up on an error:
 // the card then shows what it already had.
 let feeRun = 0;
-async function fillCourseFees(ids, painters) {
+const courseCurrency = {};
+const eurMoney = (cents) => new Intl.NumberFormat(undefined, {
+  style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2,
+}).format(Math.round(cents) / 100);
+async function fillCourseFees(ids, painters, currencies) {
   const run = ++feeRun;
   for (let round = 0; round < 15; round++) {
     let out;
@@ -4246,7 +4260,7 @@ async function fillCourseFees(ids, painters) {
       const res = await fetch("/.netlify/functions/course-fees", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + (session && session.access_token) },
-        body: JSON.stringify({ course_ids: ids }),
+        body: JSON.stringify({ course_ids: ids, currencies }),
       });
       if (!res.ok) throw new Error("course-fees " + res.status);
       out = await res.json();
@@ -4256,7 +4270,10 @@ async function fillCourseFees(ids, painters) {
     }
     // The page moved on (another tab or a reload of the list).
     if (run !== feeRun) return;
-    for (const id of ids) if (painters[id]) painters[id]((out.fees || {})[id], true);
+    for (const id of ids) {
+      const cur = String(courseCurrency[id] || "").toUpperCase();
+      if (painters[id]) painters[id]((out.fees || {})[id], true, (out.eur || {})[cur]);
+    }
     if (!out.pending || !out.added) return;
   }
 }
