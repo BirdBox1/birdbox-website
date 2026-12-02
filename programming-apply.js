@@ -89,8 +89,16 @@ export function mountApplyForm(box, opts = {}) {
   if (link) {
     fetch(APPLY + "?coach=" + encodeURIComponent(link)).then((r) => r.json()).then((d) => {
       if (!d.coach) { link = ""; return loadCoaches(); }
-      const f = $("coach").closest(".l1-field");
-      f.innerHTML = `<label>Your coach</label><p class="bbap-with">You are applying to work with <b>${esc(d.coach.name)}</b>.</p>`;
+      // the coach goes at the top, with their photo, so it is the first
+      // thing they see (Nathan, 2 Dec 2026); the choice further down goes
+      $("coach").closest(".l1-field").remove();
+      const top = document.createElement("div");
+      top.className = "bbap-coachtop";
+      top.style.cssText = "display:flex;align-items:center;gap:16px;margin:0 0 22px";
+      top.innerHTML = (d.coach.photo ? `<img src="${esc(d.coach.photo)}" alt="" width="72" height="72"
+          style="width:72px;height:72px;border-radius:50%;object-fit:cover;flex:none" onerror="this.remove()">` : "") +
+        `<p class="bbap-with" style="margin:0;font-size:17px;line-height:1.45">You are applying to work with <b>${esc(d.coach.name)}</b>, who will be your coach.</p>`;
+      box.prepend(top);
     }).catch(() => { link = ""; loadCoaches(); });
   } else loadCoaches();
 
