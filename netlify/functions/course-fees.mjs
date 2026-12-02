@@ -29,6 +29,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
+import { fxRate } from "../lib/local-price.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -80,8 +81,25 @@ const __watched = async (request) => {
     }
   }
 
-  return json({ fees: await totals(ids, refs), pending: todo.length - batch.length, added: batch.length });
+  return json({
+    fees: await totals(ids, refs),
+    eur: await eurRates(body.currencies),
+    pending: todo.length - batch.length, added: batch.length,
+  });
 };
+
+// Today's ECB rate into euro for each currency asked for, so the card
+// can show a pound, rand or Australian-dollar course in euro too. A
+// rate that cannot be had is left out — the card then shows no euro.
+async function eurRates(currencies) {
+  const out = {};
+  const want = [...new Set((currencies || []).map((c) => String(c).toUpperCase()))]
+    .filter((c) => /^[A-Z]{3}$/.test(c) && c !== "EUR").slice(0, 20);
+  await Promise.all(want.map(async (c) => {
+    try { out[c] = await fxRate(c, "EUR"); } catch (err) { console.error(err.message); }
+  }));
+  return out;
+}
 
 // Every Stripe id we hold for these courses.
 async function refsFor(ids) {
