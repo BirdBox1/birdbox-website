@@ -268,7 +268,24 @@ function assignedWork(m) {
     st.textContent = "Assigned " + new Date(a.assigned_at).toLocaleDateString("en-GB") + (a.completed_at ? " · done " + new Date(a.completed_at).toLocaleDateString("en-GB") : " · not done yet");
     el.append(t, st);
     if (a.instructions) { const qa = document.createElement("div"); qa.className = "qa"; const b = document.createElement("b"); b.textContent = "What they were asked"; const d = document.createElement("div"); d.textContent = a.instructions; qa.append(b, d); el.appendChild(qa); }
-    if (a.mentee_response) { const qa = document.createElement("div"); qa.className = "qa"; const b = document.createElement("b"); b.textContent = "Their answer"; const d = document.createElement("div"); d.textContent = a.mentee_response; qa.append(b, d); el.appendChild(qa); }
+    if (a.mentor_note) { const qa = document.createElement("div"); qa.className = "qa"; const b = document.createElement("b"); b.textContent = "Your note to them"; const d = document.createElement("div"); d.textContent = a.mentor_note; qa.append(b, d); el.appendChild(qa); }
+    // step-by-step answers (journal activities), each with any clip they added
+    const steps = Array.isArray(a.steps) && a.steps.length ? a.steps : null, ans = a.answers || {};
+    if (steps) {
+      for (const st of steps) {
+        const v = String(ans[st.key] || "").trim(), f = ans[st.key + "__file"];
+        const qa = document.createElement("div"); qa.className = "qa";
+        const b = document.createElement("b"); b.textContent = st.title;
+        const d = document.createElement("div"); d.textContent = v || (a.completed_at ? "—" : "Not answered yet");
+        qa.append(b, d);
+        if (f) {
+          const l = document.createElement("a"); l.href = "#"; l.textContent = "▶ Watch " + (ans[st.key + "__name"] || "their clip");
+          l.onclick = async (e) => { e.preventDefault(); const { data } = await db.storage.from("mentorship-uploads").createSignedUrl(f, 600); if (data?.signedUrl) window.open(data.signedUrl, "_blank"); };
+          qa.appendChild(l);
+        }
+        el.appendChild(qa);
+      }
+    } else if (a.mentee_response) { const qa = document.createElement("div"); qa.className = "qa"; const b = document.createElement("b"); b.textContent = "Their answer"; const d = document.createElement("div"); d.textContent = a.mentee_response; qa.append(b, d); el.appendChild(qa); }
     if (a.completed_at) {
       const ta = document.createElement("textarea"); ta.placeholder = "Your reply to the mentee"; ta.value = a.mentor_comment || "";
       const btn = document.createElement("button"); btn.className = "btn small"; btn.type = "button"; btn.textContent = a.mentor_comment ? "Update reply" : "Send reply";
