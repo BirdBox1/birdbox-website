@@ -113,3 +113,6 @@ palGo = function (i) {
   if (x[3]) { bkTab = x[3]; bkQ = ""; bkOpen = x[3] + "|" + (x[4] || x[0]); }
   if (x[1] === location.hash.slice(1)) route(); else go(x[1]);
 };
+
+// Topic bank dots: only what is really saved for a topic (no example media).
+madeFor = (bank, topic) => realMediaFor(topic);
