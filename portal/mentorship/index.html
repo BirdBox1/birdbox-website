@@ -120,7 +120,20 @@ function questionsFor(r) {
   for (const k in (r.answers || {})) if (!out.some((q) => q[0] === k)) out.push([k, OLD_LABELS[k] || k, ""]);
   return { title: KIND[r.kind] + (def ? " — " + def.title : ""), qs: out };
 }
-let me = null, isAdmin = false, staff = [], list = [], refl = [], tasks = [], current = null;
+let me = null, isAdmin = false, staff = [], list = [], refl = [], tasks = [], profiles = new Map(), current = null;
+// mentee photo + details come from their trainer directory profile (rpc mentee_profiles)
+const DIR = "https://yvdmazpxtpuvidlcifnq.supabase.co/storage/v1/object/public/directory/";
+const photoOf = (m) => { const p = profiles.get(m.id); return p?.photo_path ? DIR + p.photo_path.split("/").map(encodeURIComponent).join("/") : null; };
+function avatar(m, size) {
+  const n = [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email || "?";
+  const u = photoOf(m);
+  const el = document.createElement("span");
+  el.style.cssText = `display:inline-grid;place-items:center;flex:none;width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;background:#2b2628;color:#4FA8DE;font-weight:800;font-size:${Math.round(size / 2.6)}px;vertical-align:middle`;
+  if (u) { const i = document.createElement("img"); i.src = u; i.alt = ""; i.style.cssText = "width:100%;height:100%;object-fit:cover"; el.appendChild(i); }
+  else el.textContent = n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  el.title = u ? n : n + " has not added a photo yet";
+  return el;
+}
 
 boot();
 async function boot() {
@@ -146,6 +159,8 @@ async function load() {
     db.from("mentorship_assignments").select("*").order("assigned_at"),
   ]);
   tasks = as || [];
+  const { data: ps } = await db.rpc("mentee_profiles");
+  profiles = new Map((ps || []).map((p) => [p.mentorship_id, p]));
   list = (ms || []).filter((x) => isAdmin || x.mentor_id === me.id);
   refl = rs || [];
   renderList();
@@ -163,7 +178,9 @@ function renderList() {
   for (const m of list) {
     const tr = document.createElement("tr"); tr.className = "click";
     const td = (html) => { const x = document.createElement("td"); x.innerHTML = html; tr.appendChild(x); return x; };
-    const a = td("<b></b><br><span class='hint'></span>"); a.querySelector("b").textContent = [m.first_name, m.last_name].filter(Boolean).join(" ") || "—"; a.querySelector("span").textContent = m.email;
+    const a = td("<div style='display:flex;gap:10px;align-items:center'><span></span><div><b></b><br><span class='hint'></span></div></div>");
+    a.querySelector("span").replaceWith(avatar(m, 36));
+    a.querySelector("b").textContent = [m.first_name, m.last_name].filter(Boolean).join(" ") || "—"; a.querySelector(".hint").textContent = m.email + (photoOf(m) ? "" : " · no photo yet");
     td(`<span class="pill ${m.brand}">${m.brand.toUpperCase()}</span> <span class="pill ${m.track === "premium" ? "prem" : "ess"}">${m.track}</span>`);
     td("").textContent = m.mentor_name || "—";
     td("").textContent = weekOf(m) + " / " + m.weeks + (m.cohort ? " · " + m.cohort : "");
@@ -199,7 +216,11 @@ function openDetail(m) {
   if (!m) return;
   current = m;
   const d = $("detail"); d.classList.remove("hidden");
-  $("d-title").textContent = ([m.first_name, m.last_name].filter(Boolean).join(" ") || m.email) + " · " + m.brand.toUpperCase() + " " + m.track;
+  $("d-title").textContent = " " + ([m.first_name, m.last_name].filter(Boolean).join(" ") || m.email) + " · " + m.brand.toUpperCase() + " " + m.track;
+  $("d-title").prepend(avatar(m, 56));
+  const pf = profiles.get(m.id);
+  const sub = [pf?.headline, [pf?.gym_name, pf?.city, pf?.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  if (sub) { const d = document.createElement("div"); d.className = "hint"; d.style.marginTop = "4px"; d.textContent = sub; $("d-title").appendChild(d); }
   $("d-mentor").value = m.mentor_id || ""; $("d-status").value = m.status; $("d-track").value = m.track;
   for (const id of ["d-mentor", "d-status", "d-track", "d-save"]) $(id).disabled = !isAdmin;
   const box = $("d-weeks"); box.innerHTML = "";

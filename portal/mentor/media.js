@@ -15,7 +15,16 @@
 // MEDIA_ROWS / REAL_MENTEES and call mediaPanel()/fillMediaPanel().
 
 const MEDIA_BUCKET = "mentorship-media";
-let MEDIA_ROWS = [], REAL_MENTEES = [], ASSIGNED = [];
+let MEDIA_ROWS = [], REAL_MENTEES = [], ASSIGNED = [], MENTEE_PROFILES = new Map();
+const DIR_PHOTOS = "https://yvdmazpxtpuvidlcifnq.supabase.co/storage/v1/object/public/directory/";
+// a mentee's photo from their trainer directory profile, or their initials
+function menteeAvatar(m, size) {
+  const p = m && MENTEE_PROFILES.get(m.id); const n = menteeName(m) || "?";
+  const u = p?.photo_path ? DIR_PHOTOS + p.photo_path.split("/").map(encodeURIComponent).join("/") : null;
+  const st = `display:inline-grid;place-items:center;flex:none;width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:${Math.round(size / 2.6)}px;vertical-align:middle`;
+  return u ? `<span style="${st}" title="${esc(n)}"><img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`
+           : `<span style="${st}" title="${esc(n)} has not added a photo yet">${esc(n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span>`;
+}
 let assignTo = null; // learn_mentorships.id picked in the Topic bank
 
 async function loadMediaRows() {
@@ -28,6 +37,8 @@ async function loadMediaRows() {
   ]);
   if (m.error || ms.error || as.error) { console.error("mentorship data", m.error || ms.error || as.error); return; }
   MEDIA_ROWS = m.data || []; REAL_MENTEES = ms.data || []; ASSIGNED = as.data || [];
+  const { data: ps } = await db.rpc("mentee_profiles");
+  MENTEE_PROFILES = new Map((ps || []).map((p) => [p.mentorship_id, p]));
   if (assignTo && !REAL_MENTEES.some((x) => x.id === assignTo)) assignTo = null;
   if (!assignTo && REAL_MENTEES.length === 1) assignTo = REAL_MENTEES[0].id;
   if ((location.hash || "").startsWith("#topics")) route();
@@ -53,7 +64,7 @@ function mediaPanel(topic) {
   const who = REAL_MENTEES.find((m) => m.id === assignTo);
   const has = (mediaId) => who && given.some((a) => a.mentorship_id === who.id && a.media_id === mediaId);
   return `<div id="mm-panel" style="grid-column:1/-1;margin-top:10px;display:grid;gap:12px">
-    <div class="row wrap" style="gap:8px;align-items:center"><span class="small muted">Assign to</span>${menteePicker("mm-who", 'style="width:auto"')}
+    <div class="row wrap" style="gap:8px;align-items:center"><span class="small muted">Assign to</span>${who ? menteeAvatar(who, 32) : ""}${menteePicker("mm-who", 'style="width:auto"')}
       ${REAL_MENTEES.length ? "" : '<span class="small muted">No active mentees yet. Add them on the Mentorship page.</span>'}</div>
 
     <div><div class="small muted" style="margin-bottom:6px"><b>Audio</b></div>
@@ -76,8 +87,8 @@ function mediaPanel(topic) {
 
     ${given.length ? `<div><div class="small muted" style="margin-bottom:6px"><b>Assigned on this topic</b></div>
       ${given.map((a) => { const m = REAL_MENTEES.find((x) => x.id === a.mentorship_id);
-        return `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--rule2)"><b>${esc(menteeName(m) || "Former mentee")}</b> · ${esc(a.kind === "Podcast" ? "Audio" : a.kind)}: ${esc(a.title)} ·
-          ${a.completed_at ? `<span style="color:var(--good)">Done ${new Date(a.completed_at).toLocaleDateString("en-GB")}</span>` : `<span class="muted">Assigned ${new Date(a.assigned_at).toLocaleDateString("en-GB")}, not done yet</span>`}</div>`; }).join("")}</div>` : ""}
+        return `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--rule2);display:flex;gap:8px;align-items:center">${menteeAvatar(m, 22)}<span><b>${esc(menteeName(m) || "Former mentee")}</b> · ${esc(a.kind === "Podcast" ? "Audio" : a.kind)}: ${esc(a.title)} ·
+          ${a.completed_at ? `<span style="color:var(--good)">Done ${new Date(a.completed_at).toLocaleDateString("en-GB")}</span>` : `<span class="muted">Assigned ${new Date(a.assigned_at).toLocaleDateString("en-GB")}, not done yet</span>`}</span></div>`; }).join("")}</div>` : ""}
     <div class="small" id="mm-msg"></div></div>`;
 }
 
