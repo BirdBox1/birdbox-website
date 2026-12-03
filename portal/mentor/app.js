@@ -258,13 +258,14 @@ ROUTES.topics = (el) => {
         <select class="in" id="g-who">${ms.map(m=>`<option value="${m.id}" ${m.id===pickFor?"selected":""}>${esc(m.name)}</option>`).join("")}</select>
         <select class="in" id="g-media">${MEDIA.map(x=>`<option ${made.includes(x)?"":"disabled"}>${x}${made.includes(x)?"":" · not made"}</option>`).join("")}</select>
         <input class="in" id="g-focus" placeholder="Focus for this week">
-        <div class="row"><button class="btn pri" id="g-now">Give now</button><button class="btn" id="g-next">Up next</button></div></div>`:""}</div>`}).join("")||'<div class="empty">No topics match.</div>'}</div></div>`;
+        <div class="row"><button class="btn pri" id="g-now">Give now</button><button class="btn" id="g-next">Up next</button></div></div>${mediaPanel(r[0])}`:""}</div>`}).join("")||'<div class="empty">No topics match.</div>'}</div></div>`;
   const qi=$("bkq"); qi.oninput=()=>{bkQ=qi.value;const p=qi.selectionStart;route();const n=$("bkq");n.focus();n.setSelectionRange(p,p)};
   if(bkOpen){ const topic=bkOpen.split("|")[1];
     const add=(status)=>{const m=menteeById($("g-who").value);const media=$("g-media").value;const f=$("g-focus").value.trim();if(!f){toast("Add the focus for this week");return}
       if(status==="now")m.path.forEach(p=>{if(p.status==="now")p.status="done"});
       m.path.push({bank:bkTab,topic,media,focus:f,status,date:status==="now"?TODAY_LABEL.slice(4):""});bkOpen=null;route();toast(status==="now"?`Given to ${m.name.split(" ")[0]}. They've been told.`:`Added to ${m.name.split(" ")[0]}'s Up next`)};
-    $("g-now").onclick=()=>add("now"); $("g-next").onclick=()=>add("next"); }
+    $("g-now").onclick=()=>add("now"); $("g-next").onclick=()=>add("next");
+    fillMediaPanel(topic); }
 };
 
 // ---------------- ADMIN ----------------
