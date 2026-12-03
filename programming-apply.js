@@ -154,6 +154,20 @@ export function mountApplyForm(box, opts = {}) {
   });
 }
 
+// "From €99 a month" in the visitor's own currency, on a page that has a
+// place for it (the TCC one-to-one page; Nathan, 3 Dec 2026)
+const fromBox = document.querySelector("[data-o2o-from]");
+if (fromBox) {
+  fetch("/.netlify/functions/programming-shop").then((r) => r.json()).then((shop) => {
+    const t = (shop.courses || []).flatMap((c) => c.one_to_one || []).find((x) => x.from != null);
+    if (!t) return;
+    const price = new Intl.NumberFormat("en-IE", { style: "currency", currency: String(t.currency).toUpperCase(),
+      minimumFractionDigits: t.from % 100 ? 2 : 0 }).format(t.from / 100);
+    fromBox.innerHTML = `<b>From ${esc(price)}</b> per month, VAT included. Your coach sets your price after your call.`;
+    fromBox.hidden = false;
+  }).catch(() => { /* the page reads fine without it */ });
+}
+
 // the programming pages: fill their Apply box
 const section = document.getElementById("apply");
 const pageBox = section && section.querySelector("[data-apply-form]");
