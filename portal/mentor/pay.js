@@ -3,8 +3,10 @@
 // Mentor pay, monthly (Nathan, 25 Nov 2026). Example data for now.
 // - Mentees pay €150 for the intro call, then every 4 weeks: €280 with a
 //   staff mentor, €340 with Nathan (€85 a week).
-// - Staff mentors get 70% of what's left after VAT and Stripe fees on the
-//   4-weekly payments, and 50% on the intro call.
+// - Staff mentors (freelancers) get 60% OF THE GROSS on the 4-weekly payments
+//   (what the mentee pays, VAT included: Nathan 3 Dec 2026). BirdBox pays VAT,
+//   Stripe and call costs out of the rest. The intro call is still split 50/50
+//   of what's left after VAT and Stripe.
 // - Nathan's mentees: no split at all. It is all mentorship profit (he is
 //   paid through salary/drawings).
 // - Staff are paid monthly, so pay is shown per calendar month.
@@ -13,7 +15,7 @@
 const PAY = {
   VAT: 0.23,                       // Irish VAT, to confirm with Kristine
   intro: 150, staff4wk: 280, nathan4wk: 340,
-  shareCycle: 0.70, shareIntro: 0.50,
+  shareCycle: 0.60, shareIntro: 0.50,   // cycle: share of the GROSS; intro: share of what's left
 };
 const NOMONTH = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const TODAY_ISO = "2026-11-23";
@@ -36,14 +38,15 @@ function payments() {
   for (const m of MENTEES) {
     if (!m.mentor || m.stage === "paid") continue;
     const start = isoFromJoined(m.joined), own = m.mentor === "nathan";
-    out.push({ date: start, mentee: m, mentor: m.mentor, what: "Intro call", gross: PAY.intro, sub: false, share: own ? 0 : PAY.shareIntro });
+    out.push({ date: start, mentee: m, mentor: m.mentor, what: "Intro call", gross: PAY.intro, sub: false, share: own ? 0 : PAY.shareIntro, ofGross: false });
     if (m.stage === "assigned" || m.stage === "booked") continue; // offer not taken up yet
     for (let d = addD(start, 7); d <= TODAY_ISO; d = addD(d, 28)) {
       if (m.pay === "failed" && addD(d, 28) > TODAY_ISO) { out.push({ date: d, mentee: m, mentor: m.mentor, what: "4 weeks · failed, Stripe retrying", gross: 0, sub: true, share: 0, failed: true }); break; }
-      out.push({ date: d, mentee: m, mentor: m.mentor, what: "4 weeks", gross: own ? PAY.nathan4wk : PAY.staff4wk, sub: true, share: own ? 0 : PAY.shareCycle });
+      out.push({ date: d, mentee: m, mentor: m.mentor, what: "4 weeks", gross: own ? PAY.nathan4wk : PAY.staff4wk, sub: true, share: own ? 0 : PAY.shareCycle, ofGross: true });
     }
   }
-  return out.map((p) => { const net = p.gross ? netOf(p.gross, p.sub) : 0; const pay = r2(net * p.share); return { ...p, net: r2(net), pay, profit: r2(net - pay) }; })
+  // 4-weekly: the mentor's share is of the gross; intro call: of what's left after VAT and fees
+  return out.map((p) => { const net = p.gross ? netOf(p.gross, p.sub) : 0; const pay = r2((p.ofGross ? p.gross : net) * p.share); return { ...p, net: r2(net), pay, profit: r2(net - pay) }; })
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 const monthOf = (iso) => iso.slice(0, 7);
@@ -63,10 +66,10 @@ ROUTES["my-pay"] = (el) => {
   const own = ME === "nathan";
   const total = rows.reduce((n, p) => n + p.pay, 0);
   el.innerHTML = `<div class="page">
-    <div class="ph"><div><h1>My pay</h1><p>${own ? "Your mentees' payments go straight into mentorship profit. You're paid through salary and drawings, so there's no mentor share here." : "Paid with your monthly staff pay. 70% of what's left after VAT and fees on each 4-weekly payment, and 50% on intro calls."}</p></div>${monthPicker(all)}</div>
+    <div class="ph"><div><h1>My pay</h1><p>${own ? "Your mentees' payments go straight into mentorship profit. You're paid through salary and drawings, so there's no mentor share here." : "Paid monthly, on your invoice. 60% of what your mentee pays on each 4-weekly payment, and 50% of what's left after VAT and fees on intro calls."}</p></div>${monthPicker(all)}</div>
     ${own ? "" : `<div class="grid g3" style="margin-bottom:16px"><div class="card tile"><b>${eur(total)}</b><span>Your pay for ${monthLabel(payMonth)}</span></div><div class="card tile"><b>${new Set(rows.map((p) => p.mentee.id)).size}</b><span>Mentees who paid this month</span></div><div class="card tile"><b>${eur(all.filter((p) => monthOf(p.date) < payMonth).reduce((n, p) => n + p.pay, 0))}</b><span>Earlier months</span></div></div>`}
     <div class="card">${rows.length ? `<table><thead><tr><th>Date</th><th>Mentee</th><th>Payment</th><th>Paid</th><th>After VAT + fees</th><th>${own ? "Mentorship profit" : "Your share"}</th></tr></thead><tbody>
-      ${rows.map((p) => `<tr><td>${p.date.slice(8)} ${monthLabel(monthOf(p.date)).slice(0, 3)}</td><td><b>${esc(p.mentee.name)}</b></td><td class="small">${esc(p.what)}</td><td>${p.failed ? "—" : eur(p.gross)}</td><td>${p.failed ? "—" : eur(p.net)}</td><td><b>${p.failed ? "—" : own ? eur(p.profit) : eur(p.pay) + ` <span class="small muted">(${Math.round(p.share * 100)}%)</span>`}</b></td></tr>`).join("")}
+      ${rows.map((p) => `<tr><td>${p.date.slice(8)} ${monthLabel(monthOf(p.date)).slice(0, 3)}</td><td><b>${esc(p.mentee.name)}</b></td><td class="small">${esc(p.what)}</td><td>${p.failed ? "—" : eur(p.gross)}</td><td>${p.failed ? "—" : eur(p.net)}</td><td><b>${p.failed ? "—" : own ? eur(p.profit) : eur(p.pay) + ` <span class="small muted">(${Math.round(p.share * 100)}% of ${p.ofGross ? "paid" : "what's left"})</span>`}</b></td></tr>`).join("")}
       <tr><td colspan="5" style="text-align:right"><b>${own ? "Mentorship profit" : "Total for " + monthLabel(payMonth)}</b></td><td><b>${eur(own ? rows.reduce((n, p) => n + p.profit, 0) : total)}</b></td></tr></tbody></table>` : `<div class="empty">No payments in ${monthLabel(payMonth)}.</div>`}</div>
     <p class="small muted">Example data. VAT at 23% (to confirm with the accountant). Stripe fees: 1.5% + €0.25 per payment, plus 0.7% on subscriptions.</p></div>`;
 };
@@ -81,5 +84,5 @@ ROUTES["a-payouts"] = (el) => {
     <div class="card"><table><thead><tr><th>Mentor</th><th>Mentees who paid</th><th>Paid</th><th>After VAT + fees</th><th>Mentor pay</th><th>Mentorship profit</th></tr></thead><tbody>
     ${Object.entries(by).map(([k, b]) => `<tr><td><b>${esc(MENTORS[k].name)}</b></td><td class="small">${[...b.n].join(", ")}</td><td>${eur(b.gross)}</td><td>${eur(b.net)}</td><td>${k === "nathan" ? '<span class="muted">none: all profit</span>' : `<b>${eur(b.pay)}</b>`}</td><td>${eur(b.profit)}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No payments in ${monthLabel(payMonth)}.</td></tr>`}
     <tr><td colspan="2"><b>Total</b></td><td><b>${eur(T.gross)}</b></td><td><b>${eur(T.net)}</b></td><td><b>${eur(T.pay)}</b></td><td><b>${eur(T.profit)}</b></td></tr></tbody></table></div>
-    <p class="small muted">Example data. Intro call €150 split 50/50; 4-weekly €280 (staff) split 70/30; €340 with Nathan, no split. VAT 23% to confirm with the accountant.</p></div>`;
+    <p class="small muted">Example data. 4-weekly €280 (staff): mentor 60% of the €280 (€168), BirdBox pays VAT, Stripe and call costs from the rest. Intro call €150: 50/50 of what's left after VAT and fees. €340 with Nathan: no split. VAT shown at Irish 23%; it follows the mentee's country.</p></div>`;
 };

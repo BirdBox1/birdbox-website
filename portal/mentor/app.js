@@ -291,9 +291,9 @@ ROUTES["a-mentors"] = (el) => {
 };
 ROUTES["a-payouts"] = (el) => {
   const rows=Object.entries(MENTORS).map(([k,v])=>{const ms=MENTEES.filter(m=>m.mentor===k);const g=ms.reduce((n,m)=>n+PRICE[m.brand].gross,0),nt=ms.reduce((n,m)=>n+PRICE[m.brand].net,0);return {v,ms,g,nt}}).filter(r=>r.ms.length);
-  el.innerHTML = `<div class="page">${adminHead("Payouts","Per 4-week cycle. Mentor gets 70% of what's left after VAT and Stripe fees.",`<button class="btn" onclick="toast('CSV downloaded (test)')">⤓ Export CSV</button>`)}
-    <div class="card"><table><thead><tr><th>Mentor</th><th>Mentees</th><th>Paid by mentees</th><th>After VAT + fees</th><th>Mentor 70%</th><th>BirdBox 30%</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td><b>${esc(r.v.name)}</b></td><td class="small">${r.ms.map(m=>esc(m.name.split(" ")[0])+" ("+m.brand.toUpperCase()+")").join(", ")}</td><td>€${r.g.toFixed(2)}</td><td>€${r.nt.toFixed(2)}</td><td><b>€${(r.nt*.7).toFixed(2)}</b></td><td>€${(r.nt*.3).toFixed(2)}</td></tr>`).join("")}
+  el.innerHTML = `<div class="page">${adminHead("Payouts","Per 4-week cycle. Mentor gets 60% of what the mentee pays.",`<button class="btn" onclick="toast('CSV downloaded (test)')">⤓ Export CSV</button>`)}
+    <div class="card"><table><thead><tr><th>Mentor</th><th>Mentees</th><th>Paid by mentees</th><th>After VAT + fees</th><th>Mentor 60% of paid</th><th>BirdBox</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td><b>${esc(r.v.name)}</b></td><td class="small">${r.ms.map(m=>esc(m.name.split(" ")[0])+" ("+m.brand.toUpperCase()+")").join(", ")}</td><td>€${r.g.toFixed(2)}</td><td>€${r.nt.toFixed(2)}</td><td><b>€${(r.g*.6).toFixed(2)}</b></td><td>€${(r.nt-r.g*.6).toFixed(2)}</td></tr>`).join("")}
     </tbody></table></div></div>`;
 };
 ROUTES["a-content"] = (el) => {
