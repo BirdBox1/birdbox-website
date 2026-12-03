@@ -8,8 +8,10 @@
 // mentor's: "BirdBox Mentorship with Nathan Bird" and the card drawn by
 // mentorship-card.js. The page itself picks the mentor for the person.
 //
-// Everyone else, and any address without a mentor code we know, gets the
-// page untouched.
+// For everyone, the mentor is also written into the page ("You are applying
+// to work with Nathan Bird…"), so it shows and is chosen without waiting for
+// the page's script (3 Dec 2026). Any address without a mentor code we know
+// gets the page untouched.
 
 import { MENTOR_TEAM } from "../../portal/mentor/mentor-team.js";
 
@@ -18,8 +20,6 @@ const ROBOTS = /bot\b|facebookexternalhit|facebot|whatsapp|telegram|slack|discor
 
 export default async (request, context) => {
   const ua = request.headers.get("user-agent") || "";
-  if (!ROBOTS.test(ua)) return context.next();
-
   const url = new URL(request.url);
   const code = (url.searchParams.get("coach") || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 40);
   const mentor = code && MENTOR_TEAM.find((m) => m.code === code);
@@ -37,6 +37,11 @@ export default async (request, context) => {
   const link = `${SITE}/mentorship/apply/?coach=${code}`;
 
   let html = await res.text();
+  html = html.replace(/<div class="withmentor hidden" id="linked" data-id="">[\s\S]*?<\/div>/, () =>
+    `<div class="withmentor" id="linked" data-id="${esc(mentor.id)}"><img id="lkimg" alt="" width="72" height="72" src="/birdbox-team/${esc(mentor.photo)}.jpeg">` +
+    `<p>You are applying to work with <b id="lkname">${esc(mentor.name)}</b>, who will be your mentor.</p></div>`);
+  if (!ROBOTS.test(ua)) return send(html, res);
+
   // take out the page's own preview tags, then add the mentor's
   html = html.replace(/<meta\s+(?:property|name)="(?:og:[^"]+|twitter:[^"]+|description)"[^>]*>\s*/gi, "");
   html = html.replace(/<title>[\s\S]*?<\/title>\s*/, "");
@@ -56,10 +61,14 @@ export default async (request, context) => {
     `<meta property="og:image:height" content="630">`,
     `<meta name="twitter:card" content="summary_large_image">`,
   ].join("\n"));
+  return send(html, res);
+};
+
+function send(html, res) {
   const headers = new Headers(res.headers);
   headers.delete("content-length");
   return new Response(html, { status: res.status, headers });
-};
+}
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
