@@ -83,6 +83,49 @@
   .me .todo-list{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px}
   .me .todo-list p{margin:0 0 10px;font-size:14px;line-height:1.55}
   .me .todo-list ul{margin:0 0 14px;padding-left:18px;font-size:14px;color:var(--muted)}
+  /* the mentorship journal: warm paper cards, unlike the course portfolio */
+  .jr{background:#F7F3EE;color:#1d1a19;border-radius:16px;padding:22px;margin-bottom:16px}
+  .jr.marked::after{background-image:var(--wmd);opacity:.05;border-radius:16px}
+  .jr-hd{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+  .jr-av{width:44px;height:44px;border-radius:50%;background:#2f7fd0;color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none;overflow:hidden}
+  .jr-av img{width:100%;height:100%;object-fit:cover}
+  .jr-av.sm{width:30px;height:30px;font-size:12px}
+  .jr-hd b{font-size:14px} .jr-hd small{display:block;font-size:12px;color:#7a716c}
+  .jr-note{background:#fff;border:1px solid #ebe3da;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55;margin-bottom:16px;white-space:pre-wrap}
+  .jr-tt{font-size:21px;font-weight:700;margin:0 0 2px;letter-spacing:-.01em}
+  .jr-sub{font-size:12px;color:#2f7fd0;font-weight:600;margin:0 0 14px}
+  .jr-intro{font-size:15px;line-height:1.6;color:#4a423e;margin:0 0 18px;white-space:pre-wrap}
+  .jr .pl{background:#fff;border-color:#e2d9ce;margin-bottom:18px}
+  .jr .pl .times,.jr .pl .heard{color:#7a716c}
+  .jr .pl .tools button{color:#1d1a19;border-color:#e2d9ce;background:#fff;border-radius:16px}
+  .jr .pl input[type=range]{background:linear-gradient(to right,#2f7fd0 var(--p,0%),#e2d9ce var(--p,0%))}
+  .jr-path{position:relative;padding-left:34px}
+  .jr-path:before{content:"";position:absolute;left:12px;top:6px;bottom:10px;width:2px;background:#e2d9ce}
+  .jr-s{position:relative;margin-bottom:18px}
+  .jr-dot{position:absolute;left:-34px;top:0;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #cfc4b7;display:grid;place-items:center;font-size:12px;font-weight:700;color:#7a716c}
+  .jr-s.ok .jr-dot{background:#3fae75;border-color:#3fae75;color:#fff}
+  .jr-s b{display:block;font-size:15px;margin-bottom:3px}
+  .jr-s p{font-size:14px;color:#6d645f;margin:0 0 8px;line-height:1.5;white-space:pre-wrap}
+  .jr-ans{width:100%;min-height:64px;font:inherit;font-size:15px;line-height:1.5;background:#fff;color:#1d1a19;border:1px solid #e2d9ce;border-radius:10px;padding:10px 12px;resize:vertical}
+  .jr-ans:focus{outline:none;border-color:#2f7fd0;box-shadow:0 0 0 3px rgba(47,127,208,.15)}
+  .jr-clip{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px}
+  .jr-up{display:inline-block;font-size:13px;font-weight:600;color:#2f7fd0;border:1px solid #c9dbf0;border-radius:20px;padding:7px 13px;background:#fff;cursor:pointer}
+  .jr-link{font:inherit;font-size:13px;background:none;border:0;color:#2f7fd0;cursor:pointer;text-decoration:underline}
+  .jr-ft{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px}
+  .jr-send{font:inherit;font-size:15px;font-weight:600;background:#2f7fd0;color:#fff;border:0;border-radius:22px;padding:12px 20px;cursor:pointer}
+  .jr-send:hover{background:#2569b0} .jr-send[disabled]{opacity:.6}
+  .jr-send.ready{background:#3fae75;box-shadow:0 0 0 4px rgba(63,174,117,.25)}
+  .jr-dr{font-size:12px;color:#7a716c}
+  .jr .msg.err{color:#c0392b} .jr .msg.ok{color:#2e8b57}
+  .jr-done{padding:0}
+  .jr-done summary{list-style:none;display:flex;gap:12px;align-items:center;padding:16px 20px;cursor:pointer}
+  .jr-done summary::-webkit-details-marker{display:none}
+  .jr-done summary b{display:block;font-size:15px} .jr-done summary small{font-size:12px;color:#7a716c}
+  .jr-tick{width:28px;height:28px;border-radius:50%;background:#3fae75;color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+  .jr-body{padding:0 20px 20px 60px}
+  .jr-qa{margin-bottom:12px} .jr-qa b{display:block;font-size:13px;color:#7a716c;margin-bottom:2px} .jr-qa div{font-size:15px;line-height:1.55;white-space:pre-wrap}
+  .jr-rep{display:flex;gap:10px;align-items:flex-start;margin-top:14px}
+  .jr-bub{background:#e8f1fb;border-radius:14px 14px 14px 4px;padding:10px 13px;font-size:14px;line-height:1.55;white-space:pre-wrap}
   .locked-note{border:1px dashed var(--line);padding:16px;color:var(--muted);font-size:14px;margin-bottom:16px}
   /* BirdBox audio player: no browser controls, so no download menu */
   .pl{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:linear-gradient(135deg,#1b2a36,#14100F 70%);border:1px solid #23394a;padding:16px;margin:6px 0 4px}
@@ -168,6 +211,7 @@ const db = createClient("https://yvdmazpxtpuvidlcifnq.supabase.co", "sb_publisha
 const $ = (id) => document.getElementById(id);
 
 import { WEEKS } from "/learn/mentorship/weeks.js";
+import { MENTOR_TEAM } from "/portal/mentor/mentor-team.js";
 const KIND = { start: "Start of the week", end: "End of the week" };
 
 let m = null, refl = new Map(), media = new Map(), tasks = [], me = null;
@@ -188,6 +232,7 @@ async function boot() {
   }
   m = data[0];
   document.documentElement.style.setProperty("--wm", watermark(session.user.email));
+  document.documentElement.style.setProperty("--wmd", watermark(session.user.email, "#000000"));
   const { data: r } = await db.from("learn_mentor_reflections").select("*").eq("mentorship_id", m.id);
   for (const x of r || []) refl.set(x.week + ":" + x.kind, x);
   // what your mentor has assigned you, and the audio that goes with it
@@ -250,43 +295,6 @@ function renderMe() {
     t.innerHTML = '<p><b>Complete your profile to unlock your mentorship work.</b> Your mentor uses your photo and details to get to know you. It is the same profile as your Trainer Directory listing, so you only fill it in once.</p><ul></ul><a class="btn" href="/learn/directory/">Complete my profile</a>';
     for (const x of miss) { const li = document.createElement("li"); li.textContent = x; t.querySelector("ul").appendChild(li); }
     box.appendChild(t);
-  }
-}
-
-function renderTasks() {
-  const open = tasks.filter((t) => !t.completed_at), done = tasks.filter((t) => t.completed_at);
-  const todo = $("todo"); todo.innerHTML = "";
-  if (open.length && missing().length) {
-    const n = document.createElement("div"); n.className = "locked-note";
-    n.textContent = `You have ${open.length} piece${open.length > 1 ? "s" : ""} of work waiting. Complete your profile above to open ${open.length > 1 ? "them" : "it"}.`;
-    todo.appendChild(n);
-  } else if (open.length) {
-    const h = document.createElement("p"); h.className = "kicker"; h.textContent = "Assigned to you";
-    todo.append(h, ...open.map(assigned));
-    const fine = document.createElement("p"); fine.className = "soon"; fine.style.fontSize = "12px";
-    fine.textContent = "Mentorship content is for your own development only. Please don't download, record, copy, share or republish it, or use it to teach others, without written permission from BirdBox Coaching.";
-    todo.appendChild(fine);
-    todo.lastChild.style.marginBottom = "28px";
-  }
-  const pf = $("portfolio"); pf.innerHTML = "";
-  if (done.length) {
-    const panel = document.createElement("div"); panel.className = "panel done-list marked";
-    const h = document.createElement("p"); h.className = "kicker"; h.textContent = "My activity portfolio · " + done.length + " done";
-    panel.appendChild(h);
-    for (const t of done.slice().reverse()) {
-      const it = document.createElement("div"); it.className = "item";
-      const tick = document.createElement("span"); tick.className = "tick"; tick.textContent = "✓";
-      const body = document.createElement("div");
-      const b = document.createElement("b"); b.textContent = t.title;
-      const meta = document.createElement("div"); meta.className = "meta";
-      meta.textContent = kindLabel(t.kind) + " · " + t.topic + " · done " + new Date(t.completed_at).toLocaleDateString("en-GB");
-      body.append(b, meta);
-      it.append(tick, body);
-      if (t.mentee_response) { const n = document.createElement("div"); n.className = "note"; n.textContent = t.mentee_response; it.appendChild(n); }
-      if (t.mentor_comment) { const c = document.createElement("div"); c.className = "comment"; c.style.gridColumn = "2"; c.innerHTML = "<b></b>"; c.querySelector("b").textContent = "From " + (m.mentor_name || "your mentor"); c.appendChild(document.createTextNode(t.mentor_comment)); it.appendChild(c); }
-      panel.appendChild(it);
-    }
-    pf.appendChild(panel);
   }
 }
 
@@ -365,39 +373,180 @@ function player(x, key) {
 }
 
 // "name · email" repeated faintly across assigned work and the portfolio.
-function watermark(email) {
+function watermark(email, colour = "#ffffff") {
   const t = String(email || "").replace(/[<>&"']/g, "");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="160"><text x="10" y="90" transform="rotate(-18 180 80)" font-family="Arial" font-size="15" fill="#ffffff">${t} · BirdBox Mentorship</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="160"><text x="10" y="90" transform="rotate(-18 180 80)" font-family="Arial" font-size="15" fill="${colour}">${t} · BirdBox Mentorship</text></svg>`;
   return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
 }
 
+// The mentorship journal (Nathan, 3 Dec 2026): assigned work and the
+// activity portfolio look like a coaching journal shared with your mentor,
+// deliberately unlike the course portfolio. Warm paper cards, the mentor's
+// photo and note at the top, steps as a path that ticks off, "Send to <mentor>".
+function renderTasks() {
+  const open = tasks.filter((t) => !t.completed_at), done = tasks.filter((t) => t.completed_at);
+  const todo = $("todo"); todo.innerHTML = "";
+  if (open.length && missing().length) {
+    const n = document.createElement("div"); n.className = "locked-note";
+    n.textContent = `You have ${open.length} piece${open.length > 1 ? "s" : ""} of work waiting. Complete your profile above to open ${open.length > 1 ? "them" : "it"}.`;
+    todo.appendChild(n);
+  } else if (open.length) {
+    const h = document.createElement("p"); h.className = "kicker"; h.textContent = "From your mentor";
+    todo.append(h, ...open.map(assigned));
+    const fine = document.createElement("p"); fine.className = "soon"; fine.style.fontSize = "12px"; fine.style.marginBottom = "28px";
+    fine.textContent = "Mentorship content is for your own development only. Please don't download, record, copy, share or republish it, or use it to teach others, without written permission from BirdBox Coaching.";
+    todo.appendChild(fine);
+  }
+  const pf = $("portfolio"); pf.innerHTML = "";
+  if (done.length) {
+    const h = document.createElement("p"); h.className = "kicker"; h.textContent = "My mentorship journal · " + done.length + " done";
+    pf.appendChild(h);
+    for (const t of done.slice().reverse()) pf.appendChild(doneCard(t));
+  }
+}
+
+// who set it: the mentor's photo from the team page, or initials
+function setter(t) {
+  const who = MENTOR_TEAM.find((x) => x.id === t.assigned_by) || MENTOR_TEAM.find((x) => x.id === m.mentor_id);
+  const name = who?.name || m.mentor_name || "Your mentor";
+  const el = document.createElement("div"); el.className = "jr-hd";
+  const av = document.createElement("span"); av.className = "jr-av";
+  if (who?.photo) { const i = document.createElement("img"); i.src = `/birdbox-team/${who.photo}.jpeg`; i.alt = ""; av.appendChild(i); }
+  else av.textContent = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const tx = document.createElement("div");
+  const b = document.createElement("b"); b.textContent = name;
+  const s = document.createElement("small"); s.textContent = "Your mentor · set " + new Date(t.assigned_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  tx.append(b, s); el.append(av, tx);
+  return { el, name, first: name.split(" ")[0] };
+}
+
+// The steps of a piece of work: saved steps, or one step for older/simple tasks.
+const stepsOf = (t) => Array.isArray(t.steps) && t.steps.length ? t.steps
+  : t.kind === "Podcast" ? [{ key: "notes", title: "What will you take into your coaching?", prompt: "A few lines for your mentor. Optional.", optional: true }]
+  : [{ key: "answer", title: t.title, prompt: t.instructions || "" }];
+const answerOf = (t, k) => (t.answers || {})[k] ?? (k === "notes" || k === "answer" ? t.mentee_response || "" : "");
+
 function assigned(t) {
-  const el = document.createElement("div"); el.className = "listen marked"; el.style.marginBottom = "10px";
-  const k = document.createElement("p"); k.className = "st"; k.textContent = kindLabel(t.kind) + " · " + t.topic;
-  const h = document.createElement("h3"); h.textContent = t.title;
-  el.append(k, h);
+  const el = document.createElement("div"); el.className = "jr marked";
+  const who = setter(t); el.appendChild(who.el);
+  if (t.mentor_note) { const n = document.createElement("div"); n.className = "jr-note"; n.textContent = t.mentor_note; el.appendChild(n); }
+  const tt = document.createElement("p"); tt.className = "jr-tt"; tt.textContent = t.title;
+  const sub = document.createElement("p"); sub.className = "jr-sub";
   const prev = t.follows_id && tasks.find((x) => x.id === t.follows_id);
-  if (prev) { const a = document.createElement("p"); a.className = "after"; a.textContent = "Follows on from: " + prev.title; el.appendChild(a); }
-  if (t.instructions) { const i = document.createElement("p"); i.className = "ins"; i.textContent = t.instructions; el.appendChild(i); }
+  sub.textContent = (t.kind === "Podcast" ? "Listen · " : kindLabel(t.kind) + " · ") + t.topic + (prev ? "  ·  After: " + prev.title : "");
+  el.append(tt, sub);
+  if (t.instructions && Array.isArray(t.steps) && t.steps.length) { const i = document.createElement("p"); i.className = "jr-intro"; i.textContent = t.instructions; el.appendChild(i); }
   const x = t.media_id && media.get(t.media_id);
   if (x) el.appendChild(player(x, "bb-listen:" + t.id));
-  const ta = document.createElement("textarea");
-  ta.placeholder = t.kind === "Podcast" ? "Your notes: what will you take into your coaching? (optional)" : "Your answer or notes for your mentor";
-  ta.value = t.mentee_response || "";
-  const r = document.createElement("div"); r.className = "row";
-  const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "Mark as done";
+
+  const answers = { ...(t.answers || {}) };
+  const steps = stepsOf(t);
+  for (const st of steps) if (answers[st.key] == null) answers[st.key] = answerOf(t, st.key);
+  const path = document.createElement("div"); path.className = "jr-path";
+  const dots = [];
+  let timer = null;
+  const status = document.createElement("span"); status.className = "jr-dr";
+  const save = () => { clearTimeout(timer); timer = setTimeout(async () => {
+    status.textContent = "Saving…";
+    const { error } = await db.from("mentorship_assignments").update({ answers }).eq("id", t.id);
+    status.textContent = error ? "Couldn't save: " + error.message : "Saved as you type"; if (!error) t.answers = { ...answers };
+  }, 900); };
+  const filled = (st) => String(answers[st.key] || "").trim() || answers[st.key + "__file"];
+  const tick = () => steps.forEach((st, i) => { const ok = filled(st); dots[i].parentElement.classList.toggle("ok", !!ok); dots[i].textContent = ok ? "✓" : String(i + 1); });
+  steps.forEach((st, i) => {
+    const s = document.createElement("div"); s.className = "jr-s";
+    const d = document.createElement("span"); d.className = "jr-dot"; dots.push(d);
+    const b = document.createElement("b"); b.textContent = st.title;
+    s.append(d, b);
+    if (st.prompt) { const p = document.createElement("p"); p.textContent = st.prompt; s.appendChild(p); }
+    const ta = document.createElement("textarea"); ta.className = "jr-ans"; ta.placeholder = "Write it here…"; ta.value = answers[st.key] || "";
+    ta.oninput = () => { answers[st.key] = ta.value; tick(); save(); };
+    s.appendChild(ta);
+    if (st.upload) s.appendChild(clip(t, st, answers, () => { tick(); save(); }));
+    path.appendChild(s);
+  });
+  el.appendChild(path); tick();
+
+  const ft = document.createElement("div"); ft.className = "jr-ft";
+  const send = document.createElement("button"); send.type = "button"; send.className = "jr-send"; send.textContent = "Send to " + who.first;
   const msg = document.createElement("span"); msg.className = "msg";
-  b.onclick = async () => {
-    if (t.kind !== "Podcast" && !ta.value.trim()) { msg.className = "msg err"; msg.textContent = "Add your answer first."; return; }
-    b.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
-    const { data, error } = await db.from("mentorship_assignments").update({ completed_at: new Date().toISOString(), mentee_response: ta.value.trim() || null }).eq("id", t.id).select("*").single();
-    b.disabled = false;
+  status.textContent = "Saved as you type";
+  send.onclick = async () => {
+    const empty = steps.filter((st) => !st.optional && !filled(st));
+    if (empty.length) { msg.className = "msg err"; msg.textContent = "Finish step " + (steps.indexOf(empty[0]) + 1) + " first."; return; }
+    clearTimeout(timer); send.disabled = true; msg.className = "msg"; msg.textContent = "Sending…";
+    const summary = steps.map((st) => (steps.length > 1 ? st.title + ": " : "") + (answers[st.key] || "").trim()).filter((s) => s.replace(/^[^:]*:\s*$/, "")).join("\n\n");
+    const { data, error } = await db.from("mentorship_assignments").update({ answers, completed_at: new Date().toISOString(), mentee_response: summary || null }).eq("id", t.id).select("*").single();
+    send.disabled = false;
     if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
     Object.assign(t, data); renderTasks();
   };
-  r.append(b, msg); el.append(ta, r);
-  el.addEventListener("listened", () => { b.classList.add("ready"); msg.className = "msg ok"; msg.textContent = "Nice, you've listened. Add your notes and mark it done."; });
+  ft.append(send, status, msg); el.appendChild(ft);
+  el.addEventListener("listened", () => { send.classList.add("ready"); msg.className = "msg ok"; msg.textContent = "Nice, you've listened. Add a note if you like and send it."; });
   return el;
+}
+
+// A class clip for a step: uploads straight to private storage in their folder.
+function clip(t, st, answers, changed) {
+  const box = document.createElement("div"); box.className = "jr-clip";
+  const draw = () => {
+    box.innerHTML = "";
+    const path = answers[st.key + "__file"];
+    if (path) {
+      const n = document.createElement("span"); n.textContent = "🎬 " + (answers[st.key + "__name"] || "Your clip") + " added";
+      const rm = document.createElement("button"); rm.type = "button"; rm.className = "jr-link"; rm.textContent = "Remove";
+      rm.onclick = async () => { await db.storage.from("mentorship-uploads").remove([path]); delete answers[st.key + "__file"]; delete answers[st.key + "__name"]; draw(); changed(); };
+      box.append(n, rm);
+    } else {
+      const lab = document.createElement("label"); lab.className = "jr-up"; lab.textContent = "＋ Add your class clip";
+      const f = document.createElement("input"); f.type = "file"; f.accept = "video/*"; f.hidden = true;
+      const note = document.createElement("span"); note.className = "jr-dr"; note.textContent = "Only your mentor sees it";
+      f.onchange = async () => {
+        const file = f.files[0]; if (!file) return;
+        if (file.size > 500 * 1024 * 1024) { note.textContent = "That clip is over 500MB. Trim it to 10–15 minutes."; return; }
+        const ext = (file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const p = `${m.id}/${crypto.randomUUID()}.${ext}`;
+        lab.textContent = "Uploading…";
+        const { error } = await db.storage.from("mentorship-uploads").upload(p, file, { contentType: file.type || "video/mp4" });
+        if (error) { lab.textContent = "＋ Add your class clip"; note.textContent = "Upload failed: " + error.message; return; }
+        answers[st.key + "__file"] = p; answers[st.key + "__name"] = file.name; draw(); changed();
+      };
+      lab.appendChild(f); box.append(lab, note);
+    }
+  };
+  draw();
+  return box;
+}
+
+// A finished piece in their journal: open it to see their answers and your reply.
+function doneCard(t) {
+  const d = document.createElement("details"); d.className = "jr jr-done marked";
+  const s = document.createElement("summary");
+  const who = MENTOR_TEAM.find((x) => x.id === t.assigned_by) || MENTOR_TEAM.find((x) => x.id === m.mentor_id);
+  s.innerHTML = '<span class="jr-tick">✓</span><span><b></b><small></small></span>';
+  s.querySelector("b").textContent = t.title;
+  s.querySelector("small").textContent = (t.kind === "Podcast" ? "Listened" : kindLabel(t.kind)) + " · " + t.topic + " · " + new Date(t.completed_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + (t.mentor_comment ? " · reply from " + (who?.name.split(" ")[0] || "your mentor") : "");
+  d.appendChild(s);
+  const body = document.createElement("div"); body.className = "jr-body";
+  for (const st of stepsOf(t)) {
+    const v = String(answerOf(t, st.key) || "").trim(), f = (t.answers || {})[st.key + "__file"];
+    if (!v && !f) continue;
+    const q = document.createElement("div"); q.className = "jr-qa";
+    const b = document.createElement("b"); b.textContent = st.title;
+    const p = document.createElement("div"); p.textContent = v;
+    q.append(b, p);
+    if (f) { const c = document.createElement("div"); c.className = "jr-dr"; c.textContent = "🎬 " + ((t.answers || {})[st.key + "__name"] || "Clip") + " sent"; q.appendChild(c); }
+    body.appendChild(q);
+  }
+  if (t.mentor_comment) {
+    const r = document.createElement("div"); r.className = "jr-rep";
+    const av = document.createElement("span"); av.className = "jr-av sm";
+    if (who?.photo) { const i = document.createElement("img"); i.src = `/birdbox-team/${who.photo}.jpeg`; i.alt = ""; av.appendChild(i); } else av.textContent = "✎";
+    const bub = document.createElement("div"); bub.className = "jr-bub"; bub.textContent = t.mentor_comment;
+    r.append(av, bub); body.appendChild(r);
+  }
+  d.appendChild(body);
+  return d;
 }
 
 function weekBlock(w, open) {

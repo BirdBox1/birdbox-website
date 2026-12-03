@@ -15,7 +15,7 @@
 // MEDIA_ROWS / REAL_MENTEES and call mediaPanel()/fillMediaPanel().
 
 const MEDIA_BUCKET = "mentorship-media";
-let MEDIA_ROWS = [], REAL_MENTEES = [], ASSIGNED = [], MENTEE_PROFILES = new Map();
+let MEDIA_ROWS = [], REAL_MENTEES = [], ASSIGNED = [], MENTEE_PROFILES = new Map(), ACTIVITIES = [];
 const DIR_PHOTOS = "https://yvdmazpxtpuvidlcifnq.supabase.co/storage/v1/object/public/directory/";
 // a mentee's photo from their trainer directory profile, or their initials
 function menteeAvatar(m, size) {
@@ -30,11 +30,13 @@ let assignTo = null; // learn_mentorships.id picked in the Topic bank
 async function loadMediaRows() {
   const db = window.MENTOR_DB;
   if (!db || window.MENTOR_STAFF?.local) return;
-  const [m, ms, as] = await Promise.all([
+  const [m, ms, as, ac] = await Promise.all([
     db.from("mentorship_media").select("*").order("created_at"),
     db.from("learn_mentorships").select("id, email, first_name, last_name, status, mentor_id, start_date").eq("status", "active").order("first_name"),
     db.from("mentorship_assignments").select("*").order("assigned_at"),
+    db.from("mentorship_activities").select("*").order("created_at"),
   ]);
+  ACTIVITIES = ac.data || [];
   if (m.error || ms.error || as.error) { console.error("mentorship data", m.error || ms.error || as.error); return; }
   MEDIA_ROWS = m.data || []; REAL_MENTEES = ms.data || []; ASSIGNED = as.data || [];
   const { data: ps } = await db.rpc("mentee_profiles");
@@ -48,7 +50,8 @@ window.addEventListener("mentor-ready", () => { loadMediaRows(); });
 
 const menteeName = (m) => m ? ([m.first_name, m.last_name].filter(Boolean).join(" ") || m.email) : "";
 function realMediaFor(topic) {
-  return [...new Set(MEDIA_ROWS.filter((r) => r.topic === topic).map((r) => r.media))];
+  return [...new Set([...MEDIA_ROWS.filter((r) => r.topic === topic).map((r) => r.media),
+    ...ACTIVITIES.filter((r) => r.topic === topic).map((r) => r.kind)])];
 }
 const mmss = (s) => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "";
 const TASK_KINDS = ["Activity", "Reflection report", "Case study", "Observation check sheet", "Article"];
@@ -79,12 +82,21 @@ function mediaPanel(topic) {
       <input class="in" id="mm-title" placeholder="Title" value="${esc(topic)}">
       <button class="btn" id="mm-up" type="button">Upload audio</button></div></div>
 
-    <div><div class="small muted" style="margin-bottom:6px"><b>Task or reflection</b> · write it and assign it (follows on from the last thing they were given on this topic)</div>
+    <div><div class="small muted" style="margin-bottom:6px"><b>Activities</b> · saved for this topic, assigned in one click. They follow on from the last thing that mentee was given here.</div>
+    ${ACTIVITIES.filter((x) => x.topic === topic).map((x) => { const got = who && given.some((a) => a.mentorship_id === who.id && a.activity_id === x.id);
+      return `<div class="mm-act" data-id="${x.id}" style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;margin-bottom:10px;padding:10px;border:1px solid var(--rule2);border-radius:8px">
+        <div><b>${esc(x.title)}</b> <span class="small muted">${esc(x.kind)} · ${(x.steps || []).length} steps${(x.steps || []).some((st) => st.upload) ? " · clip upload" : ""}</span>
+          <div class="small muted" style="margin-top:4px">${esc((x.steps || []).map((st, i) => (i + 1) + ". " + st.title).join("  "))}</div>
+          <textarea class="in mm-note" rows="2" style="height:auto;margin-top:8px" placeholder="Your personal note at the top of their card (optional)"></textarea></div>
+        <button class="btn pri sm mm-act-go" type="button" ${who && !got ? "" : "disabled"}>${got ? "Assigned ✓" : "Assign"}</button></div>`; }).join("") || '<div class="small muted" style="margin-bottom:8px">No saved activities yet.</div>'}</div>
+
+    <div><div class="small muted" style="margin-bottom:6px"><b>Write a new task or reflection</b> · assign it now, and keep it as a saved activity if you like</div>
     <div style="display:grid;grid-template-columns:200px 1fr;gap:8px">
       <select class="in" id="mm-kind">${TASK_KINDS.map((k) => `<option>${k}</option>`).join("")}</select>
       <input class="in" id="mm-ttitle" placeholder="Title, e.g. Write your stated philosophy">
       <textarea class="in" id="mm-instr" rows="3" style="grid-column:1/-1;height:auto" placeholder="What they need to do"></textarea></div>
-    <div class="row" style="margin-top:8px"><button class="btn pri" id="mm-task" type="button" ${who ? "" : "disabled"}>Assign task</button></div></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="mm-task" type="button" ${who ? "" : "disabled"}>Assign task</button>
+      <label class="small"><input type="checkbox" id="mm-keep" checked> Save to this topic's activities</label></div></div>
 
     ${given.length ? `<div><div class="small muted" style="margin-bottom:6px"><b>Assigned on this topic</b></div>
       ${given.map((a) => { const m = REAL_MENTEES.find((x) => x.id === a.mentorship_id);
@@ -143,10 +155,27 @@ async function fillMediaPanel(topic) {
     const instructions = document.getElementById("mm-instr").value.trim();
     if (!title) { msg("Add a title for the task.", true); return; }
     if (!instructions) { msg("Say what they need to do.", true); return; }
-    const err = await assignPiece(topic, { kind: document.getElementById("mm-kind").value, title, instructions });
+    const kind = document.getElementById("mm-kind").value;
+    const steps = [{ key: "answer", title, prompt: instructions, upload: false }];
+    let activity_id = null;
+    if (document.getElementById("mm-keep").checked) {
+      const { data, error } = await db.from("mentorship_activities").insert({ topic, kind, title, steps, created_by: window.MENTOR_STAFF?.id || null }).select("*").single();
+      if (error) { msg(error.message, true); return; }
+      ACTIVITIES.push(data); activity_id = data.id;
+    }
+    const err = await assignPiece(topic, { kind, title, instructions, steps, activity_id });
     if (err) { msg(err.message, true); return; }
     route(); toast(`Task assigned to ${menteeName(REAL_MENTEES.find((m) => m.id === assignTo)).split(" ")[0]}`);
   };
+  for (const row of box.querySelectorAll(".mm-act")) {
+    const x = ACTIVITIES.find((y) => y.id === row.dataset.id);
+    row.querySelector(".mm-act-go").onclick = async () => {
+      const note = row.querySelector(".mm-note").value.trim() || null;
+      const err = await assignPiece(topic, { kind: x.kind, title: x.title, instructions: x.intro, steps: x.steps, activity_id: x.id, mentor_note: note });
+      if (err) { msg(err.message, true); return; }
+      route(); toast(`${x.title} assigned to ${menteeName(REAL_MENTEES.find((m) => m.id === assignTo)).split(" ")[0]}`);
+    };
+  }
   document.getElementById("mm-up").onclick = async () => {
     const f = document.getElementById("mm-file").files[0];
     const title = document.getElementById("mm-title").value.trim();
