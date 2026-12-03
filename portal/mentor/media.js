@@ -71,6 +71,7 @@ const savedOf = (topic, kind) => [
   ...MEDIA_ROWS.filter((r) => r.topic === topic && r.media === kind).map((r) => ({ t: "audio", r })),
   ...ACTIVITIES.filter((x) => x.topic === topic && x.kind === kind).map((x) => ({ t: "act", r: x })),
 ];
+const plural = (k) => { const w = k.toLowerCase(); return w.endsWith("y") ? w.slice(0, -1) + "ies" : w + "s"; };
 const mmFirst = (m) => menteeName(m).split(" ")[0];
 
 function mediaPanel(topic) {
@@ -130,7 +131,7 @@ function mediaPanel(topic) {
         <optgroup label="Not made yet">${missingK.map((k) => `<option value="${k}" ${k === kind ? "selected" : ""}>${k}</option>`).join("")}</optgroup></select>
       <div class="small muted" style="margin-top:6px">${ready.length} of 8 made for this topic${ready.length ? ": " + ready.join(", ") : ""}</div></div></div>
 
-    <div>${step(3, items.length > 1 ? `Pick one · ${items.length} ${esc(kind.toLowerCase())}s to compare` : items.length ? "Check it and give it" : `No ${esc(kind.toLowerCase())} for this topic yet`)}
+    <div>${step(3, items.length > 1 ? `Pick one · ${items.length} ${esc(plural(kind))} to compare` : items.length ? "Check it and give it" : `No ${esc(kind.toLowerCase())} for this topic yet`)}
       <div style="padding-left:34px">
       ${items.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">${items.map(card).join("")}</div>` : ""}
       <details ${items.length ? "" : "open"} style="margin-top:12px"><summary class="small" style="cursor:pointer;color:var(--accent);font-weight:600">＋ Make a new ${esc(kind.toLowerCase())}</summary><div style="margin-top:10px">${maker}</div></details>
