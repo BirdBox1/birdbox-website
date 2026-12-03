@@ -32,7 +32,7 @@ const __watched = async (req) => {
   if (!first || !last) return json({ error: "Please add your name." }, 400);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Please check your email address." }, 400);
   if (!/^[A-Z]{2}$/.test(country)) return json({ error: "Please choose your country." }, 400);
-  if (!b.agree_record || !b.agree_card) return json({ error: "Please tick both boxes to continue." }, 400);
+  if (!b.agree_record || !b.agree_card || !b.agree_content) return json({ error: "Please tick all three boxes to continue." }, 400);
 
   try {
     // Business details and VAT number
