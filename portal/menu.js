@@ -19,8 +19,8 @@ const db = createClient(
 // so it is reached with ?view= and the portal opens straight onto it.
 const LINKS = [
   { href: "#train",               label: "Programming portal \u2197", train: true },
-  // Being built (22 Nov 2026): admins only until it opens.
-  { href: "/portal/mentor/",             label: "Mentor portal (being built)", mentor: true },
+  // Mentorship (live for admins and the build team, 3 Dec 2026)
+  { href: "/portal/mentor/",             label: "Mentorship", mentor: true },
   { href: "/portal/?view=messages", label: "Messages" },
   { href: "/portal/blog/",        label: "Blog" },
   { href: "/portal/",             label: "All courses" },
