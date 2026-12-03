@@ -118,6 +118,7 @@
       <dl class="sum" id="sum"></dl>
       <label class="check"><input type="checkbox" name="agree_record" required> <span>I understand my discovery call is transcribed (not video recorded), so nothing we discuss is missed and we can come back to the points when reflecting. *</span></label>
       <label class="check"><input type="checkbox" name="agree_card" required> <span>I agree that BirdBox can charge €150 to this card once my discovery call is booked and confirmed. *</span></label>
+      <label class="check"><input type="checkbox" name="agree_content" required> <span>I understand that all BirdBox Mentorship content (audio, video, tasks, reflections and resources) is for my own development only. I won't download, record, copy, share or republish it, or use it to teach others, without written permission from BirdBox Coaching. *</span></label>
     </div>
 
     <p class="err" id="err" role="alert"></p>
@@ -205,13 +206,13 @@ function data() { const d = Object.fromEntries(new FormData(f));
   // drop the leading 0 people type before a local number (Italy keeps it)
   let num = String($("#phonenum").value || "").replace(/[^\d]/g, "");
   if ($("#dial").value !== "39") num = num.replace(/^0+/, "");
-  d.phone = num ? ($("#dial").value ? `+${$("#dial").value} ${num}` : num) : ""; d.help = chosen.help; d.times = chosen.times; d.preferred_mentor = chosen.mentor; d.via_link = linked && chosen.mentor === linked ? linkCode : ""; d.business = !!$("#business").checked; d.agree_record = !!f.agree_record.checked; d.agree_card = !!f.agree_card.checked; return d; }
+  d.phone = num ? ($("#dial").value ? `+${$("#dial").value} ${num}` : num) : ""; d.help = chosen.help; d.times = chosen.times; d.preferred_mentor = chosen.mentor; d.via_link = linked && chosen.mentor === linked ? linkCode : ""; d.business = !!$("#business").checked; d.agree_record = !!f.agree_record.checked; d.agree_card = !!f.agree_card.checked; d.agree_content = !!f.agree_content.checked; return d; }
 function check(n) {
   const d = data(); const need = { 1: [["first_name","your first name"],["last_name","your last name"],["email","your email"],["country","your country"]], 2: [["role","your role"],["years","how long you've coached"]] }[n] || [];
   for (const [k, l] of need) if (!String(d[k] || "").trim()) return `Please add ${l}.`;
   if (n === 1 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return "Please check your email address.";
   if (n === 2 && !d.help.length) return "Pick at least one thing you'd like help with.";
-  if (n === 4) { if (d.business && !String(d.business_name || "").trim()) return "Add your business name, or untick the business box."; if (!d.agree_record || !d.agree_card) return "Please tick both boxes to continue."; }
+  if (n === 4) { if (d.business && !String(d.business_name || "").trim()) return "Add your business name, or untick the business box."; if (!d.agree_record || !d.agree_card || !d.agree_content) return "Please tick all three boxes to continue."; }
   return "";
 }
 function show() {
