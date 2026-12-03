@@ -89,7 +89,7 @@ const audioLength = (file) => new Promise((res) => {
   a.src = u;
 });
 
-async function assign(topic, rec) {
+async function assignPiece(topic, rec) {
   const db = window.MENTOR_DB;
   const prev = ASSIGNED.filter((a) => a.topic === topic && a.mentorship_id === assignTo).pop();
   const row = { mentorship_id: assignTo, topic, follows_id: rec.media_id ? null : (prev?.id || null),
@@ -113,7 +113,7 @@ async function fillMediaPanel(topic) {
   for (const row of box.querySelectorAll(".mm-row")) {
     const id = row.dataset.id, r = MEDIA_ROWS.find((x) => x.id === id);
     row.querySelector(".mm-assign").onclick = async () => {
-      const err = await assign(topic, { kind: r.media, title: r.title, media_id: r.id });
+      const err = await assignPiece(topic, { kind: r.media, title: r.title, media_id: r.id });
       if (err) { msg(err.message, true); return; }
       route(); toast(`Assigned to ${menteeName(REAL_MENTEES.find((m) => m.id === assignTo)).split(" ")[0]}`);
     };
@@ -131,7 +131,7 @@ async function fillMediaPanel(topic) {
     const instructions = document.getElementById("mm-instr").value.trim();
     if (!title) { msg("Add a title for the task.", true); return; }
     if (!instructions) { msg("Say what they need to do.", true); return; }
-    const err = await assign(topic, { kind: document.getElementById("mm-kind").value, title, instructions });
+    const err = await assignPiece(topic, { kind: document.getElementById("mm-kind").value, title, instructions });
     if (err) { msg(err.message, true); return; }
     route(); toast(`Task assigned to ${menteeName(REAL_MENTEES.find((m) => m.id === assignTo)).split(" ")[0]}`);
   };
