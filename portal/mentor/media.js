@@ -32,7 +32,7 @@ async function loadMediaRows() {
   if (!db || window.MENTOR_STAFF?.local) return;
   const [m, ms, as] = await Promise.all([
     db.from("mentorship_media").select("*").order("created_at"),
-    db.from("learn_mentorships").select("id, email, first_name, last_name, status").eq("status", "active").order("first_name"),
+    db.from("learn_mentorships").select("id, email, first_name, last_name, status, mentor_id, start_date").eq("status", "active").order("first_name"),
     db.from("mentorship_assignments").select("*").order("assigned_at"),
   ]);
   if (m.error || ms.error || as.error) { console.error("mentorship data", m.error || ms.error || as.error); return; }
@@ -41,7 +41,8 @@ async function loadMediaRows() {
   MENTEE_PROFILES = new Map((ps || []).map((p) => [p.mentorship_id, p]));
   if (assignTo && !REAL_MENTEES.some((x) => x.id === assignTo)) assignTo = null;
   if (!assignTo && REAL_MENTEES.length === 1) assignTo = REAL_MENTEES[0].id;
-  if ((location.hash || "").startsWith("#topics")) route();
+  // redraw the screens that use this data (Topic bank, and Today / My mentees in real.js)
+  if (/^(topics|today|mentees)?$/.test((location.hash.slice(1) || "").split("/")[0])) route();
 }
 window.addEventListener("mentor-ready", () => { loadMediaRows(); });
 
