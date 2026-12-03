@@ -74,14 +74,11 @@
         <div class="field"><label for="a-last">Last name</label><input id="a-last"></div>
       </div>
       <div class="grid3">
-        <div class="field"><label for="a-brand">Brand</label><select id="a-brand"><option value="tcc">TCC</option><option value="tgc">TGC</option></select></div>
-        <div class="field"><label for="a-track">Track</label><select id="a-track"><option value="essential">Essential</option><option value="premium">Premium</option></select></div>
         <div class="field"><label for="a-mentor">Mentor</label><select id="a-mentor"></select></div>
       </div>
       <div class="grid3">
         <div class="field"><label for="a-start">Start date</label><input id="a-start" type="date"></div>
-        <div class="field"><label for="a-weeks">Weeks</label><input id="a-weeks" type="number" value="12" min="1"></div>
-        <div class="field"><label for="a-cohort">Cohort <span class="hint">(Premium groups, optional)</span></label><input id="a-cohort" placeholder="e.g. Jan 2027"></div>
+        <div class="field"><label for="a-cohort">Group <span class="hint">(optional)</span></label><input id="a-cohort" placeholder="e.g. Jan 2027"></div>
       </div>
       <button id="a-go" class="btn" type="button">Add mentee</button>
       <div id="a-msg" class="msg"></div>
@@ -97,7 +94,6 @@
       <div class="grid3">
         <div class="field"><label for="d-mentor">Mentor</label><select id="d-mentor"></select></div>
         <div class="field"><label for="d-status">Status</label><select id="d-status"><option value="active">Active</option><option value="paused">Paused</option><option value="finished">Finished</option></select></div>
-        <div class="field"><label for="d-track">Track</label><select id="d-track"><option value="essential">Essential</option><option value="premium">Premium</option></select></div>
       </div>
       <button id="d-save" class="btn ghost small" type="button">Save changes</button>
       <span id="d-msg" class="msg"></span>
@@ -120,7 +116,20 @@ function questionsFor(r) {
   for (const k in (r.answers || {})) if (!out.some((q) => q[0] === k)) out.push([k, OLD_LABELS[k] || k, ""]);
   return { title: KIND[r.kind] + (def ? " — " + def.title : ""), qs: out };
 }
-let me = null, isAdmin = false, staff = [], list = [], refl = [], tasks = [], current = null;
+let me = null, isAdmin = false, staff = [], list = [], refl = [], tasks = [], profiles = new Map(), current = null;
+// mentee photo + details come from their trainer directory profile (rpc mentee_profiles)
+const DIR = "https://yvdmazpxtpuvidlcifnq.supabase.co/storage/v1/object/public/directory/";
+const photoOf = (m) => { const p = profiles.get(m.id); return p?.photo_path ? DIR + p.photo_path.split("/").map(encodeURIComponent).join("/") : null; };
+function avatar(m, size) {
+  const n = [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email || "?";
+  const u = photoOf(m);
+  const el = document.createElement("span");
+  el.style.cssText = `display:inline-grid;place-items:center;flex:none;width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;background:#2b2628;color:#4FA8DE;font-weight:800;font-size:${Math.round(size / 2.6)}px;vertical-align:middle`;
+  if (u) { const i = document.createElement("img"); i.src = u; i.alt = ""; i.style.cssText = "width:100%;height:100%;object-fit:cover"; el.appendChild(i); }
+  else el.textContent = n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  el.title = u ? n : n + " has not added a photo yet";
+  return el;
+}
 
 boot();
 async function boot() {
@@ -146,27 +155,32 @@ async function load() {
     db.from("mentorship_assignments").select("*").order("assigned_at"),
   ]);
   tasks = as || [];
+  const { data: ps } = await db.rpc("mentee_profiles");
+  profiles = new Map((ps || []).map((p) => [p.mentorship_id, p]));
   list = (ms || []).filter((x) => isAdmin || x.mentor_id === me.id);
   refl = rs || [];
   renderList();
   if (current) openDetail(list.find((x) => x.id === current.id));
 }
 
-const weekOf = (m) => Math.max(1, Math.min(m.weeks, Math.floor((Date.now() - new Date(m.start_date + "T00:00:00")) / 86400000 / 7) + 1));
+// The mentorship has no end date (Nathan, 3 Dec 2026): just which week they are in.
+const weekOf = (m) => Math.max(1, Math.floor((Date.now() - new Date(m.start_date + "T00:00:00")) / 86400000 / 7) + 1);
 const unread = (m) => refl.filter((r) => r.mentorship_id === m.id && r.submitted_at && !r.mentor_comment).length;
 
 function renderList() {
   const t = $("list");
   if (!list.length) { t.innerHTML = '<tr><td class="hint">No mentees yet.</td></tr>'; return; }
-  t.innerHTML = "<thead><tr><th>Mentee</th><th>Course</th><th>Mentor</th><th>Week</th><th>Assigned work</th><th>Reflections to reply to</th><th>Status</th></tr></thead>";
+  t.innerHTML = "<thead><tr><th>Mentee</th><th>Programme</th><th>Mentor</th><th>Week</th><th>Assigned work</th><th>Reflections to reply to</th><th>Status</th></tr></thead>";
   const tb = document.createElement("tbody");
   for (const m of list) {
     const tr = document.createElement("tr"); tr.className = "click";
     const td = (html) => { const x = document.createElement("td"); x.innerHTML = html; tr.appendChild(x); return x; };
-    const a = td("<b></b><br><span class='hint'></span>"); a.querySelector("b").textContent = [m.first_name, m.last_name].filter(Boolean).join(" ") || "—"; a.querySelector("span").textContent = m.email;
-    td(`<span class="pill ${m.brand}">${m.brand.toUpperCase()}</span> <span class="pill ${m.track === "premium" ? "prem" : "ess"}">${m.track}</span>`);
+    const a = td("<div style='display:flex;gap:10px;align-items:center'><span></span><div><b></b><br><span class='hint'></span></div></div>");
+    a.querySelector("span").replaceWith(avatar(m, 36));
+    a.querySelector("b").textContent = [m.first_name, m.last_name].filter(Boolean).join(" ") || "—"; a.querySelector(".hint").textContent = m.email + (photoOf(m) ? "" : " · no photo yet");
+    td("BirdBox Mentorship");
     td("").textContent = m.mentor_name || "—";
-    td("").textContent = weekOf(m) + " / " + m.weeks + (m.cohort ? " · " + m.cohort : "");
+    td("").textContent = "Week " + weekOf(m) + (m.cohort ? " · " + m.cohort : "");
     const mt = tasks.filter((x) => x.mentorship_id === m.id), md = mt.filter((x) => x.completed_at).length;
     td("").textContent = mt.length ? md + " of " + mt.length + " done" : "—";
     const u = unread(m); td(u ? `<span class="pill due">${u} waiting</span>` : "—");
@@ -185,8 +199,8 @@ $("a-go").addEventListener("click", async () => {
   $("a-go").disabled = true;
   const { error } = await db.from("learn_mentorships").insert({
     email, first_name: $("a-first").value.trim() || null, last_name: $("a-last").value.trim() || null,
-    brand: $("a-brand").value, track: $("a-track").value, mentor_id: mentor ? mentor.id : null, mentor_name: mentor ? mentor.full_name : null,
-    start_date: $("a-start").value || new Date().toISOString().slice(0, 10), weeks: parseInt($("a-weeks").value, 10) || 12, cohort: $("a-cohort").value.trim() || null,
+    brand: "tcc", track: "essential", mentor_id: mentor ? mentor.id : null, mentor_name: mentor ? mentor.full_name : null,
+    start_date: $("a-start").value || new Date().toISOString().slice(0, 10), cohort: $("a-cohort").value.trim() || null,
   });
   $("a-go").disabled = false;
   if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
@@ -199,9 +213,13 @@ function openDetail(m) {
   if (!m) return;
   current = m;
   const d = $("detail"); d.classList.remove("hidden");
-  $("d-title").textContent = ([m.first_name, m.last_name].filter(Boolean).join(" ") || m.email) + " · " + m.brand.toUpperCase() + " " + m.track;
-  $("d-mentor").value = m.mentor_id || ""; $("d-status").value = m.status; $("d-track").value = m.track;
-  for (const id of ["d-mentor", "d-status", "d-track", "d-save"]) $(id).disabled = !isAdmin;
+  $("d-title").textContent = " " + ([m.first_name, m.last_name].filter(Boolean).join(" ") || m.email) + " · BirdBox Mentorship";
+  $("d-title").prepend(avatar(m, 56));
+  const pf = profiles.get(m.id);
+  const sub = [pf?.headline, [pf?.gym_name, pf?.city, pf?.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  if (sub) { const d = document.createElement("div"); d.className = "hint"; d.style.marginTop = "4px"; d.textContent = sub; $("d-title").appendChild(d); }
+  $("d-mentor").value = m.mentor_id || ""; $("d-status").value = m.status;
+  for (const id of ["d-mentor", "d-status", "d-save"]) $(id).disabled = !isAdmin;
   const box = $("d-weeks"); box.innerHTML = "";
   box.appendChild(assignedWork(m));
   const rs = refl.filter((r) => r.mentorship_id === m.id).sort((a, b) => b.week - a.week || (a.kind === "start" ? -1 : 1));
@@ -273,7 +291,7 @@ $("d-save").addEventListener("click", async () => {
   if (!current) return;
   const mentor = staff.find((x) => x.id === $("d-mentor").value);
   const { error } = await db.from("learn_mentorships").update({
-    mentor_id: mentor ? mentor.id : null, mentor_name: mentor ? mentor.full_name : null, status: $("d-status").value, track: $("d-track").value,
+    mentor_id: mentor ? mentor.id : null, mentor_name: mentor ? mentor.full_name : null, status: $("d-status").value,
   }).eq("id", current.id);
   $("d-msg").className = error ? "msg err" : "msg ok"; $("d-msg").textContent = error ? error.message : "Saved ✓";
   if (!error) load();

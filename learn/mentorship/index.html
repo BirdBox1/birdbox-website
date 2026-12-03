@@ -74,6 +74,16 @@
   .listen h3{margin:0 0 4px;font-size:15px}
   .listen .st{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
   .listen audio{display:none}
+  /* the mentee's own card: their trainer directory photo and details */
+  .me{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+  .me .ph{width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--panel2);border:2px solid var(--accent);display:grid;place-items:center;font-size:26px;font-weight:800;color:var(--accent);overflow:hidden}
+  .me .ph img{width:100%;height:100%;object-fit:cover}
+  .me .nm{font-size:20px;font-weight:800;margin:0}
+  .me .hl{color:var(--muted);font-size:14px;margin:4px 0 0;line-height:1.5}
+  .me .todo-list{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px}
+  .me .todo-list p{margin:0 0 10px;font-size:14px;line-height:1.55}
+  .me .todo-list ul{margin:0 0 14px;padding-left:18px;font-size:14px;color:var(--muted)}
+  .locked-note{border:1px dashed var(--line);padding:16px;color:var(--muted);font-size:14px;margin-bottom:16px}
   /* BirdBox audio player: no browser controls, so no download menu */
   .pl{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:linear-gradient(135deg,#1b2a36,#14100F 70%);border:1px solid #23394a;padding:16px;margin:6px 0 4px}
   .pl .pp{width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:#0C1116;cursor:pointer;display:grid;place-items:center;transition:transform .15s}
@@ -130,9 +140,10 @@
     <h1>My mentorship</h1>
     <p class="lede">Your mentor assigns you audio, tasks and reflections. Do them, mark them done, and they build into your activity portfolio. Each week also has two reflections: one at the start and one at the end.</p>
 
+    <div class="panel me" id="me"></div>
+
     <div class="panel">
       <div class="facts">
-        <div class="fact"><b>Track</b><span id="f-track"></span></div>
         <div class="fact"><b>Your mentor</b><span id="f-mentor"></span></div>
         <div class="fact"><b>This week</b><span id="f-week"></span></div>
         <div class="fact"><b>Started</b><span id="f-start"></span></div>
@@ -159,7 +170,7 @@ const $ = (id) => document.getElementById(id);
 import { WEEKS } from "/learn/mentorship/weeks.js";
 const KIND = { start: "Start of the week", end: "End of the week" };
 
-let m = null, refl = new Map(), media = new Map(), tasks = [];
+let m = null, refl = new Map(), media = new Map(), tasks = [], me = null;
 
 boot();
 async function boot() {
@@ -185,36 +196,71 @@ async function boot() {
     db.from("mentorship_media").select("id, title, media, path, duration_s"),
   ]);
   tasks = as || []; for (const x of md || []) media.set(x.id, x);
+  // their profile is their trainer directory listing (photo + details)
+  try {
+    const res = await fetch("/.netlify/functions/directory-me", { headers: { Authorization: "Bearer " + session.access_token } });
+    me = res.ok ? await res.json() : null;
+  } catch { me = null; }
   render();
 }
 
 function currentWeek() {
   const days = Math.floor((Date.now() - new Date(m.start_date + "T00:00:00").getTime()) / 86400000);
-  return Math.max(1, Math.min(m.weeks, Math.floor(days / 7) + 1));
+  return Math.max(1, Math.floor(days / 7) + 1); // no end date
 }
 
 function render() {
   $("gate").classList.add("hidden"); $("app").classList.remove("hidden");
-  const brand = m.brand === "tgc" ? "The Gymnastics Course" : "The Coaches Course";
-  $("m-kicker").textContent = brand + " · Mentorship";
-  $("f-track").textContent = m.track === "premium" ? "Premium" : "Essential";
+  $("m-kicker").textContent = "BirdBox Mentorship";
   $("f-mentor").textContent = m.mentor_name || "Being assigned";
   const now = currentWeek();
-  $("f-week").textContent = "Week " + now + " of " + m.weeks;
+  $("f-week").textContent = "Week " + now;
   $("f-start").textContent = new Date(m.start_date + "T00:00:00").toLocaleDateString("en-GB");
   const box = $("weeks"); box.innerHTML = "";
   // open this week; if its questions aren't ready yet, also open the latest week that has them
   let ready = now; while (ready > 1 && !WEEKS[ready]) ready--;
   for (let w = now; w >= 1; w--) box.appendChild(weekBlock(w, w === now || w === ready));
+  renderMe();
   renderTasks();
 }
 
 const kindLabel = (k) => k === "Podcast" ? "Listen" : k === "Reflection report" ? "Reflection" : k === "Activity" ? "Task" : k;
 
+// What's missing from their profile. Mentors see this photo and these details.
+const NEEDS = [["photo", "A clear photo of you"], ["full_name", "Your full name"], ["headline", "A one-line headline (what you do)"],
+  ["gym_name", "Your gym or where you coach"], ["city", "Your city"], ["country", "Your country"]];
+const missing = () => { const p = me?.profile || {}; return NEEDS.filter(([k]) => !String(p[k] || "").trim()).map(([, label]) => label); };
+
+function renderMe() {
+  const box = $("me"); box.innerHTML = "";
+  const p = me?.profile || {};
+  const name = p.full_name || [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email;
+  const ph = document.createElement("div"); ph.className = "ph";
+  if (p.photo) { const i = document.createElement("img"); i.src = p.photo; i.alt = name; ph.appendChild(i); }
+  else ph.textContent = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const info = document.createElement("div");
+  const n = document.createElement("p"); n.className = "nm"; n.textContent = name;
+  const h = document.createElement("p"); h.className = "hl";
+  h.textContent = [p.headline, [p.gym_name, p.city, p.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || m.email;
+  info.append(n, h);
+  box.append(ph, info);
+  const miss = missing();
+  if (miss.length) {
+    const t = document.createElement("div"); t.className = "todo-list";
+    t.innerHTML = '<p><b>Complete your profile to unlock your mentorship work.</b> Your mentor uses your photo and details to get to know you. It is the same profile as your Trainer Directory listing, so you only fill it in once.</p><ul></ul><a class="btn" href="/learn/directory/">Complete my profile</a>';
+    for (const x of miss) { const li = document.createElement("li"); li.textContent = x; t.querySelector("ul").appendChild(li); }
+    box.appendChild(t);
+  }
+}
+
 function renderTasks() {
   const open = tasks.filter((t) => !t.completed_at), done = tasks.filter((t) => t.completed_at);
   const todo = $("todo"); todo.innerHTML = "";
-  if (open.length) {
+  if (open.length && missing().length) {
+    const n = document.createElement("div"); n.className = "locked-note";
+    n.textContent = `You have ${open.length} piece${open.length > 1 ? "s" : ""} of work waiting. Complete your profile above to open ${open.length > 1 ? "them" : "it"}.`;
+    todo.appendChild(n);
+  } else if (open.length) {
     const h = document.createElement("p"); h.className = "kicker"; h.textContent = "Assigned to you";
     todo.append(h, ...open.map(assigned));
     const fine = document.createElement("p"); fine.className = "soon"; fine.style.fontSize = "12px";
