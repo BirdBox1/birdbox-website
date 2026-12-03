@@ -248,24 +248,15 @@ ROUTES.topics = (el) => {
   const target = menteeById(pickFor);
   el.innerHTML = `<div class="page">
     <div class="ph"><div><h1>Topic bank</h1><p>${Object.values(BANK).reduce((n,b)=>n+b.rows.length,0)} topics. Held separately per course, usable on any pathway.</p></div>
-      <div class="row"><span class="small muted">Giving to</span><select class="in" style="width:auto" onchange="pickFor=this.value||null;route()"><option value="">Choose a mentee…</option>${ms.map(m=>`<option value="${m.id}" ${m.id===pickFor?"selected":""}>${esc(m.name)}</option>`).join("")}</select></div></div>
+      <div class="row"><span class="small muted">Assigning to</span><select class="in" style="width:auto" onchange="assignTo=this.value||null;route()"><option value="">Choose a mentee…</option>${REAL_MENTEES.map(m=>`<option value="${m.id}" ${m.id===assignTo?"selected":""}>${esc(menteeName(m))}</option>`).join("")}</select></div></div>
     <div class="row between wrap" style="margin-bottom:12px"><div class="bk-tabs">${Object.entries(BANK).map(([k,b])=>`<button class="${k===bkTab?"on":""}" onclick="bkTab='${k}';bkOpen=null;route()">${b.label} (${b.rows.length})</button>`).join("")}</div>
       <input class="in" id="bkq" style="max-width:320px" placeholder="Search… e.g. feedback, kip, cue" value="${esc(bkQ)}"></div>
     <div class="card">${rows.map(r=>{const made=madeFor(bkTab,r[0]);const k=bkTab+"|"+r[0];const st=target&&target.path.find(p=>p.bank===bkTab&&p.topic===r[0]);return `<div class="trow" style="${bkOpen===k?"background:var(--accent-soft)":""}"><div><b>${esc(r[0])}</b>${st?` <span class="chip ${st.status==="done"?"good":"acc"}">${st.status==="done"?"Done":st.status==="now"?"Now":"Up next"} with ${esc(target.name.split(" ")[0])}</span>`:""}<div class="tc">${esc(r[1])}${r[2]?" · "+esc(r[2]):""}</div></div>
       <div class="mdots" title="${made.length} of 8 media made">${MEDIA.map(x=>`<i class="${made.includes(x)?"y":""}" title="${x}"></i>`).join("")}</div>
-      <button class="btn sm" onclick="bkOpen=bkOpen==='${esc(k).replace(/'/g,"\\'")}'?null:'${esc(k).replace(/'/g,"\\'")}';route()">Give ›</button>
-      ${bkOpen===k?`<div style="grid-column:1/-1;display:grid;grid-template-columns:200px 200px 1fr auto;gap:8px;margin-top:8px">
-        <select class="in" id="g-who">${ms.map(m=>`<option value="${m.id}" ${m.id===pickFor?"selected":""}>${esc(m.name)}</option>`).join("")}</select>
-        <select class="in" id="g-media">${MEDIA.map(x=>`<option ${made.includes(x)?"":"disabled"}>${x}${made.includes(x)?"":" · not made"}</option>`).join("")}</select>
-        <input class="in" id="g-focus" placeholder="Focus for this week">
-        <div class="row"><button class="btn pri" id="g-now">Give now</button><button class="btn" id="g-next">Up next</button></div></div>${mediaPanel(r[0])}`:""}</div>`}).join("")||'<div class="empty">No topics match.</div>'}</div></div>`;
+      <button class="btn sm" onclick="bkOpen=bkOpen==='${esc(k).replace(/'/g,"\\'")}'?null:'${esc(k).replace(/'/g,"\\'")}';route()">Assign ›</button>
+      ${bkOpen===k?`${mediaPanel(r[0])}`:""}</div>`}).join("")||'<div class="empty">No topics match.</div>'}</div></div>`;
   const qi=$("bkq"); qi.oninput=()=>{bkQ=qi.value;const p=qi.selectionStart;route();const n=$("bkq");n.focus();n.setSelectionRange(p,p)};
-  if(bkOpen){ const topic=bkOpen.split("|")[1];
-    const add=(status)=>{const m=menteeById($("g-who").value);const media=$("g-media").value;const f=$("g-focus").value.trim();if(!f){toast("Add the focus for this week");return}
-      if(status==="now")m.path.forEach(p=>{if(p.status==="now")p.status="done"});
-      m.path.push({bank:bkTab,topic,media,focus:f,status,date:status==="now"?TODAY_LABEL.slice(4):""});bkOpen=null;route();toast(status==="now"?`Given to ${m.name.split(" ")[0]}. They've been told.`:`Added to ${m.name.split(" ")[0]}'s Up next`)};
-    $("g-now").onclick=()=>add("now"); $("g-next").onclick=()=>add("next");
-    fillMediaPanel(topic); }
+  if(bkOpen){ fillMediaPanel(bkOpen.split("|")[1]); }
 };
 
 // ---------------- ADMIN ----------------

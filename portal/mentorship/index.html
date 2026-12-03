@@ -120,7 +120,7 @@ function questionsFor(r) {
   for (const k in (r.answers || {})) if (!out.some((q) => q[0] === k)) out.push([k, OLD_LABELS[k] || k, ""]);
   return { title: KIND[r.kind] + (def ? " — " + def.title : ""), qs: out };
 }
-let me = null, isAdmin = false, staff = [], list = [], refl = [], current = null;
+let me = null, isAdmin = false, staff = [], list = [], refl = [], tasks = [], current = null;
 
 boot();
 async function boot() {
@@ -140,10 +140,12 @@ async function boot() {
 }
 
 async function load() {
-  const [{ data: ms }, { data: rs }] = await Promise.all([
+  const [{ data: ms }, { data: rs }, { data: as }] = await Promise.all([
     db.from("learn_mentorships").select("*").order("created_at", { ascending: false }),
     db.from("learn_mentor_reflections").select("*"),
+    db.from("mentorship_assignments").select("*").order("assigned_at"),
   ]);
+  tasks = as || [];
   list = (ms || []).filter((x) => isAdmin || x.mentor_id === me.id);
   refl = rs || [];
   renderList();
@@ -156,7 +158,7 @@ const unread = (m) => refl.filter((r) => r.mentorship_id === m.id && r.submitted
 function renderList() {
   const t = $("list");
   if (!list.length) { t.innerHTML = '<tr><td class="hint">No mentees yet.</td></tr>'; return; }
-  t.innerHTML = "<thead><tr><th>Mentee</th><th>Course</th><th>Mentor</th><th>Week</th><th>Reflections to reply to</th><th>Status</th></tr></thead>";
+  t.innerHTML = "<thead><tr><th>Mentee</th><th>Course</th><th>Mentor</th><th>Week</th><th>Assigned work</th><th>Reflections to reply to</th><th>Status</th></tr></thead>";
   const tb = document.createElement("tbody");
   for (const m of list) {
     const tr = document.createElement("tr"); tr.className = "click";
@@ -165,6 +167,8 @@ function renderList() {
     td(`<span class="pill ${m.brand}">${m.brand.toUpperCase()}</span> <span class="pill ${m.track === "premium" ? "prem" : "ess"}">${m.track}</span>`);
     td("").textContent = m.mentor_name || "—";
     td("").textContent = weekOf(m) + " / " + m.weeks + (m.cohort ? " · " + m.cohort : "");
+    const mt = tasks.filter((x) => x.mentorship_id === m.id), md = mt.filter((x) => x.completed_at).length;
+    td("").textContent = mt.length ? md + " of " + mt.length + " done" : "—";
     const u = unread(m); td(u ? `<span class="pill due">${u} waiting</span>` : "—");
     td("").textContent = m.status;
     tr.onclick = () => openDetail(m);
@@ -199,8 +203,9 @@ function openDetail(m) {
   $("d-mentor").value = m.mentor_id || ""; $("d-status").value = m.status; $("d-track").value = m.track;
   for (const id of ["d-mentor", "d-status", "d-track", "d-save"]) $(id).disabled = !isAdmin;
   const box = $("d-weeks"); box.innerHTML = "";
+  box.appendChild(assignedWork(m));
   const rs = refl.filter((r) => r.mentorship_id === m.id).sort((a, b) => b.week - a.week || (a.kind === "start" ? -1 : 1));
-  if (!rs.length) box.innerHTML = '<p class="hint">No reflections yet.</p>';
+  if (!rs.length) box.insertAdjacentHTML("beforeend", '<p class="hint">No reflections yet.</p>');
   for (const r of rs) {
     const { title, qs } = questionsFor(r);
     const el = document.createElement("div"); el.className = "rep";
@@ -228,6 +233,40 @@ function openDetail(m) {
     box.appendChild(el);
   }
   d.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// Assigned work from the mentor portal's Topic bank: assigned vs done, with their answer and your reply.
+function assignedWork(m) {
+  const wrap = document.createElement("div"); wrap.style.marginBottom = "1.4rem";
+  const mt = tasks.filter((x) => x.mentorship_id === m.id);
+  const h = document.createElement("h3"); h.textContent = "Assigned work · " + mt.filter((x) => x.completed_at).length + " of " + mt.length + " done";
+  wrap.appendChild(h);
+  if (!mt.length) { const p = document.createElement("p"); p.className = "hint"; p.innerHTML = 'Nothing assigned yet. Assign audio, tasks and reflections from the <a href="/portal/mentor/#topics">Topic bank</a>.'; wrap.appendChild(p); return wrap; }
+  for (const a of mt.slice().reverse()) {
+    const el = document.createElement("div"); el.className = "rep";
+    const t = document.createElement("h3");
+    t.textContent = (a.completed_at ? "✓ " : "○ ") + a.title + " · " + (a.kind === "Podcast" ? "Audio" : a.kind) + " · " + a.topic;
+    const st = document.createElement("div"); st.className = "hint";
+    st.textContent = "Assigned " + new Date(a.assigned_at).toLocaleDateString("en-GB") + (a.completed_at ? " · done " + new Date(a.completed_at).toLocaleDateString("en-GB") : " · not done yet");
+    el.append(t, st);
+    if (a.instructions) { const qa = document.createElement("div"); qa.className = "qa"; const b = document.createElement("b"); b.textContent = "What they were asked"; const d = document.createElement("div"); d.textContent = a.instructions; qa.append(b, d); el.appendChild(qa); }
+    if (a.mentee_response) { const qa = document.createElement("div"); qa.className = "qa"; const b = document.createElement("b"); b.textContent = "Their answer"; const d = document.createElement("div"); d.textContent = a.mentee_response; qa.append(b, d); el.appendChild(qa); }
+    if (a.completed_at) {
+      const ta = document.createElement("textarea"); ta.placeholder = "Your reply to the mentee"; ta.value = a.mentor_comment || "";
+      const btn = document.createElement("button"); btn.className = "btn small"; btn.type = "button"; btn.textContent = a.mentor_comment ? "Update reply" : "Send reply";
+      const msg = document.createElement("span"); msg.className = "msg"; msg.style.marginLeft = "0.6rem";
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const { error } = await db.from("mentorship_assignments").update({ mentor_comment: ta.value.trim() || null, mentor_comment_at: new Date().toISOString() }).eq("id", a.id);
+        btn.disabled = false;
+        if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
+        a.mentor_comment = ta.value.trim(); msg.className = "msg ok"; msg.textContent = "Sent ✓";
+      };
+      el.append(ta, btn, msg);
+    }
+    wrap.appendChild(el);
+  }
+  return wrap;
 }
 
 $("d-save").addEventListener("click", async () => {
