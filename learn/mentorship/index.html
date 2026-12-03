@@ -73,7 +73,24 @@
   .listen{border:1px solid var(--line);padding:16px;background:var(--paper)}
   .listen h3{margin:0 0 4px;font-size:15px}
   .listen .st{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
-  .listen audio{width:100%;display:block}
+  .listen audio{display:none}
+  /* BirdBox audio player: no browser controls, so no download menu */
+  .pl{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:linear-gradient(135deg,#1b2a36,#14100F 70%);border:1px solid #23394a;padding:16px;margin:6px 0 4px}
+  .pl .pp{width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:#0C1116;cursor:pointer;display:grid;place-items:center;transition:transform .15s}
+  .pl .pp:hover{transform:scale(1.06)} .pl .pp:active{transform:scale(.96)}
+  .pl .pp svg{width:24px;height:24px}
+  .pl .mid{min-width:0}
+  .pl .times{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:6px}
+  .pl input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(to right,var(--accent) var(--p,0%),#3a4650 var(--p,0%));outline:none;cursor:pointer;margin:0}
+  .pl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(79,168,222,.35)}
+  .pl input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:0}
+  .pl .tools{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .pl .tools button{font:inherit;font-size:12px;font-weight:800;letter-spacing:.06em;padding:7px 11px;background:transparent;color:var(--ink);border:1px solid #3a4650;cursor:pointer}
+  .pl .tools button:hover{border-color:var(--accent);color:var(--accent)}
+  .pl .heard{margin-left:auto;font-size:12px;color:var(--muted)}
+  .pl .heard b{color:var(--good)}
+  .pl.loading .pp{opacity:.6}
+  .listen .btn.ready{box-shadow:0 0 0 3px rgba(92,196,138,.45);background:var(--good);border-color:var(--good)}
   .listen .len{font-size:13px;color:var(--muted);margin-top:6px}
   .listen .ins{font-size:15px;line-height:1.6;white-space:pre-wrap;margin:0 0 10px}
   .listen textarea{width:100%;min-height:70px;font:inherit;font-size:15px;padding:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);resize:vertical;margin-top:10px}
@@ -227,21 +244,75 @@ function renderTasks() {
 // Audio stays in Learn: no download option, no right-click, and the private
 // link only works for 10 minutes. If it runs out mid-listen, a fresh link is
 // fetched and playback carries on from the same point.
-function player(x) {
-  const a = document.createElement("audio"); a.controls = true; a.preload = "none";
-  a.setAttribute("controlsList", "nodownload noremoteplayback"); a.disableRemotePlayback = true;
-  a.oncontextmenu = (e) => e.preventDefault();
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const keep = { get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
+               set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+// Our own player: play/pause, scrub, back/forward 15s, speed, remembers where
+// you got to, and shows how much you've listened. Audio stays in Learn: no
+// browser controls (so no Download), no right-click, and the private link only
+// works for 10 minutes; a fresh one is fetched if it runs out mid-listen.
+// Fires "listened" on the card once 90% has been heard.
+function player(x, key) {
+  const wrap = document.createElement("div"); wrap.className = "pl loading";
+  wrap.oncontextmenu = (e) => e.preventDefault();
+  const a = document.createElement("audio"); a.preload = "metadata"; a.disableRemotePlayback = true;
+  const pp = document.createElement("button"); pp.type = "button"; pp.className = "pp"; pp.innerHTML = PLAY; pp.setAttribute("aria-label", "Play");
+  const mid = document.createElement("div"); mid.className = "mid";
+  const bar = document.createElement("input"); bar.type = "range"; bar.min = 0; bar.max = 1000; bar.value = 0; bar.setAttribute("aria-label", "Position");
+  const times = document.createElement("div"); times.className = "times"; times.innerHTML = "<span>0:00</span><span></span>";
+  times.lastChild.textContent = clock(x.duration_s);
+  mid.append(bar, times);
+  const tools = document.createElement("div"); tools.className = "tools";
+  const mk = (t, f, label) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = f; if (label) b.setAttribute("aria-label", label); tools.appendChild(b); return b; };
+  mk("↺ 15s", () => { a.currentTime = Math.max(0, a.currentTime - 15); }, "Back 15 seconds");
+  mk("15s ↻", () => { a.currentTime = Math.min(a.duration || 1e9, a.currentTime + 15); }, "Forward 15 seconds");
+  const speeds = [1, 1.25, 1.5, 2]; let si = 0;
+  const sp = mk("1×", () => { si = (si + 1) % speeds.length; a.playbackRate = speeds[si]; sp.textContent = speeds[si] + "×"; }, "Speed");
+  const heard = document.createElement("span"); heard.className = "heard"; tools.appendChild(heard);
+  wrap.append(a, pp, mid, tools);
+
+  // what's been heard: seconds listened to, kept per mentee + piece
+  const memo = keep.get(key) || { at: 0, got: [] };
+  const got = new Set(memo.got);
+  const dur = () => a.duration || x.duration_s || 0;
+  const showHeard = () => {
+    const d = dur(); if (!d) return;
+    const pct = Math.min(100, Math.round((got.size / Math.ceil(d)) * 100));
+    heard.innerHTML = pct >= 90 ? "<b>✓ Listened</b>" : pct ? `Listened ${pct}%` : "";
+    if (pct >= 90 && !wrap.dataset.done) { wrap.dataset.done = 1; wrap.dispatchEvent(new CustomEvent("listened", { bubbles: true })); }
+  };
+  if (memo.at > 5) times.firstChild.textContent = "Resume " + clock(memo.at);
+  showHeard();
+
   const link = async () => { const { data } = await db.storage.from("mentorship-media").createSignedUrl(x.path, 600); return data?.signedUrl; };
-  link().then((u) => { if (u) a.src = u; });
+  link().then((u) => { if (u) { a.src = u; wrap.classList.remove("loading"); } });
+  a.onloadedmetadata = () => { if (memo.at > 5 && memo.at < a.duration - 5) a.currentTime = memo.at; times.lastChild.textContent = clock(a.duration); showHeard(); };
   let retry = 0;
   a.onerror = async () => {
     if (retry++ > 3) return;
-    const at = a.currentTime, playing = !a.paused || at > 0;
+    const at = a.currentTime, playing = !a.paused;
     const u = await link(); if (!u) return;
     a.src = u; a.currentTime = at; if (playing) a.play().catch(() => {});
   };
-  a.onplaying = () => { retry = 0; };
-  return a;
+  a.onplay = () => { pp.innerHTML = PAUSE; pp.setAttribute("aria-label", "Pause"); retry = 0; };
+  a.onpause = () => { pp.innerHTML = PLAY; pp.setAttribute("aria-label", "Play"); keep.set(key, { at: a.currentTime, got: [...got] }); };
+  let lastSave = 0;
+  a.ontimeupdate = () => {
+    const d = dur(); const p = d ? (a.currentTime / d) * 100 : 0;
+    if (!bar.dragging) { bar.value = Math.round(p * 10); bar.style.setProperty("--p", p + "%"); }
+    times.firstChild.textContent = clock(a.currentTime);
+    if (!a.paused && a.playbackRate <= 2) got.add(Math.floor(a.currentTime));
+    showHeard();
+    if (Date.now() - lastSave > 5000) { lastSave = Date.now(); keep.set(key, { at: a.currentTime, got: [...got] }); }
+  };
+  a.onended = () => { keep.set(key, { at: 0, got: [...got] }); };
+  pp.onclick = () => { if (a.paused) a.play().catch(() => {}); else a.pause(); };
+  bar.oninput = () => { bar.dragging = true; bar.style.setProperty("--p", bar.value / 10 + "%"); times.firstChild.textContent = clock((bar.value / 1000) * dur()); };
+  bar.onchange = () => { a.currentTime = (bar.value / 1000) * dur(); bar.dragging = false; };
+  return wrap;
 }
 
 // "name · email" repeated faintly across assigned work and the portfolio.
@@ -260,10 +331,7 @@ function assigned(t) {
   if (prev) { const a = document.createElement("p"); a.className = "after"; a.textContent = "Follows on from: " + prev.title; el.appendChild(a); }
   if (t.instructions) { const i = document.createElement("p"); i.className = "ins"; i.textContent = t.instructions; el.appendChild(i); }
   const x = t.media_id && media.get(t.media_id);
-  if (x) {
-    el.appendChild(player(x));
-    if (x.duration_s) { const l = document.createElement("div"); l.className = "len"; l.textContent = Math.round(x.duration_s / 60) + " min"; el.appendChild(l); }
-  }
+  if (x) el.appendChild(player(x, "bb-listen:" + t.id));
   const ta = document.createElement("textarea");
   ta.placeholder = t.kind === "Podcast" ? "Your notes: what will you take into your coaching? (optional)" : "Your answer or notes for your mentor";
   ta.value = t.mentee_response || "";
@@ -279,6 +347,7 @@ function assigned(t) {
     Object.assign(t, data); renderTasks();
   };
   r.append(b, msg); el.append(ta, r);
+  el.addEventListener("listened", () => { b.classList.add("ready"); msg.className = "msg ok"; msg.textContent = "Nice, you've listened. Add your notes and mark it done."; });
   return el;
 }
 
