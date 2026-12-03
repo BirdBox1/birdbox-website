@@ -2421,7 +2421,9 @@ function courseView(co, mine, preview, trialOk, waiting) {
     const g3 = el("div", "tiers");
     const t = co.one_to_one[0];
     const formBox = el("div", "bbap-learn"); formBox.hidden = true;
-    const c = card("By application", t.name, "Priced for you", "a monthly price from your coach after your call", t.includes,
+    // where prices start, in their currency (Nathan, 3 Dec 2026)
+    const c = card("By application", t.name, t.from != null ? "From " + new Intl.NumberFormat("en-IE", { style: "currency", currency: String(t.currency || "eur").toUpperCase(), minimumFractionDigits: 0 }).format(t.from / 100) : "Priced for you",
+      t.from != null ? "per month, VAT included. Your coach sets your price after your call." : "a monthly price from your coach after your call", t.includes,
       oneToOne || place || preview ? null : button("Apply →", (b) => {
         b.hidden = true; formBox.hidden = false;
         if (!formBox.dataset.ready) {

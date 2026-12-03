@@ -116,8 +116,12 @@ function tierCard(t, { pop, note, apply }) {
   c.appendChild(el("p", "l1-tier__name", t.quoted ? "By application" : "Tier " + t.tier));
   if (pop) c.appendChild(el("span", "ps-pop", pop));
   c.appendChild(el("h3", "l1-tier__what", t.name));
-  c.appendChild(el("div", "l1-tier__price", t.quoted ? "Priced for you" : t.amount != null ? money(t.amount, t.currency) : ""));
-  c.appendChild(el("div", "l1-tier__per", t.quoted ? "a monthly price from your coach after your call" : "per month, VAT included"));
+  // and where its prices start, in their currency (Nathan, 3 Dec 2026)
+  const from = t.quoted && t.from != null;
+  c.appendChild(el("div", "l1-tier__price", from ? "From " + money(t.from, t.currency)
+    : t.quoted ? "Priced for you" : t.amount != null ? money(t.amount, t.currency) : ""));
+  c.appendChild(el("div", "l1-tier__per", from ? "per month, VAT included. Your coach sets your price after your call."
+    : t.quoted ? "a monthly price from your coach after your call" : "per month, VAT included"));
   const ul = el("ul", "l1-tier__list");
   for (const i of t.includes || []) ul.appendChild(el("li", null, i));
   c.appendChild(ul);
