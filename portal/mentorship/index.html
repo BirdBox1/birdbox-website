@@ -78,7 +78,6 @@
       </div>
       <div class="grid3">
         <div class="field"><label for="a-start">Start date</label><input id="a-start" type="date"></div>
-        <div class="field"><label for="a-weeks">Weeks</label><input id="a-weeks" type="number" value="12" min="1"></div>
         <div class="field"><label for="a-cohort">Group <span class="hint">(optional)</span></label><input id="a-cohort" placeholder="e.g. Jan 2027"></div>
       </div>
       <button id="a-go" class="btn" type="button">Add mentee</button>
@@ -164,7 +163,8 @@ async function load() {
   if (current) openDetail(list.find((x) => x.id === current.id));
 }
 
-const weekOf = (m) => Math.max(1, Math.min(m.weeks, Math.floor((Date.now() - new Date(m.start_date + "T00:00:00")) / 86400000 / 7) + 1));
+// The mentorship has no end date (Nathan, 3 Dec 2026): just which week they are in.
+const weekOf = (m) => Math.max(1, Math.floor((Date.now() - new Date(m.start_date + "T00:00:00")) / 86400000 / 7) + 1);
 const unread = (m) => refl.filter((r) => r.mentorship_id === m.id && r.submitted_at && !r.mentor_comment).length;
 
 function renderList() {
@@ -180,7 +180,7 @@ function renderList() {
     a.querySelector("b").textContent = [m.first_name, m.last_name].filter(Boolean).join(" ") || "—"; a.querySelector(".hint").textContent = m.email + (photoOf(m) ? "" : " · no photo yet");
     td("BirdBox Mentorship");
     td("").textContent = m.mentor_name || "—";
-    td("").textContent = weekOf(m) + " / " + m.weeks + (m.cohort ? " · " + m.cohort : "");
+    td("").textContent = "Week " + weekOf(m) + (m.cohort ? " · " + m.cohort : "");
     const mt = tasks.filter((x) => x.mentorship_id === m.id), md = mt.filter((x) => x.completed_at).length;
     td("").textContent = mt.length ? md + " of " + mt.length + " done" : "—";
     const u = unread(m); td(u ? `<span class="pill due">${u} waiting</span>` : "—");
@@ -200,7 +200,7 @@ $("a-go").addEventListener("click", async () => {
   const { error } = await db.from("learn_mentorships").insert({
     email, first_name: $("a-first").value.trim() || null, last_name: $("a-last").value.trim() || null,
     brand: "tcc", track: "essential", mentor_id: mentor ? mentor.id : null, mentor_name: mentor ? mentor.full_name : null,
-    start_date: $("a-start").value || new Date().toISOString().slice(0, 10), weeks: parseInt($("a-weeks").value, 10) || 12, cohort: $("a-cohort").value.trim() || null,
+    start_date: $("a-start").value || new Date().toISOString().slice(0, 10), cohort: $("a-cohort").value.trim() || null,
   });
   $("a-go").disabled = false;
   if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
