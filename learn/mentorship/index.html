@@ -70,6 +70,11 @@
   .choice button{font:inherit;font-size:14px;text-align:left;padding:10px 12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);cursor:pointer}
   .choice button.on{background:var(--accent);color:#0C1116;border-color:var(--accent)}
   .rep .qn{color:var(--accent);font-weight:800;margin-right:6px}
+  .listen{border:1px solid var(--line);padding:16px;background:var(--paper)}
+  .listen h3{margin:0 0 4px;font-size:15px}
+  .listen .st{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+  .listen audio{width:100%;display:block}
+  .listen .len{font-size:13px;color:var(--muted);margin-top:6px}
 </style>
 <link rel="icon" href="/favicon-birdbox.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-birdbox-32.png">
@@ -123,7 +128,7 @@ const $ = (id) => document.getElementById(id);
 import { WEEKS } from "/learn/mentorship/weeks.js";
 const KIND = { start: "Start of the week", end: "End of the week" };
 
-let m = null, refl = new Map();
+let m = null, refl = new Map(), media = [];
 
 boot();
 async function boot() {
@@ -142,6 +147,9 @@ async function boot() {
   m = data[0];
   const { data: r } = await db.from("learn_mentor_reflections").select("*").eq("mentorship_id", m.id);
   for (const x of r || []) refl.set(x.week + ":" + x.kind, x);
+  // audio your mentor has given to a week (mentorship_media; only given ones are visible)
+  const { data: md } = await db.from("mentorship_media").select("id, title, media, week, path, duration_s").not("week", "is", null).order("created_at");
+  media = md || [];
   render();
 }
 
@@ -173,6 +181,7 @@ function weekBlock(w, open) {
   const from = new Date(new Date(m.start_date + "T00:00:00").getTime() + (w - 1) * 7 * 86400000);
   s.querySelector(".t").textContent = (WEEKS[w] ? WEEKS[w].title + " · " : "") + "w/c " + from.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   const body = document.createElement("div"); body.className = "body";
+  for (const x of media.filter((x) => x.week === w)) body.append(listen(x));
   if (WEEKS[w]) body.append(report(w, "start"), report(w, "end"));
   else { const p = document.createElement("p"); p.className = "soon"; p.textContent = "This week's reflections will appear here soon. Your mentor is preparing them."; body.append(p); }
   d.append(s, body);
@@ -183,6 +192,18 @@ function weekBlock(w, open) {
     sp.textContent = n === 2 ? "✓ Both reflections done" : n + " of 2 reflections done";
   });
   return d;
+}
+
+function listen(x) {
+  const el = document.createElement("div"); el.className = "listen";
+  const k = document.createElement("p"); k.className = "st"; k.textContent = "Listen · " + (x.media === "Podcast" ? "Audio" : x.media);
+  const h = document.createElement("h3"); h.textContent = x.title;
+  const a = document.createElement("audio"); a.controls = true; a.preload = "none";
+  el.append(k, h, a);
+  if (x.duration_s) { const l = document.createElement("div"); l.className = "len"; l.textContent = Math.round(x.duration_s / 60) + " min"; el.append(l); }
+  // private file: a link that works for an hour, made when the week is drawn
+  db.storage.from("mentorship-media").createSignedUrl(x.path, 3600).then(({ data }) => { if (data?.signedUrl) a.src = data.signedUrl; });
+  return el;
 }
 
 function report(w, kind) {

@@ -170,4 +170,9 @@ const MADE={
   "Cueing":["Article","Activity"],
   "Internal and external focus":["Video lecture","Article"],
 };
-function madeFor(bank,topic){ return MADE[topic] || (bank==="wider"?[]:["Video lecture"]); }
+function madeFor(bank,topic){
+  const eg = MADE[topic] || (bank==="wider"?[]:["Video lecture"]);
+  // real media from mentorship_media (media.js) are added on top of the example ones
+  const real = typeof realMediaFor==="function" ? realMediaFor(topic) : [];
+  return [...new Set([...eg, ...real])];
+}
