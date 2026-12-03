@@ -123,7 +123,13 @@ async function addMentorLink(after) {
   if (document.getElementById("mentorlink")) return;
   const { data: { session } } = await db.auth.getSession();
   if (!session) {
-    const { data: sub } = db.auth.onAuthStateChange((_e, s) => { if (s) { sub.subscription.unsubscribe(); addMentorLink(after); } });
+    // Never call the database from inside this callback: supabase-js holds
+    // its sign-in lock while it runs, and any getSession() would then wait
+    // for ever (it froze the Programming portal button, 3 Dec 2026).
+    // setTimeout runs it after the callback has finished.
+    const { data: sub } = db.auth.onAuthStateChange((_e, s) => {
+      if (s) { setTimeout(() => { sub.subscription.unsubscribe(); addMentorLink(after); }, 0); }
+    });
     return;
   }
   const { data: staff } = await db.from("staff").select("id, role, active").eq("id", session.user.id).maybeSingle();
