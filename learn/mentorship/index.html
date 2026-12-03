@@ -75,6 +75,14 @@
   .listen .st{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
   .listen audio{width:100%;display:block}
   .listen .len{font-size:13px;color:var(--muted);margin-top:6px}
+  .listen .ins{font-size:15px;line-height:1.6;white-space:pre-wrap;margin:0 0 10px}
+  .listen textarea{width:100%;min-height:70px;font:inherit;font-size:15px;padding:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);resize:vertical;margin-top:10px}
+  .listen .after{font-size:12px;color:var(--muted);margin:0 0 8px}
+  .done-list .item{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .done-list .item:last-child{border-bottom:0}
+  .done-list .tick{color:var(--good);font-weight:800}
+  .done-list .meta{font-size:13px;color:var(--muted)}
+  .done-list .note{font-size:14px;line-height:1.55;white-space:pre-wrap;grid-column:2}
 </style>
 <link rel="icon" href="/favicon-birdbox.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-birdbox-32.png">
@@ -100,7 +108,7 @@
   <div id="app" class="hidden">
     <p class="kicker" id="m-kicker">Mentorship</p>
     <h1>My mentorship</h1>
-    <p class="lede">Each week has two reflections: one at the start, before the week's learning, and one at the end. Your mentor reads both and replies here.</p>
+    <p class="lede">Your mentor assigns you audio, tasks and reflections. Do them, mark them done, and they build into your activity portfolio. Each week also has two reflections: one at the start and one at the end.</p>
 
     <div class="panel">
       <div class="facts">
@@ -110,6 +118,9 @@
         <div class="fact"><b>Started</b><span id="f-start"></span></div>
       </div>
     </div>
+
+    <div id="todo"></div>
+    <div id="portfolio"></div>
 
     <div id="weeks"></div>
 
@@ -128,7 +139,7 @@ const $ = (id) => document.getElementById(id);
 import { WEEKS } from "/learn/mentorship/weeks.js";
 const KIND = { start: "Start of the week", end: "End of the week" };
 
-let m = null, refl = new Map(), media = [];
+let m = null, refl = new Map(), media = new Map(), tasks = [];
 
 boot();
 async function boot() {
@@ -147,9 +158,12 @@ async function boot() {
   m = data[0];
   const { data: r } = await db.from("learn_mentor_reflections").select("*").eq("mentorship_id", m.id);
   for (const x of r || []) refl.set(x.week + ":" + x.kind, x);
-  // audio your mentor has given to a week (mentorship_media; only given ones are visible)
-  const { data: md } = await db.from("mentorship_media").select("id, title, media, week, path, duration_s").not("week", "is", null).order("created_at");
-  media = md || [];
+  // what your mentor has assigned you, and the audio that goes with it
+  const [{ data: as }, { data: md }] = await Promise.all([
+    db.from("mentorship_assignments").select("*").eq("mentorship_id", m.id).order("assigned_at"),
+    db.from("mentorship_media").select("id, title, media, path, duration_s"),
+  ]);
+  tasks = as || []; for (const x of md || []) media.set(x.id, x);
   render();
 }
 
@@ -171,6 +185,72 @@ function render() {
   // open this week; if its questions aren't ready yet, also open the latest week that has them
   let ready = now; while (ready > 1 && !WEEKS[ready]) ready--;
   for (let w = now; w >= 1; w--) box.appendChild(weekBlock(w, w === now || w === ready));
+  renderTasks();
+}
+
+const kindLabel = (k) => k === "Podcast" ? "Listen" : k === "Reflection report" ? "Reflection" : k === "Activity" ? "Task" : k;
+
+function renderTasks() {
+  const open = tasks.filter((t) => !t.completed_at), done = tasks.filter((t) => t.completed_at);
+  const todo = $("todo"); todo.innerHTML = "";
+  if (open.length) {
+    const h = document.createElement("p"); h.className = "kicker"; h.textContent = "Assigned to you";
+    todo.append(h, ...open.map(assigned));
+    todo.lastChild.style.marginBottom = "28px";
+  }
+  const pf = $("portfolio"); pf.innerHTML = "";
+  if (done.length) {
+    const panel = document.createElement("div"); panel.className = "panel done-list";
+    const h = document.createElement("p"); h.className = "kicker"; h.textContent = "My activity portfolio · " + done.length + " done";
+    panel.appendChild(h);
+    for (const t of done.slice().reverse()) {
+      const it = document.createElement("div"); it.className = "item";
+      const tick = document.createElement("span"); tick.className = "tick"; tick.textContent = "✓";
+      const body = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = t.title;
+      const meta = document.createElement("div"); meta.className = "meta";
+      meta.textContent = kindLabel(t.kind) + " · " + t.topic + " · done " + new Date(t.completed_at).toLocaleDateString("en-GB");
+      body.append(b, meta);
+      it.append(tick, body);
+      if (t.mentee_response) { const n = document.createElement("div"); n.className = "note"; n.textContent = t.mentee_response; it.appendChild(n); }
+      if (t.mentor_comment) { const c = document.createElement("div"); c.className = "comment"; c.style.gridColumn = "2"; c.innerHTML = "<b></b>"; c.querySelector("b").textContent = "From " + (m.mentor_name || "your mentor"); c.appendChild(document.createTextNode(t.mentor_comment)); it.appendChild(c); }
+      panel.appendChild(it);
+    }
+    pf.appendChild(panel);
+  }
+}
+
+function assigned(t) {
+  const el = document.createElement("div"); el.className = "listen"; el.style.marginBottom = "10px";
+  const k = document.createElement("p"); k.className = "st"; k.textContent = kindLabel(t.kind) + " · " + t.topic;
+  const h = document.createElement("h3"); h.textContent = t.title;
+  el.append(k, h);
+  const prev = t.follows_id && tasks.find((x) => x.id === t.follows_id);
+  if (prev) { const a = document.createElement("p"); a.className = "after"; a.textContent = "Follows on from: " + prev.title; el.appendChild(a); }
+  if (t.instructions) { const i = document.createElement("p"); i.className = "ins"; i.textContent = t.instructions; el.appendChild(i); }
+  const x = t.media_id && media.get(t.media_id);
+  if (x) {
+    const a = document.createElement("audio"); a.controls = true; a.preload = "none"; el.appendChild(a);
+    if (x.duration_s) { const l = document.createElement("div"); l.className = "len"; l.textContent = Math.round(x.duration_s / 60) + " min"; el.appendChild(l); }
+    // private file: a link that works for an hour
+    db.storage.from("mentorship-media").createSignedUrl(x.path, 3600).then(({ data }) => { if (data?.signedUrl) a.src = data.signedUrl; });
+  }
+  const ta = document.createElement("textarea");
+  ta.placeholder = t.kind === "Podcast" ? "Your notes: what will you take into your coaching? (optional)" : "Your answer or notes for your mentor";
+  ta.value = t.mentee_response || "";
+  const r = document.createElement("div"); r.className = "row";
+  const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "Mark as done";
+  const msg = document.createElement("span"); msg.className = "msg";
+  b.onclick = async () => {
+    if (t.kind !== "Podcast" && !ta.value.trim()) { msg.className = "msg err"; msg.textContent = "Add your answer first."; return; }
+    b.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
+    const { data, error } = await db.from("mentorship_assignments").update({ completed_at: new Date().toISOString(), mentee_response: ta.value.trim() || null }).eq("id", t.id).select("*").single();
+    b.disabled = false;
+    if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
+    Object.assign(t, data); renderTasks();
+  };
+  r.append(b, msg); el.append(ta, r);
+  return el;
 }
 
 function weekBlock(w, open) {
@@ -181,7 +261,6 @@ function weekBlock(w, open) {
   const from = new Date(new Date(m.start_date + "T00:00:00").getTime() + (w - 1) * 7 * 86400000);
   s.querySelector(".t").textContent = (WEEKS[w] ? WEEKS[w].title + " · " : "") + "w/c " + from.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   const body = document.createElement("div"); body.className = "body";
-  for (const x of media.filter((x) => x.week === w)) body.append(listen(x));
   if (WEEKS[w]) body.append(report(w, "start"), report(w, "end"));
   else { const p = document.createElement("p"); p.className = "soon"; p.textContent = "This week's reflections will appear here soon. Your mentor is preparing them."; body.append(p); }
   d.append(s, body);
@@ -192,18 +271,6 @@ function weekBlock(w, open) {
     sp.textContent = n === 2 ? "✓ Both reflections done" : n + " of 2 reflections done";
   });
   return d;
-}
-
-function listen(x) {
-  const el = document.createElement("div"); el.className = "listen";
-  const k = document.createElement("p"); k.className = "st"; k.textContent = "Listen · " + (x.media === "Podcast" ? "Audio" : x.media);
-  const h = document.createElement("h3"); h.textContent = x.title;
-  const a = document.createElement("audio"); a.controls = true; a.preload = "none";
-  el.append(k, h, a);
-  if (x.duration_s) { const l = document.createElement("div"); l.className = "len"; l.textContent = Math.round(x.duration_s / 60) + " min"; el.append(l); }
-  // private file: a link that works for an hour, made when the week is drawn
-  db.storage.from("mentorship-media").createSignedUrl(x.path, 3600).then(({ data }) => { if (data?.signedUrl) a.src = data.signedUrl; });
-  return el;
 }
 
 function report(w, kind) {

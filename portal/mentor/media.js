@@ -1,59 +1,84 @@
 // portal/mentor/media.js
 //
-// Real mentorship media in the Topic bank (Nathan, 3 Dec 2026). The rest of
-// the Topic bank is still example data; this part is real: audio files
-// stored in the private "mentorship-media" bucket, one row each in
-// public.mentorship_media (see sql/mentorship-media.sql).
+// The real part of the Topic bank (Nathan, 3 Dec 2026): pick, assign, complete.
 //
-// Staff can play, upload and remove audio for a topic, and give it to a
-// mentorship week. Mentees with an active mentorship hear audio given to a
-// week on /learn/mentorship/ (week 2 audio appears in their week 2).
+//  - Audio for a topic lives in the private "mentorship-media" bucket, one row
+//    each in public.mentorship_media (sql/mentorship-media.sql).
+//  - A mentor picks a real mentee (learn_mentorships), then assigns an audio,
+//    or writes a task / reflection and assigns it. Each piece is a row in
+//    public.mentorship_assignments (sql/mentorship-assignments.sql). A follow-on
+//    piece points at the one it follows.
+//  - The mentee does it on /learn/mentorship/ and marks it done; mentors see
+//    assigned vs done here and on /portal/mentorship/.
 //
-// Loaded as a classic script before app.js, so app.js and topics.js can
-// read MEDIA_ROWS and call mediaPanel()/fillMediaPanel().
+// Loaded as a classic script before app.js, so app.js and topics.js can read
+// MEDIA_ROWS / REAL_MENTEES and call mediaPanel()/fillMediaPanel().
 
 const MEDIA_BUCKET = "mentorship-media";
-let MEDIA_ROWS = [];
+let MEDIA_ROWS = [], REAL_MENTEES = [], ASSIGNED = [];
+let assignTo = null; // learn_mentorships.id picked in the Topic bank
 
 async function loadMediaRows() {
   const db = window.MENTOR_DB;
   if (!db || window.MENTOR_STAFF?.local) return;
-  const { data, error } = await db.from("mentorship_media").select("*").order("created_at");
-  if (error) { console.error("mentorship_media", error); return; }
-  MEDIA_ROWS = data || [];
+  const [m, ms, as] = await Promise.all([
+    db.from("mentorship_media").select("*").order("created_at"),
+    db.from("learn_mentorships").select("id, email, first_name, last_name, status").eq("status", "active").order("first_name"),
+    db.from("mentorship_assignments").select("*").order("assigned_at"),
+  ]);
+  if (m.error || ms.error || as.error) { console.error("mentorship data", m.error || ms.error || as.error); return; }
+  MEDIA_ROWS = m.data || []; REAL_MENTEES = ms.data || []; ASSIGNED = as.data || [];
+  if (assignTo && !REAL_MENTEES.some((x) => x.id === assignTo)) assignTo = null;
+  if (!assignTo && REAL_MENTEES.length === 1) assignTo = REAL_MENTEES[0].id;
   if ((location.hash || "").startsWith("#topics")) route();
 }
 window.addEventListener("mentor-ready", () => { loadMediaRows(); });
 
+const menteeName = (m) => m ? ([m.first_name, m.last_name].filter(Boolean).join(" ") || m.email) : "";
 function realMediaFor(topic) {
   return [...new Set(MEDIA_ROWS.filter((r) => r.topic === topic).map((r) => r.media))];
 }
-
 const mmss = (s) => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "";
+const TASK_KINDS = ["Activity", "Reflection report", "Case study", "Observation check sheet", "Article"];
 
-function weekOptions(sel) {
-  let o = `<option value="">Not given to a week</option>`;
-  for (let w = 1; w <= 52; w++) o += `<option value="${w}" ${Number(sel) === w ? "selected" : ""}>Week ${w}</option>`;
-  return o;
+function menteePicker(id, extra) {
+  return `<select class="in" id="${id}" ${extra || ""}><option value="">Choose a mentee…</option>${REAL_MENTEES.map((m) =>
+    `<option value="${m.id}" ${m.id === assignTo ? "selected" : ""}>${esc(menteeName(m))}</option>`).join("")}</select>`;
 }
 
-// The audio block shown under an open topic.
+// The block shown under an open topic.
 function mediaPanel(topic) {
   const rows = MEDIA_ROWS.filter((r) => r.topic === topic);
-  return `<div id="mm-panel" style="grid-column:1/-1;margin-top:10px;border-top:1px solid var(--rule2);padding-top:10px">
-    <div class="small muted" style="margin-bottom:6px"><b>Audio for this topic</b> · mentees hear it in the week it is given to</div>
-    ${rows.map((r) => `<div class="mm-row" data-id="${r.id}" style="display:grid;grid-template-columns:1fr 170px auto;gap:8px;align-items:center;margin-bottom:8px">
+  const given = ASSIGNED.filter((a) => a.topic === topic);
+  const who = REAL_MENTEES.find((m) => m.id === assignTo);
+  const has = (mediaId) => who && given.some((a) => a.mentorship_id === who.id && a.media_id === mediaId);
+  return `<div id="mm-panel" style="grid-column:1/-1;margin-top:10px;display:grid;gap:12px">
+    <div class="row wrap" style="gap:8px;align-items:center"><span class="small muted">Assign to</span>${menteePicker("mm-who", 'style="width:auto"')}
+      ${REAL_MENTEES.length ? "" : '<span class="small muted">No active mentees yet. Add them on the Mentorship page.</span>'}</div>
+
+    <div><div class="small muted" style="margin-bottom:6px"><b>Audio</b></div>
+    ${rows.map((r) => `<div class="mm-row" data-id="${r.id}" style="display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin-bottom:8px">
         <div><b>${esc(r.title)}</b> <span class="small muted">${esc(r.media)}${r.duration_s ? " · " + mmss(r.duration_s) : ""}</span>
           <audio controls preload="none" style="width:100%;margin-top:4px" data-path="${esc(r.path)}"></audio></div>
-        <select class="in mm-week">${weekOptions(r.week)}</select>
+        <button class="btn pri sm mm-assign" type="button" ${who && !has(r.id) ? "" : "disabled"}>${has(r.id) ? "Assigned ✓" : "Assign"}</button>
         <button class="btn sm mm-del" type="button">Remove</button></div>`).join("") || `<div class="small muted" style="margin-bottom:8px">No audio yet.</div>`}
-    <div style="display:grid;grid-template-columns:1fr 1fr 170px auto;gap:8px;align-items:center">
+    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center">
       <input class="in" id="mm-file" type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,.mp3,.m4a,.wav">
       <input class="in" id="mm-title" placeholder="Title" value="${esc(topic)}">
-      <select class="in" id="mm-week">${weekOptions(null)}</select>
-      <button class="btn pri" id="mm-up" type="button">Add audio</button>
-    </div>
-    <div class="small" id="mm-msg" style="margin-top:6px"></div></div>`;
+      <button class="btn" id="mm-up" type="button">Upload audio</button></div></div>
+
+    <div><div class="small muted" style="margin-bottom:6px"><b>Task or reflection</b> · write it and assign it (follows on from the last thing they were given on this topic)</div>
+    <div style="display:grid;grid-template-columns:200px 1fr;gap:8px">
+      <select class="in" id="mm-kind">${TASK_KINDS.map((k) => `<option>${k}</option>`).join("")}</select>
+      <input class="in" id="mm-ttitle" placeholder="Title, e.g. Write your stated philosophy">
+      <textarea class="in" id="mm-instr" rows="3" style="grid-column:1/-1;height:auto" placeholder="What they need to do"></textarea></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="mm-task" type="button" ${who ? "" : "disabled"}>Assign task</button></div></div>
+
+    ${given.length ? `<div><div class="small muted" style="margin-bottom:6px"><b>Assigned on this topic</b></div>
+      ${given.map((a) => { const m = REAL_MENTEES.find((x) => x.id === a.mentorship_id);
+        return `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--rule2)"><b>${esc(menteeName(m) || "Former mentee")}</b> · ${esc(a.kind === "Podcast" ? "Audio" : a.kind)}: ${esc(a.title)} ·
+          ${a.completed_at ? `<span style="color:var(--good)">Done ${new Date(a.completed_at).toLocaleDateString("en-GB")}</span>` : `<span class="muted">Assigned ${new Date(a.assigned_at).toLocaleDateString("en-GB")}, not done yet</span>`}</div>`; }).join("")}</div>` : ""}
+    <div class="small" id="mm-msg"></div></div>`;
 }
 
 const audioLength = (file) => new Promise((res) => {
@@ -64,39 +89,55 @@ const audioLength = (file) => new Promise((res) => {
   a.src = u;
 });
 
+async function assign(topic, rec) {
+  const db = window.MENTOR_DB;
+  const prev = ASSIGNED.filter((a) => a.topic === topic && a.mentorship_id === assignTo).pop();
+  const row = { mentorship_id: assignTo, topic, follows_id: rec.media_id ? null : (prev?.id || null),
+    assigned_by: window.MENTOR_STAFF?.id || null, ...rec };
+  const { data, error } = await db.from("mentorship_assignments").insert(row).select("*").single();
+  if (error) return error;
+  ASSIGNED.push(data); return null;
+}
+
 // Wires the block up after the page has drawn it.
 async function fillMediaPanel(topic) {
   const box = document.getElementById("mm-panel"); if (!box) return;
   const db = window.MENTOR_DB;
   const msg = (t, bad) => { const m = document.getElementById("mm-msg"); if (m) { m.textContent = t; m.style.color = bad ? "var(--bad)" : "var(--good)"; } };
-  if (!db || window.MENTOR_STAFF?.local) { msg("Audio needs a real sign-in (not available on localhost).", true); return; }
+  if (!db || window.MENTOR_STAFF?.local) { msg("Needs a real sign-in (not available on localhost).", true); return; }
 
+  document.getElementById("mm-who").onchange = (e) => { assignTo = e.target.value || null; route(); };
   for (const a of box.querySelectorAll("audio[data-path]")) {
-    const { data } = await db.storage.from(MEDIA_BUCKET).createSignedUrl(a.dataset.path, 3600);
-    if (data?.signedUrl) a.src = data.signedUrl;
+    db.storage.from(MEDIA_BUCKET).createSignedUrl(a.dataset.path, 3600).then(({ data }) => { if (data?.signedUrl) a.src = data.signedUrl; });
   }
   for (const row of box.querySelectorAll(".mm-row")) {
-    const id = row.dataset.id;
-    row.querySelector(".mm-week").onchange = async (e) => {
-      const week = e.target.value ? Number(e.target.value) : null;
-      const { error } = await db.from("mentorship_media").update({ week }).eq("id", id);
-      if (error) { msg(error.message, true); return; }
-      const r = MEDIA_ROWS.find((x) => x.id === id); if (r) r.week = week;
-      toast(week ? `Given to week ${week}` : "Taken off its week");
+    const id = row.dataset.id, r = MEDIA_ROWS.find((x) => x.id === id);
+    row.querySelector(".mm-assign").onclick = async () => {
+      const err = await assign(topic, { kind: r.media, title: r.title, media_id: r.id });
+      if (err) { msg(err.message, true); return; }
+      route(); toast(`Assigned to ${menteeName(REAL_MENTEES.find((m) => m.id === assignTo)).split(" ")[0]}`);
     };
     row.querySelector(".mm-del").onclick = async () => {
-      const r = MEDIA_ROWS.find((x) => x.id === id); if (!r) return;
-      if (!confirm(`Remove "${r.title}"? Mentees will no longer hear it. This can't be undone.`)) return;
+      const n = ASSIGNED.filter((a) => a.media_id === id).length;
+      if (!confirm(`Remove "${r.title}"?${n ? ` It is assigned to ${n} mentee${n > 1 ? "s" : ""}; they will no longer be able to play it.` : ""} This can't be undone.`)) return;
       const { error } = await db.from("mentorship_media").delete().eq("id", id);
       if (error) { msg(error.message, true); return; }
       await db.storage.from(MEDIA_BUCKET).remove([r.path]);
       MEDIA_ROWS = MEDIA_ROWS.filter((x) => x.id !== id); route(); toast("Audio removed");
     };
   }
+  document.getElementById("mm-task").onclick = async () => {
+    const title = document.getElementById("mm-ttitle").value.trim();
+    const instructions = document.getElementById("mm-instr").value.trim();
+    if (!title) { msg("Add a title for the task.", true); return; }
+    if (!instructions) { msg("Say what they need to do.", true); return; }
+    const err = await assign(topic, { kind: document.getElementById("mm-kind").value, title, instructions });
+    if (err) { msg(err.message, true); return; }
+    route(); toast(`Task assigned to ${menteeName(REAL_MENTEES.find((m) => m.id === assignTo)).split(" ")[0]}`);
+  };
   document.getElementById("mm-up").onclick = async () => {
     const f = document.getElementById("mm-file").files[0];
     const title = document.getElementById("mm-title").value.trim();
-    const wv = document.getElementById("mm-week").value;
     if (!f) { msg("Choose an audio file first.", true); return; }
     if (!title) { msg("Add a title.", true); return; }
     if (f.size > 100 * 1024 * 1024) { msg("That file is over 100MB. Export it as MP3 or M4A instead of WAV.", true); return; }
@@ -106,11 +147,11 @@ async function fillMediaPanel(topic) {
     const path = `podcast/${crypto.randomUUID()}.${ext}`;
     const up = await db.storage.from(MEDIA_BUCKET).upload(path, f, { contentType: type });
     if (up.error) { btn.disabled = false; msg("Upload failed: " + up.error.message, true); return; }
-    const rec = { topic, media: "Podcast", title, week: wv ? Number(wv) : null, path, mime_type: type,
-      size_bytes: f.size, duration_s: await audioLength(f), added_by: window.MENTOR_STAFF?.id || null };
+    const rec = { topic, media: "Podcast", title, path, mime_type: type, size_bytes: f.size,
+      duration_s: await audioLength(f), added_by: window.MENTOR_STAFF?.id || null };
     const { data, error } = await db.from("mentorship_media").insert(rec).select("*").single();
     btn.disabled = false;
     if (error) { await db.storage.from(MEDIA_BUCKET).remove([path]); msg("Could not save: " + error.message, true); return; }
-    MEDIA_ROWS.push(data); route(); toast("Audio added");
+    MEDIA_ROWS.push(data); route(); toast("Audio added. Now assign it.");
   };
 }
