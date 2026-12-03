@@ -82,6 +82,9 @@
   .done-list .item:last-child{border-bottom:0}
   .done-list .tick{color:var(--good);font-weight:800}
   .done-list .meta{font-size:13px;color:var(--muted)}
+  /* faint name watermark over assigned work, so a screenshot shows whose copy it was */
+  .marked{position:relative}
+  .marked::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:var(--wm);background-repeat:repeat;opacity:.07}
   .done-list .note{font-size:14px;line-height:1.55;white-space:pre-wrap;grid-column:2}
 </style>
 <link rel="icon" href="/favicon-birdbox.ico" sizes="any">
@@ -156,6 +159,7 @@ async function boot() {
     return;
   }
   m = data[0];
+  document.documentElement.style.setProperty("--wm", watermark(session.user.email));
   const { data: r } = await db.from("learn_mentor_reflections").select("*").eq("mentorship_id", m.id);
   for (const x of r || []) refl.set(x.week + ":" + x.kind, x);
   // what your mentor has assigned you, and the audio that goes with it
@@ -200,7 +204,7 @@ function renderTasks() {
   }
   const pf = $("portfolio"); pf.innerHTML = "";
   if (done.length) {
-    const panel = document.createElement("div"); panel.className = "panel done-list";
+    const panel = document.createElement("div"); panel.className = "panel done-list marked";
     const h = document.createElement("p"); h.className = "kicker"; h.textContent = "My activity portfolio · " + done.length + " done";
     panel.appendChild(h);
     for (const t of done.slice().reverse()) {
@@ -220,8 +224,35 @@ function renderTasks() {
   }
 }
 
+// Audio stays in Learn: no download option, no right-click, and the private
+// link only works for 10 minutes. If it runs out mid-listen, a fresh link is
+// fetched and playback carries on from the same point.
+function player(x) {
+  const a = document.createElement("audio"); a.controls = true; a.preload = "none";
+  a.setAttribute("controlsList", "nodownload noremoteplayback"); a.disableRemotePlayback = true;
+  a.oncontextmenu = (e) => e.preventDefault();
+  const link = async () => { const { data } = await db.storage.from("mentorship-media").createSignedUrl(x.path, 600); return data?.signedUrl; };
+  link().then((u) => { if (u) a.src = u; });
+  let retry = 0;
+  a.onerror = async () => {
+    if (retry++ > 3) return;
+    const at = a.currentTime, playing = !a.paused || at > 0;
+    const u = await link(); if (!u) return;
+    a.src = u; a.currentTime = at; if (playing) a.play().catch(() => {});
+  };
+  a.onplaying = () => { retry = 0; };
+  return a;
+}
+
+// "name · email" repeated faintly across assigned work and the portfolio.
+function watermark(email) {
+  const t = String(email || "").replace(/[<>&"']/g, "");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="160"><text x="10" y="90" transform="rotate(-18 180 80)" font-family="Arial" font-size="15" fill="#ffffff">${t} · BirdBox Mentorship</text></svg>`;
+  return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+}
+
 function assigned(t) {
-  const el = document.createElement("div"); el.className = "listen"; el.style.marginBottom = "10px";
+  const el = document.createElement("div"); el.className = "listen marked"; el.style.marginBottom = "10px";
   const k = document.createElement("p"); k.className = "st"; k.textContent = kindLabel(t.kind) + " · " + t.topic;
   const h = document.createElement("h3"); h.textContent = t.title;
   el.append(k, h);
@@ -230,10 +261,8 @@ function assigned(t) {
   if (t.instructions) { const i = document.createElement("p"); i.className = "ins"; i.textContent = t.instructions; el.appendChild(i); }
   const x = t.media_id && media.get(t.media_id);
   if (x) {
-    const a = document.createElement("audio"); a.controls = true; a.preload = "none"; el.appendChild(a);
+    el.appendChild(player(x));
     if (x.duration_s) { const l = document.createElement("div"); l.className = "len"; l.textContent = Math.round(x.duration_s / 60) + " min"; el.appendChild(l); }
-    // private file: a link that works for an hour
-    db.storage.from("mentorship-media").createSignedUrl(x.path, 3600).then(({ data }) => { if (data?.signedUrl) a.src = data.signedUrl; });
   }
   const ta = document.createElement("textarea");
   ta.placeholder = t.kind === "Podcast" ? "Your notes: what will you take into your coaching? (optional)" : "Your answer or notes for your mentor";
