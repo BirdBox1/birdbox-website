@@ -55,6 +55,9 @@ const __watched = async (req) => {
       help: list(b.help), why: clean(b.why, 1500), quals: clean(b.quals, 300),
       times: list(b.times), heard: clean(b.heard, 80),
     };
+    // came through that mentor's own link (/mentorship/apply/?coach=nathan)
+    const via = MENTOR_TEAM.find((m) => m.code && m.code === clean(b.via_link, 40) && m.id === pref);
+    if (via) answers.via_link = via.code;
 
     // One live application per email: a second go updates it.
     const { data: existing } = await db.from("mentor_applications").select("id, status, stripe_customer_id")

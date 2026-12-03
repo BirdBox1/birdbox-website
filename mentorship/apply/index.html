@@ -64,6 +64,7 @@
   <div class="eyebrow">BirdBox Mentorship · starts 4 January 2027</div>
   <h1>Pre-register</h1>
   <p class="sub">A few minutes, four short steps. Only the questions marked <b>*</b> are needed; everything else just helps your mentor get to know you before the call.</p>
+  <div class="pick hidden" id="linked" style="margin:0 0 20px"><img id="lkimg" alt=""><div><span>Your mentor</span><b id="lkname"></b></div></div>
   <div class="bar" id="bar"><span></span><span></span><span></span><span></span></div>
   <form id="f" novalidate>
 
@@ -128,15 +129,19 @@ const COUNTRIES = [["IE","Ireland"],["GB","United Kingdom"],["AT","Austria"],["B
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const f = $("#f"); let step = 1; const chosen = { help: [], times: [], mentor: "" };
+// A mentor's own link, /mentorship/apply/?coach=nathan (Nathan, 3 Dec 2026):
+// that mentor is chosen for them, and offered even before they set places.
+const linkCode = (new URLSearchParams(location.search).get("coach") || "").toLowerCase().replace(/[^a-z]/g, "");
+let linked = "";
 document.querySelectorAll("[data-chips]").forEach((el) => { const key = el.dataset.chips; el.innerHTML = (key === "help" ? HELP : TIMES).map((x) => `<button type="button" data-v="${x}">${x}</button>`).join("");
   el.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; b.classList.toggle("on"); const v = b.dataset.v; chosen[key] = chosen[key].includes(v) ? chosen[key].filter((x) => x !== v) : [...chosen[key], v]; }; });
 // Preferred mentor: the mentor team, with each mentor's price and places left.
 let MENTORS = [];
-const lineFor = (m) => `€${m.price || 70} a week · ${m.placesLeft} place${m.placesLeft === 1 ? "" : "s"} left` + (m.region ? ` · ${m.region}` : "");
+const lineFor = (m) => `€${m.price || 70} a week` + (m.placesLeft > 0 ? ` · ${m.placesLeft} place${m.placesLeft === 1 ? "" : "s"} left` : "") + (m.region ? ` · ${m.region}` : "");
 // Only mentors with places left are offered. If nobody has places yet,
 // no names are shown at all: we match them ourselves (Nathan, 26 Nov).
 function drawMentors() {
-  const open = MENTORS.filter((m) => m.placesLeft > 0);
+  const open = MENTORS.filter((m) => m.placesLeft > 0 || m.id === linked);
   if (!open.some((m) => m.id === chosen.mentor)) chosen.mentor = "";
   $("#mentorbox").classList.toggle("hidden", !open.length);
   $("#nomentors").classList.toggle("hidden", !!open.length);
@@ -150,8 +155,13 @@ function showPick() {
   if (m) { $("#mpimg").src = m.photo; $("#mpname").textContent = m.name; $("#mpline").textContent = lineFor(m); }
 }
 $("#mentorsel").onchange = (e) => { chosen.mentor = e.target.value; showPick(); };
-import("/portal/mentor/mentor-team.js?v=3").then(({ MENTOR_TEAM }) => {
+import("/portal/mentor/mentor-team.js?v=4").then(({ MENTOR_TEAM }) => {
   MENTORS = MENTOR_TEAM.map((m) => ({ id: m.id, name: m.name, price: m.price || 70, photo: `/birdbox-team/${m.photo}.jpeg`, placesLeft: 0 }));
+  const lm = linkCode && MENTOR_TEAM.find((m) => m.code === linkCode);
+  if (lm) {
+    linked = chosen.mentor = lm.id;
+    $("#lkimg").src = `/birdbox-team/${lm.photo}.jpeg`; $("#lkname").textContent = lm.name; $("#linked").classList.remove("hidden");
+  }
   drawMentors();
   return fetch("/.netlify/functions/mentorship-mentors").then((r) => r.json()).then(({ mentors }) => { if (mentors && mentors.length) { MENTORS = mentors; drawMentors(); } });
 }).catch(() => {});
@@ -188,7 +198,7 @@ function data() { const d = Object.fromEntries(new FormData(f));
   // drop the leading 0 people type before a local number (Italy keeps it)
   let num = String($("#phonenum").value || "").replace(/[^\d]/g, "");
   if ($("#dial").value !== "39") num = num.replace(/^0+/, "");
-  d.phone = num ? ($("#dial").value ? `+${$("#dial").value} ${num}` : num) : ""; d.help = chosen.help; d.times = chosen.times; d.preferred_mentor = chosen.mentor; d.business = !!$("#business").checked; d.agree_record = !!f.agree_record.checked; d.agree_card = !!f.agree_card.checked; return d; }
+  d.phone = num ? ($("#dial").value ? `+${$("#dial").value} ${num}` : num) : ""; d.help = chosen.help; d.times = chosen.times; d.preferred_mentor = chosen.mentor; d.via_link = linked && chosen.mentor === linked ? linkCode : ""; d.business = !!$("#business").checked; d.agree_record = !!f.agree_record.checked; d.agree_card = !!f.agree_card.checked; return d; }
 function check(n) {
   const d = data(); const need = { 1: [["first_name","your first name"],["last_name","your last name"],["email","your email"],["country","your country"]], 2: [["role","your role"],["years","how long you've coached"]] }[n] || [];
   for (const [k, l] of need) if (!String(d[k] || "").trim()) return `Please add ${l}.`;

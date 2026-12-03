@@ -107,7 +107,7 @@ async function officeEmail(app) {
     `Role: ${a.role || "-"} · coaching ${a.years || "-"} years${a.gym ? " · " + a.gym : ""}`,
     `Help with: ${(a.help || []).join(", ") || "-"}`,
     a.why ? `In their words: "${a.why}"` : "",
-    `Preferred mentor: ${mentor} · best times: ${(a.times || []).join(", ") || "-"}`,
+    `Preferred mentor: ${mentor}${a.via_link ? " (through their own link)" : ""} · best times: ${(a.times || []).join(", ") || "-"}`,
     app.business_name ? `Business: ${app.business_name}${app.vat_number ? " · VAT " + app.vat_number + " (" + (app.vat_checked || "-") + ")" : ""}` : "",
     `Next: allocate a mentor in the mentor portal (New mentees).`,
   ].filter(Boolean);
