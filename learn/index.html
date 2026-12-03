@@ -2311,6 +2311,12 @@ async function account(path, opts = {}) {
 // so if they fail the person just never sees them. The office hears of it
 // through the browser error list (step 4C, 30 Nov 2026).
 function quietFail(call, err) {
+  // No status means the answer never arrived: the phone lost signal or the
+  // page was closed mid-load ("Failed to fetch", "Load failed"). That is not
+  // our server, so it is not reported (1 Dec 2026, four alarms overnight).
+  // A bug on the page has no status either, so only the browser's own
+  // connection messages are skipped.
+  if (!(err && err.status) && /failed to fetch|load failed|networkerror|network connection/i.test(String(err && err.message))) return;
   const status = Number(err && err.status) || 500;
   if (status === 401) return; // signed out: normal
   try {
