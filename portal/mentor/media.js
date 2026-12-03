@@ -59,7 +59,7 @@ function mediaPanel(topic) {
     <div><div class="small muted" style="margin-bottom:6px"><b>Audio</b></div>
     ${rows.map((r) => `<div class="mm-row" data-id="${r.id}" style="display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin-bottom:8px">
         <div><b>${esc(r.title)}</b> <span class="small muted">${esc(r.media)}${r.duration_s ? " · " + mmss(r.duration_s) : ""}</span>
-          <audio controls preload="none" style="width:100%;margin-top:4px" data-path="${esc(r.path)}"></audio></div>
+          <audio controls preload="none" controlslist="nodownload" oncontextmenu="return false" style="width:100%;margin-top:4px" data-path="${esc(r.path)}"></audio></div>
         <button class="btn pri sm mm-assign" type="button" ${who && !has(r.id) ? "" : "disabled"}>${has(r.id) ? "Assigned ✓" : "Assign"}</button>
         <button class="btn sm mm-del" type="button">Remove</button></div>`).join("") || `<div class="small muted" style="margin-bottom:8px">No audio yet.</div>`}
     <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center">
@@ -108,7 +108,7 @@ async function fillMediaPanel(topic) {
 
   document.getElementById("mm-who").onchange = (e) => { assignTo = e.target.value || null; route(); };
   for (const a of box.querySelectorAll("audio[data-path]")) {
-    db.storage.from(MEDIA_BUCKET).createSignedUrl(a.dataset.path, 3600).then(({ data }) => { if (data?.signedUrl) a.src = data.signedUrl; });
+    db.storage.from(MEDIA_BUCKET).createSignedUrl(a.dataset.path, 600).then(({ data }) => { if (data?.signedUrl) a.src = data.signedUrl; });
   }
   for (const row of box.querySelectorAll(".mm-row")) {
     const id = row.dataset.id, r = MEDIA_ROWS.find((x) => x.id === id);
