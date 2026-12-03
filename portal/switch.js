@@ -115,18 +115,24 @@ function addToMainMenu() {
   addMentorLink(a);
 }
 
-// The mentor portal is being built: only admins and the build team see the link (access.js).
+// Mentorship: only admins and the build team see the link (access.js).
+// The sign-in can still be refreshing when the menu is built (the portal app
+// waking up), so if there's no session yet, try again once it arrives
+// instead of leaving the link out (Nathan, 3 Dec 2026).
 async function addMentorLink(after) {
   if (document.getElementById("mentorlink")) return;
   const { data: { session } } = await db.auth.getSession();
-  if (!session) return;
+  if (!session) {
+    const { data: sub } = db.auth.onAuthStateChange((_e, s) => { if (s) { sub.subscription.unsubscribe(); addMentorLink(after); } });
+    return;
+  }
   const { data: staff } = await db.from("staff").select("id, role, active").eq("id", session.user.id).maybeSingle();
-  if (!canUseMentor(staff)) return;
+  if (!canUseMentor(staff) || document.getElementById("mentorlink")) return;
   const m = document.createElement("a");
   m.id = "mentorlink";
   m.className = "linkbtn";
   m.href = "/portal/mentor/";
-  m.textContent = "Mentor portal (being built)";
+  m.textContent = "Mentorship";
   after.after(m);
 }
 
