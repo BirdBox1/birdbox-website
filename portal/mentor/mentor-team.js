@@ -7,13 +7,17 @@
 // photo = their picture on the public team page (/birdbox-team/).
 // price = € a week (staff €70, Nathan €85: decided 25 Nov). How many mentees
 // each mentor takes is NOT here: they set it in their calendar page (places).
+// code = their own share link, /mentorship/apply/?coach=<code> (Nathan,
+// 3 Dec 2026): the form opens with them chosen and the link preview is their
+// card (netlify/edge-functions/mentorship-share.js). Add a code to give a
+// mentor a link.
 
 export const DEFAULT_PRICE = 70;
 export const priceOf = (m) => m.price || DEFAULT_PRICE;
 
 export const MENTOR_TEAM = [
-  { id: "ac2157f5-5b2a-4a67-a243-e044ce808ca8", name: "Nathan Bird",          photo: "nathan-bird",          founder: true, price: 85 },
-  { id: "68d7ed37-16f3-4e5d-be8b-654e9621197a", name: "Michaela Dotterweich", photo: "michaela-dotterweich" },
+  { id: "ac2157f5-5b2a-4a67-a243-e044ce808ca8", name: "Nathan Bird",          photo: "nathan-bird",          founder: true, price: 85, code: "nathan" },
+  { id: "68d7ed37-16f3-4e5d-be8b-654e9621197a", name: "Michaela Dotterweich", photo: "michaela-dotterweich", code: "michaela" },
   { id: "e0cb29c8-fe63-4028-aac7-47258536b98a", name: "Barney Linssen",       photo: "barney-linssen" },
   { id: "96082817-8341-434d-8c67-bc6c60ca68b1", name: "Mel Zinggrebe",        photo: "mel-zinggrebe" },
   { id: "08d5eb77-4c58-470e-83d2-7d2668b683ea", name: "Marcus Grimalt",       photo: "marcus-grimalt" },
