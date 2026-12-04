@@ -24,7 +24,6 @@
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, sendMail, OFFICE } from "../lib/directory.mjs";
-import { stripe } from "../lib/mentorship-apply.mjs";
 import { learnStartLink } from "./learnworlds.mjs";
 import { mentorById, releaseHold, when, inviteFor, SITE, MIN_OPEN, fetchTranscript } from "../lib/mentorship-flow.mjs";
 
@@ -101,16 +100,12 @@ async function keepMoving(now) {
   }
 
   // 3. A held time whose payment wasn't finished within 2 hours.
-  const { data: held } = await db.from("mentor_applications").select("id, booking_id, status").eq("status", "call_offered").not("booking_id", "is", null);
+  const { data: held } = await db.from("mentor_applications").select("*").eq("status", "call_offered").not("booking_id", "is", null);
   for (const a of held || []) {
     const { data: b } = await db.from("mentor_bookings").select("id, created_at, status").eq("id", a.booking_id).maybeSingle();
-    if (!b || Date.parse(b.created_at) > now - 2 * 3600000) continue;
-    try {
-      const found = await stripe.invoices.search({ query: `metadata['booking_id']:'${b.id}'` });
-      for (const inv of found.data || []) if (inv.status === "open") await stripe.invoices.voidInvoice(inv.id);
-    } catch (err) { console.error("mentorship-followup void", err.message); }
-    await releaseHold(a);
-    n.released++;
+    if (b && Date.parse(b.created_at) > now - 2 * 3600000) continue;
+    // voids the open invoice too; if it was paid meanwhile, the Stripe webhook books it
+    try { await releaseHold(a); n.released++; } catch (err) { console.error("mentorship-followup release", err.message); }
   }
 
   // 4. The day before the discovery call.
@@ -127,7 +122,8 @@ async function keepMoving(now) {
     n.dayBefore++;
   }
   // 5. Transcripts Whereby said were ready but the webhook couldn't fetch in time.
-  const { data: waitingText } = await db.from("mentor_bookings").select("id").not("transcription_id", "is", null).is("transcript", null).limit(10);
+  const { data: waitingText } = await db.from("mentor_bookings").select("id").not("transcription_id", "is", null).is("transcript", null)
+    .gte("starts_at", new Date(now - 7 * DAY).toISOString()).order("starts_at", { ascending: false }).limit(10); // newest first; gives up after a week
   for (const b of waitingText || []) { try { if (await fetchTranscript(b.id, 8000)) n.transcripts = (n.transcripts || 0) + 1; } catch (err) { console.error("mentorship-followup transcript", err.message); } }
   return JSON.stringify(n);
 }
