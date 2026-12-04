@@ -15,7 +15,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { MENTOR_TEAM } from "../../portal/mentor/mentor-team.js";
-import { openingSlots, bookDiscoveryCall, CALL_FEE_CENTS, moveByMentee, cancelByMentee, canMove, movedAlready, refundIfCancelled, MOVE_HOURS, REFUND_HOURS, subscriptionCheckout, billingPortal } from "../lib/mentorship-flow.mjs";
+import { openingSlots, bookDiscoveryCall, CALL_FEE_CENTS, moveByMentee, cancelByMentee, canMove, movedAlready, refundIfCancelled, MOVE_HOURS, REFUND_HOURS, subscriptionCheckout, billingPortal, callInvoices } from "../lib/mentorship-flow.mjs";
 import { priceOf } from "../../portal/mentor/mentor-team.js";
 
 async function myApplication(email) {
@@ -67,7 +67,18 @@ const __watched = async (req) => {
       mentor = { name: s?.full_name || t?.name || "Your mentor", photo: t ? `/birdbox-team/${t.photo}.jpeg` : null };
     }
     const out = { status: a.status, first_name: a.first_name, tz: a.tz, starts_on: a.starts_on, created_at: a.created_at, mentor, fee: CALL_FEE_CENTS / 100 };
-    if (a.status === "call_offered") out.slots = (await openingSlots(a.mentor_id, 21)).slots;
+    if (a.status === "call_offered") {
+      out.slots = (await openingSlots(a.mentor_id, 21)).slots;
+      // a time held while their bank confirms the €150 (3D Secure): the way back to Stripe's page
+      if (a.booking_id) {
+        const [{ data: hb }, invs] = await Promise.all([
+          db.from("mentor_bookings").select("starts_at, status").eq("id", a.booking_id).maybeSingle(),
+          callInvoices(a, a.booking_id).catch(() => []),
+        ]);
+        const inv = invs.find((i) => i.status === "open" && i.hosted_invoice_url);
+        if (hb?.status === "booked" && inv) out.pending_payment = { starts_at: hb.starts_at, pay_url: inv.hosted_invoice_url };
+      }
+    }
     // the Discovery Report in their portfolio, once sent; the offer with it
     if (["accepted", "declined"].includes(a.status)) {
       const { data: rep } = await db.from("mentor_reports").select("body, outcome, sent_at").eq("application_id", a.id).eq("status", "sent").maybeSingle();

@@ -110,7 +110,7 @@ const __watched = async (req) => {
       // Discovery Reports (draft or sent) for the people on the board
       const reports = {};
       if (rows.length) {
-        const { data: reps } = await db.from("mentor_reports").select("application_id, status, body, outcome, sent_at, error, updated_at").in("application_id", rows.map((a) => a.id));
+        const { data: reps } = await db.from("mentor_reports").select("application_id, status, draft, body, outcome, sent_at, error, updated_at").in("application_id", rows.map((a) => a.id));
         (reps || []).forEach((r) => { reports[r.application_id] = r; });
       }
       const apps = rows.map((a) => isAdmin ? a : { ...a, office_notes: undefined, vat_number: undefined, business_name: undefined });
@@ -159,8 +159,19 @@ const __watched = async (req) => {
     }
 
     // ---------- the Discovery Report: the mentor (or an admin) saves and sends it ----------
-    if (body.action === "save_report" || body.action === "send_report") {
+    if (["save_report", "send_report", "write_by_hand"].includes(body.action)) {
       if (!isAdmin && !mine) return json({ error: "This person isn't allocated to you." }, 403);
+      if (body.action === "write_by_hand") {
+        // no transcript, or the draft failed: an empty report the mentor fills in from their notes
+        if (!["call_booked", "accepted", "declined"].includes(app.status)) return json({ error: "There's no discovery call for this person yet." }, 409);
+        const { data: ex } = await db.from("mentor_reports").select("status, draft, body").eq("application_id", app.id).maybeSingle();
+        if (ex?.status === "sent") return json({ error: "This report has already been sent." }, 409);
+        if (ex?.status === "draft") return json({ ok: true, report: ex });
+        const row = { application_id: app.id, booking_id: app.booking_id || null, mentor_id: app.mentor_id, status: "draft", body: ex?.body || {}, error: null, updated_at: now };
+        const { data: saved, error: e2 } = await db.from("mentor_reports").upsert(row, { onConflict: "application_id" }).select("status, draft, body").single();
+        if (e2) throw e2;
+        return json({ ok: true, report: saved });
+      }
       if (body.action === "save_report") {
         const { data: saved } = await db.from("mentor_reports").update({ body: cleanReport(body.report), updated_at: now }).eq("application_id", app.id).eq("status", "draft").select("id").maybeSingle();
         return saved ? json({ ok: true }) : json({ error: "There's no draft to save (it may already be sent)." }, 409);
@@ -195,7 +206,11 @@ const __watched = async (req) => {
       const to = body.status;
       if (!["withdrawn", "declined", "applied"].includes(to)) return json({ error: "Unknown status." }, 400);
       if (to === "applied" && !["allocated", "call_offered", "withdrawn", "declined"].includes(app.status)) return json({ error: "Can't move this one back." }, 409);
-      if (app.status === "call_offered" && app.booking_id) await releaseHold(app);
+      if (app.status === "call_offered" && app.booking_id) {
+        const { data: full } = await db.from("mentor_applications").select("*").eq("id", app.id).single();
+        const r = await releaseHold(full); // voids the unpaid invoice too
+        if (r?.paid) return json({ error: "Their €150 has just been paid, so the call is now booked. Refresh the board." }, 409);
+      }
       // "applied" = back to waiting for a mentor (clears the mentor). A booked call stays in the diary: cancel it there.
       const patch = to === "applied" ? { status: "applied", mentor_id: null, booking_id: null, reminded_at: null, updated_at: now } : { status: to, updated_at: now };
       const { error: e2 } = await db.from("mentor_applications").update(patch).eq("id", app.id);
