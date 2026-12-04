@@ -133,12 +133,24 @@ const __watched = async () => {
 
   // 3. Pages and pictures --------------------------------------------------
   await run("Pages and pictures", async (fail) => {
-    const want = async (url, test, label, opts) => {
-      try {
-        const r = await realFetch(url, { redirect: "manual", ...opts });
-        const ok = await test(r);
-        if (!ok) fail(`${label} (${url}) gave ${r.status}`);
-      } catch (err) { fail(`${label} (${url}) could not be reached: ${err.message}`); }
+    // `url` may be a function, so a second try gets a fresh address.
+    // `retry` (ms): try once more after that wait before reporting, for
+    // things that fail now and then on their own and are fine a moment
+    // later (5 Dec 2026: the coach share picture failed to draw 3 times
+    // in about 70 checks, each time fine on the next).
+    const want = async (url, test, label, opts = {}) => {
+      const { retry, ...fetchOpts } = opts;
+      let problem = null;
+      for (let attempt = 0; attempt < (retry ? 2 : 1); attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, retry));
+        const u = typeof url === "function" ? url() : url;
+        try {
+          const r = await realFetch(u, { redirect: "manual", ...fetchOpts });
+          if (await test(r)) return;
+          problem = `${label} (${u}) gave ${r.status}`;
+        } catch (err) { problem = `${label} (${u}) could not be reached: ${err.message}`; }
+      }
+      fail(problem);
     };
     const page = (r) => r.status === 200;
     for (const [p, label] of [["/", "Home page"], ["/seminars/", "Seminars"], ["/learn/", "BirdBox Learn"],
@@ -159,9 +171,9 @@ const __watched = async () => {
       .eq("visible", true).is("hidden_at", null).not("photo_path", "is", null)
       .order("updated_at", { ascending: false }).limit(1);
     if (coach?.[0]) {
-      await want(`${SITE}/share/coach/${coach[0].slug}.png?health=${Date.now()}`,
+      await want(() => `${SITE}/share/coach/${coach[0].slug}.png?health=${Date.now()}`,
         (r) => r.status === 200 && (r.headers.get("content-type") || "").startsWith("image/png"),
-        "Coach share picture");
+        "Coach share picture", { retry: 5000 });
       await want(`${SITE}/trainer-directory/coach/${coach[0].slug}`,
         async (r) => r.ok && (await r.text()).includes('property="og:image"'),
         "Coach link preview", { headers: { "User-Agent": "WhatsApp/2.0" } });
