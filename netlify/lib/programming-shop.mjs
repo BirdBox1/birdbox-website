@@ -34,7 +34,7 @@ const INCLUDES = {
 // (Nathan, 2 Nov 2026: "Gymnastics programming", not "Blog programme")
 const PROGRAMMING = { tgc: "Gymnastics programming", tec: "Endurance programming", twc: "Weightlifting programming" };
 // the names on the TGC programming page; Tiers 4 and 5 are by application
-const NAMES = { 4: "Bespoke 1:1, Skill Only", 5: "Full CF Programme, 1:1" };
+const NAMES = { 4: "Bespoke 1:1, Skill", 5: "Full CF Programme, 1:1" };
 // One tab per course (Nathan, 1 Nov 2026): TGC has the trial, the blog
 // plans (tiers 1 to 3), one-to-one (4 and 5) and its blocks; TCC has
 // one-to-one only; TEC and TWC say Coming soon until something is on sale.
