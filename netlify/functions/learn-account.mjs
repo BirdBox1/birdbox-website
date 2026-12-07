@@ -596,14 +596,35 @@ async function comebackOffer(email) {
 }
 const dublinToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Dublin" });
 // a paid (or given) plan: the free trial does not count
-async function onPlan(user, email) {
+async function onPlan(user, email, ignoreFree = false) {
   const a = await athleteOf(user, email);
   if (!a) return false;
-  const { count } = await train().from("enrolments").select("id", { count: "exact", head: true })
+  let q = train().from("enrolments").select("id", { count: "exact", head: true })
     .eq("athlete_id", a.id).in("status", ["consulting", "active", "past_due", "paused"]).lte("tier", 5)
     .not("is_trial", "is", true);
+  // someone on free months we gave them (no card) is not on a paid plan
+  if (ignoreFree) q = q.or("is_free.not.is.true,stripe_subscription_id.not.is.null");
+  const { count } = await q;
   return (count || 0) > 0;
 }
+// An offer made to someone on free months (Nathan, 7 Dec 2026: Ernesto
+// Garza, two months free from Barney): comeback_offers.first_charge_on is
+// the day their free months end, and the first €35 is taken that day. They
+// add their card now and carry on with no gap. Stripe needs the date at
+// least two days ahead; after that the offer charges from today.
+// Tier 2's usual euro price, as on sale now (it was written in as €60, and
+// stayed so after Tier 2 went to €50 on 1 Dec 2026)
+async function tier2Normal() {
+  const { data } = await train().from("stripe_prices").select("gross_cents, amounts")
+    .eq("tier", 2).eq("active", true).not("gross_cents", "is", null).order("gross_cents", { ascending: false }).limit(1);
+  const r = data?.[0];
+  return Number(r?.amounts?.eur) || Number(r?.gross_cents) || 5000;
+}
+const firstChargeOn = (o) => {
+  if (!o?.first_charge_on) return null;
+  const t = Math.floor(new Date(o.first_charge_on + "T12:00:00Z").getTime() / 1000);
+  return t > Math.ceil(Date.now() / 1000) + 2 * 86400 + 3600 ? t : null;
+};
 // the last day of their free trial (on now or ended), "YYYY-MM-DD", or null
 async function trialLastDay(user, email) {
   const a = await athleteOf(user, email);
@@ -664,27 +685,35 @@ async function oneToOneView(email) {
 async function comebackView(user, email) {
   const o = await comebackOffer(email);
   if (!o || o.status !== "emailed" || !o.offer_until || o.offer_until < dublinToday()) return null;
-  if (await onPlan(user, email)) return null;
+  if (await onPlan(user, email, !!o.first_charge_on)) return null;
+  if (o.first_charge_on) {
+    const first = firstChargeOn(o);
+    return { free_months: true, trial: false, first_name: o.first_name, deadline: o.offer_until, cents: COMEBACK_CENTS, normal_cents: await tier2Normal(),
+      free_until: new Date(new Date(o.first_charge_on + "T12:00:00Z").getTime() - 86400000).toISOString().slice(0, 10), first_charge: first ? new Date(first * 1000).toISOString().slice(0, 10) : null };
+  }
   const trial = o.source === TRIAL_OFFER;
   const trial_end = trial ? await trialLastDay(user, email) : null;
   const first = trial ? comebackFirstCharge(true, trial_end) : null;
-  return { trial, first_name: o.first_name, deadline: o.offer_until, cents: COMEBACK_CENTS, normal_cents: 6000, free_days: COMEBACK_FREE_DAYS,
+  return { trial, first_name: o.first_name, deadline: o.offer_until, cents: COMEBACK_CENTS, normal_cents: await tier2Normal(), free_days: COMEBACK_FREE_DAYS,
     trial_end, first_charge: first ? new Date(first * 1000).toISOString().slice(0, 10) : null };
 }
 async function comebackStart(user, email, context) {
   const o = await comebackOffer(email);
   if (!o || o.status !== "emailed" || !o.offer_until) return json({ error: "That offer could not be found. Write to info@birdboxcoaching.com and we'll sort it." }, 404);
   if (o.offer_until < dublinToday()) return json({ error: "Your offer ended on " + new Date(o.offer_until + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + ". The plans below are open to you at the normal prices." }, 400);
-  if (await onPlan(user, email)) return json({ error: "You are already on a programming plan." }, 400);
+  if (await onPlan(user, email, !!o.first_charge_on)) return json({ error: "You are already on a programming plan." }, 400);
   const product = await tierProduct(2);
   if (!product) return json({ error: "That plan is not on sale yet." }, 400);
   const country = String(context?.geo?.country?.code || "").toUpperCase();
   const meta = { app: "birdbox-train", kind: "programming", tier: "2", comeback_offer: o.id, country };
-  const trial = o.source === TRIAL_OFFER;
+  const months = !!o.first_charge_on;
+  const trial = !months && o.source === TRIAL_OFFER;
   const lastDay = trial ? await trialLastDay(user, email) : null;
-  const firstAt = comebackFirstCharge(trial, lastDay);
+  const firstAt = months ? firstChargeOn(o) : comebackFirstCharge(trial, lastDay);
   const first = firstAt ? new Date(firstAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
-  const note = !trial ? "Your first 7 days are free. Nothing is taken until " + first + "; cancel before then in BirdBox Learn and you pay nothing."
+  const note = months ? (first ? "Your free months carry on. Nothing is taken until " + first + "; cancel before then in BirdBox Learn and you pay nothing."
+      : "Your free months are ending, so your first month starts today.")
+    : !trial ? "Your first 7 days are free. Nothing is taken until " + first + "; cancel before then in BirdBox Learn and you pay nothing."
     : first ? "Your free trial carries on. Nothing is taken until " + first + ", the day after it ends; cancel before then in BirdBox Learn and you pay nothing."
     : "Your free trial is ending or has ended, so your first month starts today.";
   const session = await stripe.checkout.sessions.create({
