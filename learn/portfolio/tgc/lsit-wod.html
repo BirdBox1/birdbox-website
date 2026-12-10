@@ -99,6 +99,13 @@
   .ath select{font:inherit;font-size:14px;padding:9px 8px;background:var(--paper);color:var(--ink);border:1px solid var(--accent);max-width:100%}
   .ath .x{background:none;border:1px solid var(--line);color:var(--muted);font-size:18px;width:36px;height:36px;cursor:pointer;flex:0 0 auto}
   .ath textarea{flex-basis:100%;min-height:42px}
+  .aa{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border-top:1px solid var(--line);padding:10px 0;font-size:15px}
+  .aa:first-of-type{border-top:none}
+  .aa .n{min-width:200px;flex:1}
+  .aa .n small{display:block;color:var(--muted);font-size:13px}
+  .aa .seg3{display:flex;flex-wrap:wrap;gap:4px}
+  .aa .seg3 button{font:inherit;font-size:13px;padding:8px 12px;background:var(--paper);color:var(--muted);border:1px solid var(--line);cursor:pointer}
+  .aa .seg3 button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -177,7 +184,9 @@
     <div class="panel">
       <h2>5. After the session</h2>
       <p class="sub">Did the scaling keep the stimulus for everyone? Who is ready to move up a level, or needs to move down?</p>
-      <textarea id="p-after" style="min-height:100px" placeholder="Write this after you have coached the workout…"></textarea>
+      <div id="after-ath"></div>
+      <label class="f" for="p-after">Anything else you noticed</label>
+      <textarea id="p-after" style="min-height:100px" placeholder="e.g. Group B kept the scapulae set for the whole 3 minutes; next time try them on the rings."></textarea>
     </div>
 
     <div class="row noprint">
@@ -297,15 +306,36 @@ function renderGrid() {
   }
   renderAth();
 }
+// 5: after the session, one decision per athlete
+const NEXT = [["down", "Move down a level"], ["stay", "Stay here"], ["up", "Move up a level"]];
+function renderAfter() {
+  const box = $("after-ath"); box.innerHTML = "";
+  const named = doc.athletes.filter((v) => (v.who || "").trim());
+  if (!named.length) { const p = document.createElement("p"); p.className = "sub"; p.style.margin = "0 0 6px"; p.textContent = "Add your athletes in step 3 and they appear here."; box.appendChild(p); return; }
+  const h = document.createElement("label"); h.className = "f"; h.style.marginTop = "0"; h.textContent = "For each athlete: did they hold the shape with mastery?"; box.appendChild(h);
+  for (const v of named) {
+    const r = document.createElement("div"); r.className = "aa";
+    const n = document.createElement("span"); n.className = "n"; n.textContent = v.who;
+    const sm = document.createElement("small"); sm.textContent = v.pos ? posName(v.pos) : "No position chosen yet"; n.appendChild(sm);
+    const g = document.createElement("div"); g.className = "seg3";
+    for (const [k, t] of NEXT) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.classList.toggle("on", v.next === k); b.setAttribute("aria-pressed", v.next === k);
+      b.onclick = () => { v.next = v.next === k ? "" : k; renderAfter(); changed(); };
+      g.appendChild(b);
+    }
+    r.append(n, g); box.appendChild(r);
+  }
+}
 function renderAth() {
+  renderAfter();
   const box = $("ath"); box.innerHTML = "";
   const offered = [...(doc.written ? [doc.written] : []), ...APP.flatMap(([a]) => LEVELS.filter(([l]) => has(a, l)).map(([l]) => a + "-" + l)).filter((k) => doc.grid[k] && k !== doc.written)];
   doc.athletes.forEach((v, i) => {
     const row = document.createElement("div"); row.className = "ath";
-    const who = document.createElement("input"); who.type = "text"; who.placeholder = "Athlete or group"; who.value = v.who || ""; who.oninput = () => { v.who = who.value; changed(); };
+    const who = document.createElement("input"); who.type = "text"; who.placeholder = "Athlete or group"; who.value = v.who || ""; who.oninput = () => { v.who = who.value; renderAfter(); changed(); };
     const sel = document.createElement("select"); sel.innerHTML = '<option value="">choose…</option>' + offered.map((k) => `<option value="${k}">${posName(k)}${k === doc.written ? " (as written)" : ""}</option>`).join("");
     if (v.pos && !offered.includes(v.pos)) sel.innerHTML += `<option value="${v.pos}">${posName(v.pos)}</option>`;
-    sel.value = v.pos || ""; sel.onchange = () => { v.pos = sel.value; changed(); };
+    sel.value = v.pos || ""; sel.onchange = () => { v.pos = sel.value; renderAfter(); changed(); };
     const lose = document.createElement("select"); lose.innerHTML = '<option value="">choose…</option>' + CHAIN.map(([k, t]) => `<option value="${k}">${t}</option>`).join(""); lose.value = v.lose || ""; lose.onchange = () => { v.lose = lose.value; changed(); };
     const words = (x) => { const s = document.createElement("span"); s.className = "w"; s.textContent = x; return s; };
     const line = document.createElement("div"); line.className = "sent";
