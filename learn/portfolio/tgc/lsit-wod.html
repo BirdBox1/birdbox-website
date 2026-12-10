@@ -132,6 +132,7 @@
   .grid5 button.goal .fig .ap{stroke:#fff}
   @media print{.fig .bd{stroke:#000}}
   .hint{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14px;line-height:1.5}
+  .chips label.off{opacity:.45;cursor:default}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -216,8 +217,9 @@
 
     <div class="panel">
       <h2>4. The shape we will not lose</h2>
-      <p class="sub">Tick the key points every athlete must keep at their level. If they cannot keep them, they scale.</p>
+      <p class="sub">Every athlete keeps all of these key points at their level. If they cannot keep them, they scale. <b>Pick the 3 you will cue most in this class.</b></p>
       <div class="chips" id="keys"></div>
+      <p class="hint" id="keys-count"></p>
       <label class="f" for="p-break">What an athlete does when the shape breaks</label>
       <textarea id="p-break" placeholder="e.g. They come down as soon as the elbow loses supination or the shoulders lift, do the 6 calories, then set the shape again from the grip up."></textarea>
     </div>
@@ -343,6 +345,19 @@ const STIM_HINT = {
   intensity: "Intensity means holding a harder shape, or the hardest shape, for that athlete: short holds and short rests to build up time in the more intense position, with the key points still kept.",
 };
 function stimHint() { const h = $("stim-hint"); h.textContent = STIM_HINT[doc.stim] || ""; h.hidden = !doc.stim;  }
+// 4: pick the 3 key points to cue most (all of them always apply)
+const MAX_KEYS = 3;
+function renderKeys() {
+  const box = $("keys"); box.innerHTML = "";
+  const n = KEYS.filter(([k]) => doc.keys[k]).length;
+  for (const [k, t] of KEYS) {
+    const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!doc.keys[k];
+    c.disabled = !c.checked && n >= MAX_KEYS; l.classList.toggle("off", c.disabled);
+    c.onchange = () => { if (c.checked) doc.keys[k] = true; else delete doc.keys[k]; renderKeys(); changed(); };
+    l.append(c, t); box.appendChild(l);
+  }
+  $("keys-count").textContent = n > MAX_KEYS ? `${n} chosen. Untick down to the ${MAX_KEYS} you will cue most.` : `${n} of ${MAX_KEYS} chosen`;
+}
 function render() {
   // 1, 2, 5: text
   for (const [id, key] of [["p-workout", "workout"], ["p-stim", "stimText"], ["p-break", "breakRule"], ["p-after", "after"]]) { const el = $(id); el.value = doc[key] || ""; el.oninput = () => { doc[key] = el.value; changed(); }; }
@@ -355,7 +370,7 @@ function render() {
   renderAth();
   // key points
   $("keys").innerHTML = "";
-  for (const [k, t] of KEYS) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!doc.keys[k]; c.onchange = () => { doc.keys[k] = c.checked; changed(); }; l.append(c, t); $("keys").appendChild(l); }
+  renderKeys();
 }
 let gmode = null;
 function renderGrid() {
