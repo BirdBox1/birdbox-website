@@ -122,15 +122,11 @@
   details.ex .tb.two{grid-template-columns:auto 1fr}
   details.ex .th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:800}
   @media(max-width:560px){details.ex .tb:not(.two){grid-template-columns:1fr 1fr}details.ex .tb .th{display:none}details.ex .tb:not(.two) span:not(.pill){grid-column:1/-1;font-weight:700;margin-top:6px}}
-  .grid5 button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px}
-  .fig{width:100%;max-width:88px;height:auto;display:block}
-  .fig .bd{fill:none;stroke:#8FA6E8;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-  .fig .ap{fill:none;stroke:#6b6466;stroke-width:1.6}
-  .fig .rs{stroke-dasharray:2 2}
-  .fig .rg{stroke:#E0555A;stroke-width:1.8}
-  .grid5 button.on .fig .bd,.grid5 button.goal .fig .bd{stroke:#fff}
-  .grid5 button.goal .fig .ap{stroke:#fff}
-  @media print{.fig .bd{stroke:#000}}
+  .grid5 button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px}
+  .grid5 > span:first-child,.grid5 .h{display:none} /* every button already names its position */
+  .grid5 .pic{display:block;width:100%;height:78px;object-fit:contain;background:#fff;border-radius:3px}
+  .grid5 button.on .pic,.grid5 button.goal .pic{outline:2px solid #fff;outline-offset:-2px}
+  @media(max-width:560px){.grid5 .pic{height:56px}.grid5 button span{font-size:9.5px;overflow-wrap:anywhere}}
   .hint{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14px;line-height:1.5}
   .chips label.off{opacity:.45;cursor:default}
 </style>
@@ -181,8 +177,8 @@
         <div class="st"><span class="num">2</span><div><p class="k">The stimulus</p><span class="pill on">Position and perfection</span><p class="small">3 minutes unbroken is the gold standard, not the expectation.</p></div></div>
         <div class="st"><span class="num">3</span><div><p class="k">My athletes</p>
           <div class="tb"><span class="th">Athlete</span><span class="th">Loses the shape at</span><span class="th">So they hold</span>
-            <span>Sam</span><span class="pill">Elbow</span><span class="pill">Tuck sit on rings</span>
-            <span>Alex</span><span class="pill">Scapulae</span><span class="pill">One leg straight on parallettes</span></div></div></div>
+            <span>Sam</span><span class="pill">Elbow</span><span class="pill">Virtuous tuck sit on rings</span>
+            <span>Alex</span><span class="pill">Scapulae</span><span class="pill">One leg straight L-sit on parallettes</span></div></div></div>
         <div class="st"><span class="num">4</span><div><p class="k">When the shape breaks</p><p>Come down, do 6 cal, reset from the grip up.</p></div></div>
         <div class="st"><span class="num">5</span><div><p class="k">After the session</p>
           <div class="tb two"><span>Sam</span><span class="pill on">Stay here</span><span>Alex</span><span class="pill on">Move up a level</span></div></div></div>
@@ -254,40 +250,20 @@ const TGC_LIVE = false, TGC_TESTERS = ["nathan@birdboxcoaching.com"];
 const canOpen = (s) => TGC_LIVE || TGC_TESTERS.includes(String((s && s.user && s.user.email) || "").toLowerCase());
 
 const TOOL = "tgc-lsit-wod";
-// Lesson 8 · L-sits, V-sits & Gymnastics Conditioning: the workout, its stimulus, and the 15 positions from the
-// lesson's whiteboard (floor, parallettes and rings, from a support hold to a V-sit).
+// Lesson 8 · L-sits, V-sits & Gymnastics Conditioning: the workout, its stimulus, and the positions from the
+// lesson's whiteboard (floor, parallettes and rings, from a non-virtuous tuck to a V-sit; push-up hold on the floor).
 const STIM = [["position", "Position and perfection"], ["tut", "Time under tension"], ["volume", "Volume at low intensity"], ["intensity", "Intensity"]];
 const APP = [["floor", "Floor"], ["pbars", "Parallettes"], ["rings", "Rings"]];
-const LEVELS = [["pushup", "Push-up hold"], ["support", "Support hold"], ["tuck", "Tuck sit"], ["one", "One leg straight"], ["lsit", "L-sit"], ["vsit", "V-sit"]];
+const LEVELS = [["pushup", "Push-up hold"], ["ntuck", "Non-virtuous tuck sit"], ["tuck", "Virtuous tuck sit"], ["one", "One leg straight L-sit"], ["lsit", "L-sit"], ["vsit", "V-sit"]];
 const KEYS = [["grip", "Firm grip, thumb around"], ["sup", "Supination at the elbow"], ["hum", "Neutral humeral head"], ["scap", "Scapulae set back and down (lower trapezius)"],
   ["trap", "No upper trapezius elevation"], ["hips", "Hips compressed forward"], ["eyes", "Eyes on the horizon"], ["tight", "Squeeze everything tight"], ["toes", "Toes pointed away"], ["breathe", "Breathe"]];
 const CHAIN = [["grip", "grip"], ["wrist", "wrist"], ["elbow", "elbow (supination lost)"], ["shoulder", "shoulder (humeral head rolls forward)"], ["scap", "scapulae (upper traps lift)"], ["hips", "hips (drop back)"], ["legs", "legs (knees bend, toes relax)"]];
-const posName = (k) => { const [a, l] = k.split("-"); return (LEVELS.find((x) => x[0] === l) || [, ""])[1] + " on " + ((APP.find((x) => x[0] === a) || [, ""])[1] || "").toLowerCase(); };
+const OLD_LEVELS = { support: "Support hold" }; // plans saved before 10 Dec 2026
+const posName = (k) => { const [a, l] = k.split("-"); return ((LEVELS.find((x) => x[0] === l) || [])[1] || OLD_LEVELS[l] || "") + " on " + ((APP.find((x) => x[0] === a) || [, ""])[1] || "").toLowerCase(); };
 const ONLY = { pushup: ["floor"] }; // positions offered on some apparatus only
 const has = (a, l) => !ONLY[l] || ONLY[l].includes(a);
-// Stick figure for each grid position, side view, hands at (hx, hy).
-function fig(a, l) {
-  const [hx, hy] = l === "pushup" ? [15, 42] : a === "floor" ? [26, 42] : [26, 35];
-  const pt = ([x, y]) => `${hx + x},${hy + y}`;
-  let body = "", base = "";
-  const line = (pts) => { body += `<polyline points="${pts.map(pt).join(" ")}" />`; };
-  const head = (x, y) => { body += `<circle cx="${hx + x}" cy="${hy + y}" r="3.4" />`; };
-  if (a === "floor" || a === "pbars") base += `<line class="ap" x1="6" y1="42.6" x2="62" y2="42.6" />`;
-  if (a === "pbars") base += `<polyline class="ap" points="${hx - 6},42.6 ${hx - 3},${hy + 0.8} ${hx + 3},${hy + 0.8} ${hx + 6},42.6" />`;
-  if (a === "rings") base += `<line class="ap rs" x1="${hx}" y1="4" x2="${hx}" y2="${hy - 3}" /><circle class="ap rg" cx="${hx}" cy="${hy}" r="3" />`;
-  if (l === "pushup") { head(-4, -15); line([[0, 0], [0, -12], [38, -1]]); }
-  else {
-    const lean = l === "vsit" ? -3 : 0, hip = [-2, -3];
-    head(lean, -20.5); line([[0, 0], [lean, -15], hip]);
-    const tuck = [hip, [7, -10], [9, -4]], straight = [hip, [22, -5]];
-    if (l === "support") line(a === "floor" ? [hip, [7, -7], [10, 0]] : [hip, [-1, 6], [-5, 9]]);
-    if (l === "tuck") line(tuck);
-    if (l === "one") { line(tuck); line(straight); }
-    if (l === "lsit") line(straight);
-    if (l === "vsit") line([hip, [15, -19]]);
-  }
-  return `<svg class="fig" viewBox="7 10 49 34" aria-hidden="true">${base}<g class="bd">${body}</g></svg>`;
-}
+// Pictures of each position on parallettes and rings; the floor row shows words until drawn.
+const PICS = Object.fromEntries(["pbars", "rings"].flatMap((a) => ["ntuck", "tuck", "one", "lsit", "vsit"].map((l) => [a + "-" + l, "img/lsit/" + a + "-" + l + ".webp"])));
 let session = null, doc = null, timer = null;
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -377,12 +353,12 @@ function renderGrid() {
   if (!gmode) gmode = doc.written ? "scale" : "written";
   $("gmode").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.m === gmode); b.onclick = () => { gmode = b.dataset.m; renderGrid(); }; });
   $("ghint").textContent = gmode === "written" ? "Tap the position your workout is written for." : doc.written ? `Written for: ${posName(doc.written)}. Tap the positions you will offer as scaling options.` : "Mark the workout as written first.";
-  const g = $("grid"); g.innerHTML = '<span></span>' + LEVELS.map(([, t]) => `<span class="h">${t.replace("-", "\u2011")}</span>`).join("");
+  const g = $("grid"); g.innerHTML = '<span></span>' + LEVELS.map(([, t]) => `<span class="h">${t.replace("Push-up", "Push\u2011up")}</span>`).join("");
   for (const [a, at] of APP) {
     const r = document.createElement("span"); r.className = "r"; r.textContent = at; g.appendChild(r);
     for (const [l, lt] of LEVELS) {
       if (!has(a, l)) { g.appendChild(document.createElement("span")); continue; }
-      const k = a + "-" + l, b = document.createElement("button"), w = k === doc.written; b.type = "button"; b.innerHTML = fig(a, l) + `<span>${w ? lt + " · as written" : lt}</span>`;
+      const k = a + "-" + l, b = document.createElement("button"), w = k === doc.written; b.type = "button"; b.innerHTML = (PICS[k] ? `<img class="pic" src="${PICS[k]}" alt="">` : "") + `<span>${(w ? lt + " · as written" : lt).replace("Non-", "Non\u2011")}</span>`;
       b.classList.toggle("on", !w && !!doc.grid[k]); b.classList.toggle("goal", w); b.title = posName(k);
       b.onclick = () => {
         if (gmode === "written") { doc.written = k; delete doc.grid[k]; gmode = "scale"; }
