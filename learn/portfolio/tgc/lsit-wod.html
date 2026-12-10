@@ -131,6 +131,7 @@
   .grid5 button.on .fig .bd,.grid5 button.goal .fig .bd{stroke:#fff}
   .grid5 button.goal .fig .ap{stroke:#fff}
   @media print{.fig .bd{stroke:#000}}
+  .hint{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14px;line-height:1.5}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -197,6 +198,7 @@
       <h2>2. The stimulus</h2>
       <p class="sub">What is this workout for? Mastery comes first, then volume, then intensity. A training workout is not a competition workout: not every day is a test.</p>
       <div class="chips" id="stim"></div>
+      <p class="hint" id="stim-hint" hidden></p>
       <label class="f" for="p-stim">Explain the stimulus as you would to the class</label>
       <textarea id="p-stim" placeholder="e.g. Quality time under tension, working for long periods without losing the shape. The bike lets you recover while keeping some intensity."></textarea>
     </div>
@@ -333,12 +335,21 @@ async function boot() {
   doc = (data && data.data) || {}; doc.grid = doc.grid || {}; doc.athletes = doc.athletes || []; doc.keys = doc.keys || {};
   render(); show("eye");
 }
+// one line back on the stimulus they choose (Lesson 8: mastery, then volume, then intensity)
+const STIM_HINT = {
+  position: "Yes. The lesson's L-sit workout is for position and perfection: a second only counts while the shape is held.",
+  tut: "Good. Time under tension only counts while the key points hold. When the shape breaks, the clock stops.",
+  volume: "Volume comes after mastery. Build it with low-intensity shapes your athletes already own, such as hollow, arch and tuck holds.",
+  intensity: "Intensity means holding a harder shape, or the hardest shape, for that athlete: short holds and short rests to build up time in the more intense position, with the key points still kept.",
+};
+function stimHint() { const h = $("stim-hint"); h.textContent = STIM_HINT[doc.stim] || ""; h.hidden = !doc.stim;  }
 function render() {
   // 1, 2, 5: text
   for (const [id, key] of [["p-workout", "workout"], ["p-stim", "stimText"], ["p-break", "breakRule"], ["p-after", "after"]]) { const el = $(id); el.value = doc[key] || ""; el.oninput = () => { doc[key] = el.value; changed(); }; }
   // the stimulus
   $("stim").innerHTML = "";
-  for (const [k, t] of STIM) { const l = document.createElement("label"), r = document.createElement("input"); r.type = "radio"; r.name = "stim"; r.checked = doc.stim === k; r.onchange = () => { doc.stim = k; changed(); }; l.append(r, t); $("stim").appendChild(l); }
+  for (const [k, t] of STIM) { const l = document.createElement("label"), r = document.createElement("input"); r.type = "radio"; r.name = "stim"; r.checked = doc.stim === k; r.onchange = () => { doc.stim = k; stimHint(); changed(); }; l.append(r, t); $("stim").appendChild(l); }
+  stimHint();
   // the scaling grid: first the position the workout is written for, then the scaling options around it
   renderGrid();
   renderAth();
