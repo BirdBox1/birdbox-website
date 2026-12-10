@@ -81,13 +81,13 @@
   .seg button{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
   .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   #ghint{font-size:13px;color:var(--muted);line-height:1.5}
-  .grid5{display:grid;grid-template-columns:110px repeat(5,minmax(0,1fr));gap:4px;font-size:13px;margin-top:6px}
-  .grid5 .h{font-weight:800;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:6px 2px;align-self:end}
+  .grid5{display:grid;grid-template-columns:110px repeat(6,minmax(0,1fr));gap:4px;font-size:13px;margin-top:6px}
+  .grid5 .h{font-weight:800;color:var(--muted);font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:6px 2px;align-self:end}
   .grid5 .r{font-weight:800;padding:10px 4px;align-self:center}
   .grid5 button{font:inherit;font-size:12px;padding:10px 4px;background:var(--paper);color:var(--muted);border:1px solid var(--line);cursor:pointer;line-height:1.25}
   .grid5 button.on{background:#3A1A1C;border-color:var(--accent);color:#fff}
   .grid5 button.goal{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:800}
-  @media(max-width:560px){.grid5{grid-template-columns:76px repeat(5,minmax(0,1fr));font-size:11px}.grid5 button{font-size:10.5px;padding:8px 2px}}
+  @media(max-width:560px){.grid5{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;font-size:11px}.grid5 > span:first-child,.grid5 .h{display:none}.grid5 .r{grid-column:1/-1;padding:8px 0 2px}.grid5 button{font-size:10px;padding:8px 1px}}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chips label{display:flex;gap:6px;align-items:center;font-size:14px;border:1px solid var(--line);padding:7px 10px;cursor:pointer;background:var(--paper)}
   .chips input{accent-color:var(--accent)}
@@ -148,7 +148,7 @@
       <h2>2. The stimulus</h2>
       <p class="sub">What is this workout for? Mastery comes first, then volume, then intensity. A training workout is not a competition workout: not every day is a test.</p>
       <div class="chips" id="stim"></div>
-      <label class="f" for="p-stim">Explain the stimulus as you will to the class</label>
+      <label class="f" for="p-stim">Explain the stimulus as you would to the class</label>
       <textarea id="p-stim" placeholder="e.g. Quality time under tension, working for long periods without losing the shape. The bike lets you recover while keeping some intensity."></textarea>
     </div>
 
@@ -203,10 +203,12 @@ const TOOL = "tgc-lsit-wod";
 // lesson's whiteboard (floor, parallettes and rings, from a support hold to a V-sit).
 const STIM = [["position", "Position and perfection"], ["tut", "Time under tension"], ["volume", "Volume at low intensity"], ["intensity", "Intensity"]];
 const APP = [["floor", "Floor"], ["pbars", "Parallettes"], ["rings", "Rings"]];
-const LEVELS = [["support", "Support hold"], ["tuck", "Tuck sit"], ["one", "One leg straight"], ["lsit", "L-sit"], ["vsit", "V-sit"]];
+const LEVELS = [["pushup", "Push-up hold"], ["support", "Support hold"], ["tuck", "Tuck sit"], ["one", "One leg straight"], ["lsit", "L-sit"], ["vsit", "V-sit"]];
 const KEYS = [["grip", "Firm grip, thumb around"], ["sup", "Supination at the elbow"], ["hum", "Neutral humeral head"], ["scap", "Scapulae set back and down (lower trapezius)"],
   ["trap", "No upper trapezius elevation"], ["hips", "Hips compressed forward"], ["eyes", "Eyes on the horizon"], ["tight", "Squeeze everything tight"], ["toes", "Toes pointed away"], ["breathe", "Breathe"]];
 const posName = (k) => { const [a, l] = k.split("-"); return (LEVELS.find((x) => x[0] === l) || [, ""])[1] + " on " + ((APP.find((x) => x[0] === a) || [, ""])[1] || "").toLowerCase(); };
+const ONLY = { pushup: ["floor"] }; // positions offered on some apparatus only
+const has = (a, l) => !ONLY[l] || ONLY[l].includes(a);
 let session = null, doc = null, timer = null;
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -274,10 +276,11 @@ function renderGrid() {
   if (!gmode) gmode = doc.written ? "scale" : "written";
   $("gmode").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.m === gmode); b.onclick = () => { gmode = b.dataset.m; renderGrid(); }; });
   $("ghint").textContent = gmode === "written" ? "Tap the position your workout is written for." : doc.written ? `Written for: ${posName(doc.written)}. Tap the positions you will offer as scaling options.` : "Mark the workout as written first.";
-  const g = $("grid"); g.innerHTML = '<span></span>' + LEVELS.map(([, t]) => `<span class="h">${t}</span>`).join("");
+  const g = $("grid"); g.innerHTML = '<span></span>' + LEVELS.map(([, t]) => `<span class="h">${t.replace("-", "\u2011")}</span>`).join("");
   for (const [a, at] of APP) {
     const r = document.createElement("span"); r.className = "r"; r.textContent = at; g.appendChild(r);
     for (const [l, lt] of LEVELS) {
+      if (!has(a, l)) { g.appendChild(document.createElement("span")); continue; }
       const k = a + "-" + l, b = document.createElement("button"), w = k === doc.written; b.type = "button"; b.textContent = w ? lt + " · as written" : lt;
       b.classList.toggle("on", !w && !!doc.grid[k]); b.classList.toggle("goal", w); b.title = posName(k);
       b.onclick = () => {
@@ -292,7 +295,7 @@ function renderGrid() {
 }
 function renderAth() {
   const box = $("ath"); box.innerHTML = "";
-  const offered = [...(doc.written ? [doc.written] : []), ...APP.flatMap(([a]) => LEVELS.map(([l]) => a + "-" + l)).filter((k) => doc.grid[k] && k !== doc.written)];
+  const offered = [...(doc.written ? [doc.written] : []), ...APP.flatMap(([a]) => LEVELS.filter(([l]) => has(a, l)).map(([l]) => a + "-" + l)).filter((k) => doc.grid[k] && k !== doc.written)];
   doc.athletes.forEach((v, i) => {
     const row = document.createElement("div"); row.className = "ath";
     const who = document.createElement("input"); who.type = "text"; who.placeholder = "Athlete"; who.value = v.who || ""; who.oninput = () => { v.who = who.value; changed(); };
