@@ -91,11 +91,14 @@
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chips label{display:flex;gap:6px;align-items:center;font-size:14px;border:1px solid var(--line);padding:7px 10px;cursor:pointer;background:var(--paper)}
   .chips input{accent-color:var(--accent)}
-  .ath{display:grid;grid-template-columns:minmax(0,150px) minmax(0,210px) minmax(0,1fr) auto;gap:8px;align-items:start;border-top:1px solid var(--line);padding:10px 0}
+  .ath{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:12px 0}
   .ath:first-child{border-top:none}
-  @media(max-width:640px){.ath{grid-template-columns:1fr}}
-  .ath select{font:inherit;font-size:14px;padding:9px 8px;background:var(--paper);color:var(--ink);border:1px solid var(--line);width:100%}
-  .ath textarea{min-height:42px}
+  .ath .sent{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:16px;line-height:1.4}
+  .ath .sent input[type=text]{width:170px;flex:0 0 auto}
+  .ath .w{color:var(--muted)}
+  .ath select{font:inherit;font-size:14px;padding:9px 8px;background:var(--paper);color:var(--ink);border:1px solid var(--accent);max-width:100%}
+  .ath .x{background:none;border:1px solid var(--line);color:var(--muted);font-size:18px;width:36px;height:36px;cursor:pointer;flex:0 0 auto}
+  .ath textarea{flex-basis:100%;min-height:42px}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -206,6 +209,7 @@ const APP = [["floor", "Floor"], ["pbars", "Parallettes"], ["rings", "Rings"]];
 const LEVELS = [["pushup", "Push-up hold"], ["support", "Support hold"], ["tuck", "Tuck sit"], ["one", "One leg straight"], ["lsit", "L-sit"], ["vsit", "V-sit"]];
 const KEYS = [["grip", "Firm grip, thumb around"], ["sup", "Supination at the elbow"], ["hum", "Neutral humeral head"], ["scap", "Scapulae set back and down (lower trapezius)"],
   ["trap", "No upper trapezius elevation"], ["hips", "Hips compressed forward"], ["eyes", "Eyes on the horizon"], ["tight", "Squeeze everything tight"], ["toes", "Toes pointed away"], ["breathe", "Breathe"]];
+const CHAIN = [["grip", "grip"], ["wrist", "wrist"], ["elbow", "elbow (supination lost)"], ["shoulder", "shoulder (humeral head rolls forward)"], ["scap", "scapulae (upper traps lift)"], ["hips", "hips (drop back)"], ["legs", "legs (knees bend, toes relax)"]];
 const posName = (k) => { const [a, l] = k.split("-"); return (LEVELS.find((x) => x[0] === l) || [, ""])[1] + " on " + ((APP.find((x) => x[0] === a) || [, ""])[1] || "").toLowerCase(); };
 const ONLY = { pushup: ["floor"] }; // positions offered on some apparatus only
 const has = (a, l) => !ONLY[l] || ONLY[l].includes(a);
@@ -298,18 +302,25 @@ function renderAth() {
   const offered = [...(doc.written ? [doc.written] : []), ...APP.flatMap(([a]) => LEVELS.filter(([l]) => has(a, l)).map(([l]) => a + "-" + l)).filter((k) => doc.grid[k] && k !== doc.written)];
   doc.athletes.forEach((v, i) => {
     const row = document.createElement("div"); row.className = "ath";
-    const who = document.createElement("input"); who.type = "text"; who.placeholder = "Athlete"; who.value = v.who || ""; who.oninput = () => { v.who = who.value; changed(); };
-    const sel = document.createElement("select"); sel.innerHTML = '<option value="">Position…</option>' + offered.map((k) => `<option value="${k}">${posName(k)}${k === doc.written ? " (as written)" : ""}</option>`).join("");
+    const who = document.createElement("input"); who.type = "text"; who.placeholder = "Athlete or group"; who.value = v.who || ""; who.oninput = () => { v.who = who.value; changed(); };
+    const sel = document.createElement("select"); sel.innerHTML = '<option value="">choose…</option>' + offered.map((k) => `<option value="${k}">${posName(k)}${k === doc.written ? " (as written)" : ""}</option>`).join("");
     if (v.pos && !offered.includes(v.pos)) sel.innerHTML += `<option value="${v.pos}">${posName(v.pos)}</option>`;
     sel.value = v.pos || ""; sel.onchange = () => { v.pos = sel.value; changed(); };
-    const why = document.createElement("textarea"); why.placeholder = "Why this position for them"; why.value = v.why || ""; why.oninput = () => { v.why = why.value; changed(); };
-    const del = document.createElement("button"); del.type = "button"; del.className = "btn ghost small noprint"; del.textContent = "Delete";
-    del.onclick = () => { if ((v.who || v.why) && !confirm("Delete this athlete from the plan?")) return; doc.athletes.splice(i, 1); renderAth(); changed(); };
-    row.append(who, sel, why, del); box.appendChild(row);
+    const lose = document.createElement("select"); lose.innerHTML = '<option value="">choose…</option>' + CHAIN.map(([k, t]) => `<option value="${k}">${t}</option>`).join(""); lose.value = v.lose || ""; lose.onchange = () => { v.lose = lose.value; changed(); };
+    const words = (x) => { const s = document.createElement("span"); s.className = "w"; s.textContent = x; return s; };
+    const line = document.createElement("div"); line.className = "sent";
+    line.append(who, words("loses the shape first at the"), lose, words("so they will hold"), sel);
+    const del = document.createElement("button"); del.type = "button"; del.className = "x noprint"; del.textContent = "×"; del.title = "Remove this athlete"; del.setAttribute("aria-label", "Remove this athlete");
+    del.onclick = () => { if ((v.who || v.why || v.lose || v.pos) && !confirm("Delete this athlete from the plan?")) return; doc.athletes.splice(i, 1); renderAth(); changed(); };
+    row.append(line, del);
+    if (v.why) { // older plans had a free "why" box: keep showing it so nothing is lost
+      const why = document.createElement("textarea"); why.value = v.why; why.oninput = () => { v.why = why.value; changed(); }; row.append(why);
+    }
+    box.appendChild(row);
   });
   if (!doc.athletes.length) { const p = document.createElement("p"); p.className = "sub"; p.style.margin = "0"; p.textContent = "Add the athletes in your class, or groups of them, and give each one the position they will hold with mastery. For example, ring support exposure in a tucked ring support, or one leg straight on parallettes to build a virtuous shape on a static apparatus."; box.appendChild(p); }
 }
-$("b-add").onclick = () => { doc.athletes.push({ who: "", pos: "", why: "" }); renderAth(); changed(); const ins = $("ath").querySelectorAll("input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); };
+$("b-add").onclick = () => { doc.athletes.push({ who: "", lose: "", pos: "" }); renderAth(); changed(); const ins = $("ath").querySelectorAll("input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); };
 boot();
 </script>
 </body>
