@@ -262,8 +262,8 @@ const OLD_LEVELS = { support: "Support hold" }; // plans saved before 10 Dec 202
 const posName = (k) => { const [a, l] = k.split("-"); return ((LEVELS.find((x) => x[0] === l) || [])[1] || OLD_LEVELS[l] || "") + " on " + ((APP.find((x) => x[0] === a) || [, ""])[1] || "").toLowerCase(); };
 const ONLY = { pushup: ["floor"] }; // positions offered on some apparatus only
 const has = (a, l) => !ONLY[l] || ONLY[l].includes(a);
-// Pictures of each position on parallettes and rings; the floor row shows words until drawn.
-const PICS = Object.fromEntries(["pbars", "rings"].flatMap((a) => ["ntuck", "tuck", "one", "lsit", "vsit"].map((l) => [a + "-" + l, "img/lsit/" + a + "-" + l + ".webp"])));
+// Pictures of each position on parallettes; the floor and rings rows show words until drawn.
+const PICS = Object.fromEntries(["pbars"].flatMap((a) => ["ntuck", "tuck", "one", "lsit", "vsit"].map((l) => [a + "-" + l, "img/lsit/" + a + "-" + l + ".webp"])));
 let session = null, doc = null, timer = null;
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
