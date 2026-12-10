@@ -129,6 +129,22 @@
   @media(max-width:560px){.grid5 .pic{height:56px}.grid5 button span{font-size:9.5px;overflow-wrap:anywhere}}
   .hint{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14px;line-height:1.5}
   .chips label.off{opacity:.45;cursor:default}
+  details.mv{margin:12px 0 14px;border:1px solid var(--line);background:var(--panel)}
+  details.mv summary{cursor:pointer;padding:12px 16px;font-weight:800;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  details.mv .mvb{padding:0 16px 14px}
+  details.mv .mvl{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 10px}
+  .mvs{position:relative;background:#fff;aspect-ratio:600/540;max-width:560px;margin:0 auto;overflow:hidden}
+  .mvs img{position:absolute;object-fit:contain;opacity:0;mix-blend-mode:multiply}
+  .mvs svg{position:absolute;inset:0;width:100%;height:100%}
+  details.mv input[type=range]{display:block;width:100%;max-width:560px;margin:12px auto 0;accent-color:var(--accent)}
+  .mvt{display:flex;justify-content:space-between;max-width:560px;margin:2px auto 0;font-size:10.5px;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  .mvt span{width:20%;text-align:center}.mvt span:first-child{text-align:left}.mvt span:last-child{text-align:right}
+  .mvn{max-width:560px;margin:12px auto 0}
+  .mvn h3{margin:0 0 6px;font-size:14px;letter-spacing:.1em;text-transform:uppercase}
+  .mvn .r{display:flex;gap:10px;align-items:baseline;margin:5px 0;font-size:14px;line-height:1.45}
+  .mvn .r b{flex:0 0 110px;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  .mvn .tg{display:inline-block;padding:2px 8px;font-size:12px;font-weight:800}
+  .mvn .tg.bad{background:#3a2a10;color:var(--amber)}.mvn .tg.ok{background:#173322;color:var(--good)}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -203,6 +219,16 @@
     <div class="panel">
       <h2>3. Scaling options</h2>
       <p class="sub">Most of your class will need to scale to hold the shape with virtuosity. First mark the position your workout is written for, then choose the easier positions you will offer. Every one keeps the same key points.</p>
+      <details class="mv noprint">
+        <summary>See how the shape changes</summary>
+        <div class="mvb">
+          <p class="mvl">Drag through the positions. Watch the line of the arm, the shoulder and the hips: as the hips come forward to the line of the arm and compress, the legs can extend.</p>
+          <div class="mvs" id="mv-stage"></div>
+          <input type="range" id="mv-t" min="0" max="400" value="0" aria-label="Position">
+          <div class="mvt"><span>Non-virtuous tuck</span><span>Virtuous tuck</span><span>One leg straight</span><span>L-sit</span><span>V-sit</span></div>
+          <div class="mvn" id="mv-note"></div>
+        </div>
+      </details>
       <div class="seg noprint" id="gmode"><button type="button" data-m="written">1 · Mark the workout as written</button><button type="button" data-m="scale">2 · Choose the scaling options</button></div>
       <p class="note" id="ghint" style="margin:8px 0 0"></p>
       <div class="grid5" id="grid"></div>
@@ -415,6 +441,44 @@ function renderAth() {
   if (!doc.athletes.length) { const p = document.createElement("p"); p.className = "sub"; p.style.margin = "0"; p.textContent = "Add the athletes in your class, or groups of them, and give each one the position they will hold with mastery. For example, ring support exposure in a tucked ring support, or one leg straight on parallettes to build a virtuous shape on a static apparatus."; box.appendChild(p); }
 }
 $("b-add").onclick = () => { doc.athletes.push({ who: "", lose: "", pos: "" }); renderAth(); changed(); const ins = $("ath").querySelectorAll("input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); };
+// "See how the shape changes": drawings lined up on the hands; slider blends between them.
+const MV = [
+  { k: "ntuck", name: "Non-virtuous tuck sit", size: [330, 485], hand: [160, 410], sh: [195, 165], hip: [210, 335], hips: ["Behind the line of the arm", "bad"],
+    sup: "Elbows soft, forearms losing supination as the weight tips back.", shoulder: "Shoulders drift forward over the hands.", comp: "Knees low, little compression: the legs hang." },
+  { k: "tuck", name: "Virtuous tuck sit", size: [342, 462], hand: [175, 378], sh: [213, 140], hip: [205, 305], hips: ["In line with the arm", "ok"],
+    sup: "Elbows locked, supination at the elbow, firm grip.", shoulder: "Scapulae set back and down; neutral humeral head.", comp: "Knees driven to the chest: hips forward." },
+  { k: "one", name: "One leg straight L-sit", size: [457, 462], hand: [308, 378], sh: [346, 140], hip: [340, 305], hips: ["In line with the arm", "ok"],
+    sup: "Supination kept as the lever gets longer.", shoulder: "Shoulders stay down and back, no upper trapezius lift.", comp: "Compress the hips forward so the heel passes the line of the hips." },
+  { k: "lsit", name: "L-sit", size: [457, 462], hand: [316, 378], sh: [354, 140], hip: [350, 305], hips: ["In line, compressed forward", "ok"],
+    sup: "Locked elbows, supination, triceps loaded.", shoulder: "Depressed and slightly back; eyes on the horizon.", comp: "Both heels just above the line of the hip crease." },
+  { k: "vsit", name: "V-sit", size: [295, 506], hand: [164, 420], sh: [200, 176], hip: [180, 350], hips: ["Compressed: the lumbar spine rounds", "ok"],
+    sup: "Supination and lockout held under the most load.", shoulder: "Shoulders back behind the hands to counterbalance.", comp: "More compression: the legs rise." },
+];
+(function mover() {
+  const stage = $("mv-stage"), W = 600, H = 540, HAND = [300, 470];
+  MV.forEach((s) => { const im = new Image(); im.src = "img/lsit/mover-" + s.k + ".webp"; im.alt = "";
+    im.style.left = (HAND[0] - s.hand[0]) / W * 100 + "%"; im.style.top = (HAND[1] - s.hand[1]) / H * 100 + "%";
+    im.style.width = s.size[0] / W * 100 + "%"; im.style.height = s.size[1] / H * 100 + "%"; stage.appendChild(im); s.el = im; });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("aria-hidden", "true"); stage.appendChild(svg);
+  const at = (s, p) => [HAND[0] + p[0] - s.hand[0], HAND[1] + p[1] - s.hand[1]];
+  const mix = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+  const F = 'font-family="-apple-system,Helvetica,Arial" font-weight="800"';
+  function draw() {
+    const t = +$("mv-t").value / 100, i = Math.min(MV.length - 2, Math.floor(t)), f = t - i, a = MV[i], b = MV[i + 1];
+    MV.forEach((s, k) => { s.el.style.opacity = k === i ? 1 - f : k === i + 1 ? f : 0; });
+    const sh = mix(at(a, a.sh), at(b, b.sh), f), hip = mix(at(a, a.hip), at(b, b.hip), f), near = f < 0.5 ? a : b;
+    const dx = sh[0] - HAND[0], dy = sh[1] - HAND[1], top = [HAND[0] + dx * 1.35, HAND[1] + dy * 1.35], bot = [HAND[0] - dx * 0.08, HAND[1] - dy * 0.08];
+    const col = near.hips[1] === "bad" ? "#E89B1E" : "#2E9E5E";
+    svg.innerHTML = `<line x1="${bot[0]}" y1="${bot[1]}" x2="${top[0]}" y2="${top[1]}" stroke="#E0555A" stroke-width="3" stroke-dasharray="8 6"/>
+      <text x="${top[0] + 6}" y="${top[1] + 4}" font-size="15" fill="#E0555A" ${F}>line of the arm</text>
+      <circle cx="${sh[0]}" cy="${sh[1]}" r="9" fill="none" stroke="#2F6FE0" stroke-width="3"/><text x="${sh[0] + 14}" y="${sh[1] - 8}" font-size="14" fill="#2F6FE0" ${F}>shoulder</text>
+      <circle cx="${hip[0]}" cy="${hip[1]}" r="10" fill="${col}" fill-opacity=".85" stroke="#fff" stroke-width="2"/><text x="${hip[0] + 16}" y="${hip[1] + 5}" font-size="14" fill="${col}" ${F}>hip</text>`;
+    $("mv-note").innerHTML = `<h3>${near.name}</h3><div class="r"><b>Hips</b><span class="tg ${near.hips[1]}">${near.hips[0]}</span></div>
+      <div class="r"><b>Elbow</b><span>${near.sup}</span></div><div class="r"><b>Shoulders</b><span>${near.shoulder}</span></div><div class="r"><b>Compression</b><span>${near.comp}</span></div>`;
+  }
+  $("mv-t").addEventListener("input", draw); draw();
+})();
+
 boot();
 </script>
 </body>
