@@ -122,6 +122,15 @@
   details.ex .tb.two{grid-template-columns:auto 1fr}
   details.ex .th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:800}
   @media(max-width:560px){details.ex .tb:not(.two){grid-template-columns:1fr 1fr}details.ex .tb .th{display:none}details.ex .tb:not(.two) span:not(.pill){grid-column:1/-1;font-weight:700;margin-top:6px}}
+  .grid5 button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px}
+  .fig{width:100%;max-width:88px;height:auto;display:block}
+  .fig .bd{fill:none;stroke:#8FA6E8;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .fig .ap{fill:none;stroke:#6b6466;stroke-width:1.6}
+  .fig .rs{stroke-dasharray:2 2}
+  .fig .rg{stroke:#E0555A;stroke-width:1.8}
+  .grid5 button.on .fig .bd,.grid5 button.goal .fig .bd{stroke:#fff}
+  .grid5 button.goal .fig .ap{stroke:#fff}
+  @media print{.fig .bd{stroke:#000}}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -252,6 +261,29 @@ const CHAIN = [["grip", "grip"], ["wrist", "wrist"], ["elbow", "elbow (supinatio
 const posName = (k) => { const [a, l] = k.split("-"); return (LEVELS.find((x) => x[0] === l) || [, ""])[1] + " on " + ((APP.find((x) => x[0] === a) || [, ""])[1] || "").toLowerCase(); };
 const ONLY = { pushup: ["floor"] }; // positions offered on some apparatus only
 const has = (a, l) => !ONLY[l] || ONLY[l].includes(a);
+// Stick figure for each grid position, side view, hands at (hx, hy).
+function fig(a, l) {
+  const [hx, hy] = l === "pushup" ? [15, 42] : a === "floor" ? [26, 42] : [26, 35];
+  const pt = ([x, y]) => `${hx + x},${hy + y}`;
+  let body = "", base = "";
+  const line = (pts) => { body += `<polyline points="${pts.map(pt).join(" ")}" />`; };
+  const head = (x, y) => { body += `<circle cx="${hx + x}" cy="${hy + y}" r="3.4" />`; };
+  if (a === "floor" || a === "pbars") base += `<line class="ap" x1="6" y1="42.6" x2="62" y2="42.6" />`;
+  if (a === "pbars") base += `<polyline class="ap" points="${hx - 6},42.6 ${hx - 3},${hy + 0.8} ${hx + 3},${hy + 0.8} ${hx + 6},42.6" />`;
+  if (a === "rings") base += `<line class="ap rs" x1="${hx}" y1="4" x2="${hx}" y2="${hy - 3}" /><circle class="ap rg" cx="${hx}" cy="${hy}" r="3" />`;
+  if (l === "pushup") { head(-4, -15); line([[0, 0], [0, -12], [38, -1]]); }
+  else {
+    const lean = l === "vsit" ? -3 : 0, hip = [-2, -3];
+    head(lean, -20.5); line([[0, 0], [lean, -15], hip]);
+    const tuck = [hip, [7, -10], [9, -4]], straight = [hip, [22, -5]];
+    if (l === "support") line(a === "floor" ? [hip, [7, -7], [10, 0]] : [hip, [-1, 6], [-5, 9]]);
+    if (l === "tuck") line(tuck);
+    if (l === "one") { line(tuck); line(straight); }
+    if (l === "lsit") line(straight);
+    if (l === "vsit") line([hip, [15, -19]]);
+  }
+  return `<svg class="fig" viewBox="7 10 49 34" aria-hidden="true">${base}<g class="bd">${body}</g></svg>`;
+}
 let session = null, doc = null, timer = null;
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -324,7 +356,7 @@ function renderGrid() {
     const r = document.createElement("span"); r.className = "r"; r.textContent = at; g.appendChild(r);
     for (const [l, lt] of LEVELS) {
       if (!has(a, l)) { g.appendChild(document.createElement("span")); continue; }
-      const k = a + "-" + l, b = document.createElement("button"), w = k === doc.written; b.type = "button"; b.textContent = w ? lt + " · as written" : lt;
+      const k = a + "-" + l, b = document.createElement("button"), w = k === doc.written; b.type = "button"; b.innerHTML = fig(a, l) + `<span>${w ? lt + " · as written" : lt}</span>`;
       b.classList.toggle("on", !w && !!doc.grid[k]); b.classList.toggle("goal", w); b.title = posName(k);
       b.onclick = () => {
         if (gmode === "written") { doc.written = k; delete doc.grid[k]; gmode = "scale"; }
