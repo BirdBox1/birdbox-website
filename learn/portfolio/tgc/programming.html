@@ -43,7 +43,7 @@
   .state{font-size:13px;color:var(--muted)}
   .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
   input[type=date]{width:100%;font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
-  label.chk{display:flex;gap:8px;align-items:center;margin:14px 0 0;font-size:15px;cursor:pointer}
+  label.chk{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:14px 0 6px;font-size:15px;cursor:pointer}
   label.chk input{accent-color:var(--accent);width:18px;height:18px}
   .hint{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14.5px;line-height:1.5}
   .hint.amber{border-left-color:var(--amber)}
@@ -71,7 +71,9 @@
   .checks input{accent-color:var(--accent);margin-top:3px}
   .hist{font-size:14px;color:var(--muted);padding:4px 0}
   .eccs{color:var(--muted);font-size:14px}
-  .eccs input{width:56px;padding:5px 7px;font-size:14px;margin:0 2px}
+  .seg{display:flex;gap:4px;flex-wrap:wrap}
+  .seg button{font:inherit;font-size:13px;font-weight:700;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
+  .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .ecc{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:8px}
   .ecc.over{color:var(--bad)}
   table.tr{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
@@ -168,7 +170,9 @@
       <p class="sub" id="block-sub"></p>
       <div class="rules" id="rules"></div>
       <p class="sub" style="margin-top:14px" id="mark-sub"></p>
-      <label class="chk noprint"><input type="checkbox" id="p-ecc"> Track eccentric loading <span class="eccs" id="ecc-set">· lowering <input type="number" min="1" max="10" step="1" id="p-eccs" value="3"> s a rep, limit 125 s a session</span></label>
+      <label class="f">Tempo: seconds for each part of the rep (hold, up, hold, down)</label>
+      <div class="seg" id="tempo"></div>
+      <label class="chk noprint"><input type="checkbox" id="p-ecc"> Track eccentric loading <span class="eccs" id="ecc-set">· the lowering time × the reps, against the 125 s limit in a session</span></label>
       <div id="block"></div>
       <div class="tally" id="tally"></div>
       <label class="f">Tracking: one movement, week by week</label>
@@ -281,7 +285,7 @@ const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; }
 const front = (a) => { const b = a.slice(); for (let k = 1; k < b.length; k++) if (b[k] < b[k - 1]) { b[k]++; return b; } b[0]++; return b; };
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const RULES = [
-  ["Tempo", "Every rep: 3 s hold, 3 s up, 3 s hold, 3 s down. The overload comes from time under tension and tempo, not a higher percentage."],
+  ["Tempo", "Every rep: {t} s hold, {t} s up, {t} s hold, {t} s down. The overload comes from time under tension and tempo, not a higher percentage."],
   ["Rest", "About 3 minutes between sets. This is strength: an every-minute-on-the-minute gives 40 to 45 seconds, which is not enough to recover."],
   ["Mastery", "A rep only counts if the position holds. If it breaks, the set ends there."],
 ];
@@ -311,7 +315,7 @@ function plan() {
 }
 function setText(s) {
   return s.kind === "reps" ? s.sets.join(" - ") + ` <small>${sum(s.sets)} reps</small>`
-    : s.sets.map((x) => `${x}·${x}`).join("  ") + ` <small>jump, hold ${s.sets[0]} s, lower ${s.sets[0]} s …</small>`;
+    : s.sets.map((x) => `${x}:${x}`).join(", ") + ` <small>jump to chin above the bar: hold : lower, in seconds</small>`;
 }
 // Route 2, the individualised approach (Programming aspects lecture): change one variable at a time from the
 // athlete's own max: intensity (% of max), then volume (sets), then frequency (sessions a week), two weeks each.
@@ -348,7 +352,7 @@ function renderInd() {
 // Tracking (Nathan, 11 Dec): frequency, intensity, volume and movement exposure, week by week, for the one
 // movement in the block; eccentric loading can be switched on (lowering seconds × reps, against the 125 s limit).
 const ECC_LIMIT = 125;
-const eccOn = () => !!doc.ecc, eccSec = () => Math.max(1, n(doc.eccs) || 3);
+const eccOn = () => !!doc.ecc, eccSec = () => Math.max(1, Math.round(n(doc.eccs)) || 3);
 function weeksLinear() {
   const p = plan(), m = n(doc.max), out = [];
   for (let w = 0; w < WEEKS; w++) {
@@ -371,12 +375,12 @@ function weeksInd() {
 }
 function renderTrack() {
   const box = $("track"), ind = doc.route === "ind";
-  $("p-ecc").checked = eccOn(); $("p-eccs").value = doc.eccs || 3; $("ecc-set").style.display = eccOn() ? "" : "none";
+  $("p-ecc").checked = eccOn(); $("ecc-set").style.display = eccOn() ? "" : "none";
   if ((ind && (doc.zero || !n(doc.max))) || (!ind && !doc.zero && !n(doc.max))) { box.innerHTML = `<p class="sub">The tracking appears once the block is written.</p>`; return; }
   const rows = ind ? weeksInd() : weeksLinear(), move = doc.move || "the movement";
   box.innerHTML = `<table class="tr"><tr><th>Week</th><th>Frequency</th><th>Intensity</th><th>Volume</th>${eccOn() ? "<th>Eccentric, most in a session</th>" : ""}</tr>` +
     rows.map((r) => `<tr><td>${r.w}</td><td>${r.freq} sessions</td><td>${r.pct}</td><td>${r.vol}</td>${eccOn() ? `<td class="${r.ecc > ECC_LIMIT ? "over" : ""}">${r.ecc} s${r.ecc > ECC_LIMIT ? " · over 125 s" : ""}</td>` : ""}</tr>`).join("") +
-    `</table><p class="dnote">Movement exposure: ${esc(move)}, ${rows.reduce((a, r) => a + r.freq, 0)} sessions over ${rows.length} weeks. Intensity is the % of the athlete's max.${eccOn() ? " Eccentric: reps × " + eccSec() + " s lowering; " + ECC_LIMIT + " s in a session is the top end for a GPP member with no underlying issues or risk factors." : ""}</p>`;
+    `</table><p class="dnote">Movement exposure: ${esc(move)}, ${rows.reduce((a, r) => a + r.freq, 0)} sessions over ${rows.length} weeks. Intensity is the % of the athlete's max.${eccOn() ? " Eccentric: reps × " + eccSec() + " s down; " + ECC_LIMIT + " s in a session is the top end for a GPP member with no underlying issues or risk factors." : ""}</p>`;
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function renderBlock() {
@@ -391,7 +395,7 @@ function renderBlock() {
 }
 function startHint() {
   $("start-hint").hidden = !(doc.zero || n(doc.max) > 0);
-  if (doc.zero) $("start-hint").innerHTML = "No reps yet: every set is a jump to chin above the bar, a hold and a slow lowering. <b>3·3</b> means hold 3 seconds, lower 3 seconds. Each session, have one try at a strict rep.";
+  if (doc.zero) $("start-hint").innerHTML = "No reps yet: every set is a jump to chin above the bar, a hold and a slow lowering. <b>3:3</b> means a 3-second hold (isometric), then a 3-second lowering (eccentric). Each session, have one try at a strict rep.";
   else if (n(doc.max) > 0) $("start-hint").innerHTML = `Max ${n(doc.max)} reps, so 40% is <b>${Math.max(1, Math.round(n(doc.max) * 0.4))}</b> reps. The block starts at <b>3 sets of ${Math.max(1, Math.round(n(doc.max) * 0.4))}</b>.`;
 }
 function renderLinear() {
@@ -408,7 +412,8 @@ function renderLinear() {
       const future = s.i > lastMarked + 1;
       row.className = "ses" + (s.r ? " done " + s.r : "") + (future ? " future" : "");
       const e = s.kind === "reps" ? sum(s.sets) * eccSec() : sum(s.sets);
-      row.innerHTML = `<span class="d">${DAYS[d]}</span><span class="v">${setText(s)}${eccOn() ? `<span class="ecc${e > ECC_LIMIT ? " over" : ""}">${e} s eccentric</span>` : ""}</span>`;
+      const et = s.kind === "reps" ? `× ${eccSec()} s down = ${e} s eccentric` : `${e} s eccentric (the lowering)`;
+      row.innerHTML = `<span class="d">${DAYS[d]}</span><span class="v">${setText(s)}${eccOn() ? `<span class="ecc${e > ECC_LIMIT ? " over" : ""}">${et}</span>` : ""}</span>`;
       const g = document.createElement("div"); g.className = "mk";
       const opts = s.kind === "zero" ? [["ok", "Achieved"], ["no", "Not yet"], ["rep", "First strict rep!"]] : [["ok", "Achieved"], ["no", "Not yet"]];
       for (const [k, t] of opts) {
@@ -458,12 +463,13 @@ function render() {
   const z = $("p-zero"); z.checked = !!doc.zero;
   z.onchange = () => { if ((doc.res || []).some(Boolean) && !confirm("This clears the sessions marked so far. Carry on?")) { z.checked = !z.checked; return; } doc.zero = z.checked; doc.res = []; mx.disabled = z.checked; renderBlock(); changed(); };
   const rt = $("p-retest"); rt.value = doc.retest || ""; rt.oninput = () => { doc.retest = rt.value; renderRetest(); changed(); };
-  $("rules").innerHTML = RULES.map(([k, t]) => `<div class="rule"><b>${k}</b><span>${t}</span></div>`).join("");
+  $("rules").innerHTML = RULES.map(([k, t]) => `<div class="rule"><b>${k}</b><span>${t.replace(/\{t\}/g, eccSec())}</span></div>`).join("");
+  $("tempo").innerHTML = [3, 2, 1, 4].map((x) => `<button type="button" data-t="${x}" class="${eccSec() === x ? "on" : ""}">${x}-${x}-${x}-${x}</button>`).join("");
+  $("tempo").querySelectorAll("button").forEach((b) => b.onclick = () => { doc.eccs = +b.dataset.t; render(); changed(); });
   doc.checks = doc.checks || {};
   $("checks").innerHTML = "";
   for (const [k, t] of CHECKS) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!doc.checks[k]; c.onchange = () => { doc.checks[k] = c.checked; changed(); }; l.append(c, t); $("checks").appendChild(l); }
   $("p-ecc").onchange = () => { doc.ecc = $("p-ecc").checked; renderBlock(); changed(); };
-  $("p-eccs").oninput = () => { doc.eccs = $("p-eccs").value; renderBlock(); changed(); };
   doc.route = doc.route || "linear";
   $("routes").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", doc.route === b.dataset.r); b.onclick = () => { doc.route = b.dataset.r; render(); changed(); }; });
   renderBlock(); renderRetest();
