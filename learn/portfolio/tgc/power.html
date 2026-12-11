@@ -93,22 +93,6 @@
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chips button{font:inherit;font-size:13px;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
   .chips button:hover{border-color:var(--accent)}
-  details.meas{margin:12px 0 0;border:1px solid var(--line);background:var(--paper)}
-  details.meas summary{cursor:pointer;padding:10px 12px;font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
-  details.meas .mb{padding:0 12px 12px}
-  .mstage{position:relative;background:#000;margin:6px 0}
-  .mstage video{display:block;width:100%;max-height:60vh;object-fit:contain}
-  .mstage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-  .mstage .yt{position:absolute;inset:0}.mstage .yt iframe{width:100%;height:100%;display:block}
-  .msteps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-  .msteps button{font:inherit;font-size:12px;font-weight:800;padding:8px 10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);cursor:pointer}
-  .msteps button.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  .msteps button.done{border-color:var(--good)}
-  .mctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
-  .mctl button{font:inherit;font-size:12px;padding:6px 10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);cursor:pointer}
-  .mctl input{width:80px;padding:6px 8px;font-size:14px}
-  .mres{font-size:14px;line-height:1.6;margin-top:8px}
-  .scrub{display:block;width:100%;margin:6px 0 8px;accent-color:var(--accent)}
   @media(max-width:560px){.fx .op{width:100%;justify-content:center;font-size:20px}}
   @media print{
     body{background:#fff;color:#000} .bar,.noprint{display:none!important}
@@ -194,7 +178,7 @@
       <div class="chips noprint" id="presets"></div>
       <div class="cmp" id="cmp" style="margin-top:12px"></div>
       <div class="verdict" id="verdict"></div>
-      <p class="dnote">Measure the distance: film the athlete from the side and measure how far their head rises from point A to point B. Without a video, the height gives only a rough guess, because arm and leg length vary from athlete to athlete.</p>
+      <p class="dnote">Measure the distance: how far the athlete’s head rises from point A to point B, for example with a tape against the rig upright. The height gives only a rough guess, because arm and leg length vary from athlete to athlete.</p>
     </div>
 
     <div class="panel">
@@ -354,8 +338,8 @@ function renderPuzzle() {
 // only the notes and the results under them update.
 function dnoteHtml(c) {
   return c.own ? `Measured distance. <button type="button" data-clear="1">Clear it and use a rough guess from height</button>`
-    : !c.m.d ? `Film from the side and measure how far the head rises from point A to point B. There is no guess from height for this movement.`
-    : c.cm ? `No measurement yet: using a rough guess of ${fmt(c.m.d * 100)}% of height. Measure it for a real answer.` : `Film from the side and measure how far the head rises.`;
+    : !c.m.d ? `Measure how far the head rises from point A to point B. There is no guess from height for this movement.`
+    : c.cm ? `No measurement yet: using a rough guess of ${fmt(c.m.d * 100)}% of height. Measure it for a real answer.` : `Measure how far the head rises from point A to point B.`;
 }
 function outHtml(c) {
   return c.ok ? `
@@ -373,14 +357,13 @@ function sideHtml(key, col) {
   return `<h3><i style="background:${col}">${key.toUpperCase()}</i>${key === "a" ? "First" : "Second"}</h3>
     <label class="f">Movement</label><select data-f="m">${opts}</select>
     <p class="dnote" style="margin-top:4px">Point A to point B: ${c.m.ab}.${c.m.fin ? " Measure from the moment the athlete starts to push down on the bar to go up, to their catch on the bar. If they finish with straight arms, that is the finish. If they catch with their load on top of the bar and then dip up, the finish is the catch: the dip is a second movement. The Rx lockout is not the finish." : ""}</p>
-    <label class="f">Distance per rep (cm), measured from the video</label>
+    <label class="f">Distance per rep (cm), measured</label>
     <input type="number" min="0" step="1" data-f="dcm" value="${c.own ? s.dcm : ""}" placeholder="${guessPh(c)}">
     <p class="dnote" data-n="d">${dnoteHtml(c)}</p>
     <div class="g2"><div><label class="f">Body mass (kg)</label><input type="number" min="0" step="0.5" data-f="kg" value="${s.kg}"></div>
       <div><label class="f">Height (cm), only for a guess</label><input type="number" min="0" step="1" data-f="cm" value="${s.cm}"></div></div>
     <div class="g2"><div><label class="f">Reps</label><input type="number" min="0" step="1" data-f="reps" value="${s.reps}"></div>
       <div><label class="f">Time (min : sec)</label><div class="tm"><input type="number" min="0" step="1" data-f="min" value="${s.min}" aria-label="Minutes"><span>:</span><input type="number" min="0" max="59.99" step="0.001" data-f="sec" value="${s.sec}" aria-label="Seconds"></div></div></div>
-    <details class="meas noprint"><summary>Measure it from a video</summary><div class="mb" data-meas></div></details>
     <div class="out">${outHtml(c)}</div>`;
 }
 function update(key) {
@@ -393,7 +376,6 @@ function update(key) {
 }
 function renderSide(key, col) {
   const el = $("side-" + key); el.innerHTML = sideHtml(key, col);
-  measure(key, el.querySelector("[data-meas]"), col);
   el.querySelectorAll("[data-f]").forEach((inp) => {
     const f = inp.dataset.f;
     inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
@@ -440,146 +422,6 @@ function renderCalc() {
 // Measure from a video: the video stays on the learner's device and is never uploaded or saved; only the
 // distance and time it gives go into the calculator. Scale from something of known size in the same plane
 // as the athlete (a 45 cm bumper plate stood upright), then the head at point A and the head at point B (Nathan, 11 Dec: measure the head, not the hip).
-// The athlete is the ruler (11 Dec): at the start the arms are straight on the bar, so the shoulder-to-hand
-// length in that frame, measured on the athlete with a tape, sets the scale for the whole (fixed-camera) video.
-const MSTEPS = [["A", "1. Start: click the head"], ["s1", "2. Start: click the shoulder"], ["s2", "3. Start: click the hand on the bar"], ["B", "4. Finish: click the head"]];
-// YouTube links play in YouTube's own player under a clear layer that takes the clicks; we can read the
-// player's time but not its pixels, so the points are kept in the layer's own coordinates.
-let ytReady = null;
-function loadYT() {
-  if (ytReady) return ytReady;
-  ytReady = new Promise((res) => {
-    if (window.YT && window.YT.Player) return res();
-    const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { if (prev) prev(); res(); };
-    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
-  });
-  return ytReady;
-}
-const ytId = (u) => { const m = String(u || "").trim().match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(String(u).trim()) ? String(u).trim() : null); };
-function measure(key, box, col) {
-  const st = { pts: {}, times: {}, mode: null, known: 0 };
-  box.innerHTML = `<p class="dnote" style="margin-top:0">Film from the side with a 45 cm bumper plate stood upright in line with the athlete. Before filming, measure the athlete’s arm with a tape, shoulder to knuckles, arm straight. In the video, at the start click the head, the shoulder and the hand on the bar; at the finish click the head. The tool times A to B to the millisecond, so you only need the athlete’s body mass.</p>
-    <label class="f" style="margin-top:4px">Upload a video from your device</label>
-    <input type="file" accept="video/*" data-v>
-    <label class="f">Or paste a YouTube link</label>
-    <div class="row"><input type="text" data-y placeholder="https://youtu.be/…" style="flex:1;min-width:200px"><button class="btn ghost small" type="button" data-yl>Load</button></div>
-    <p class="dnote" style="margin-top:4px">An uploaded video stays on your device; it is not sent anywhere or saved. Only the distance and time go into the calculator.</p>
-    <div class="mstage hidden"><video playsinline muted preload="auto"></video><div class="yt hidden"></div><canvas></canvas></div>
-    <input type="range" class="scrub hidden" min="0" max="1000" step="1" value="0" data-sc aria-label="Scrub through the video">
-    <div class="mctl hidden" data-c><button type="button" data-step="-1">◀ frame</button><button type="button" data-play>Play / pause</button><button type="button" data-step="1">frame ▶</button>
-      <span data-t></span></div>
-    <div class="mctl hidden" data-kk style="margin-top:6px"><span>The athlete’s arm, shoulder to knuckles, measured with a tape with the arm straight</span><input type="number" min="1" step="0.5" value="" placeholder="cm" data-k aria-label="Arm length in cm"><span>cm</span></div>
-    <div class="mctl hidden" data-kh style="margin-top:6px"><span>Don’t know it? Type the athlete’s height and the arm is estimated (about 39% of height, less exact)</span><input type="number" min="1" step="1" value="" placeholder="cm" data-kht aria-label="Height in cm"><span>cm</span></div>
-    <div class="msteps hidden" data-s></div>
-    <p class="dnote" data-h></p>
-    <div class="mres" data-r></div>`;
-  const q = (sel) => box.querySelector(sel), vid = q("video"), cv = q("canvas"), ctx = cv.getContext("2d"), stage = q(".mstage"), ytBox = q(".yt");
-  let M = null, yt = null, poll = null;
-  // one set of controls for both kinds of video
-  const fileM = { time: () => vid.currentTime, seek: (t) => { vid.currentTime = t; }, play: () => vid.play(), pause: () => vid.pause(), paused: () => vid.paused, dur: () => vid.duration || 0 };
-  const ytM = { time: () => (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0), seek: (t) => { yt.seekTo(t, true); if ([-1, 5].includes(yt.getPlayerState())) { yt.playVideo(); setTimeout(() => yt.pauseVideo(), 250); } }, play: () => yt.playVideo(), pause: () => yt.pauseVideo(),
-    paused: () => !yt || yt.getPlayerState() !== 1, dur: () => (yt && yt.getDuration ? yt.getDuration() : 0) };
-  function start() {
-    st.pts = {}; st.times = {}; st.mode = "A";
-    ["[data-c]", "[data-s]", "[data-sc]", "[data-kk]", "[data-kh]"].forEach((x) => q(x).classList.remove("hidden")); stage.classList.remove("hidden");
-  }
-  q("[data-v]").onchange = (e) => {
-    const f = e.target.files && e.target.files[0]; if (!f) return;
-    if (yt) { yt.destroy(); yt = null; } clearInterval(poll); ytBox.classList.add("hidden"); vid.classList.remove("hidden"); stage.style.aspectRatio = "";
-    M = fileM; vid.src = URL.createObjectURL(f); start();
-    vid.onloadedmetadata = () => { cv.width = vid.videoWidth; cv.height = vid.videoHeight; draw(); hint(); };
-  };
-  q("[data-yl]").onclick = async () => {
-    const id = ytId(q("[data-y]").value);
-    if (!id) { q("[data-h]").textContent = "That does not look like a YouTube link. Copy the link from the Share button on YouTube."; return; }
-    q("[data-v]").value = ""; vid.removeAttribute("src"); vid.classList.add("hidden"); ytBox.classList.remove("hidden"); stage.style.aspectRatio = "16 / 9";
-    start(); M = ytM; await loadYT();
-    if (yt) yt.destroy();
-    ytBox.innerHTML = "<div></div>";
-    yt = new YT.Player(ytBox.firstChild, { videoId: id, width: "100%", height: "100%",
-      playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, fs: 0, iv_load_policy: 3 },
-      events: { onReady: () => { yt.mute(); yt.playVideo(); setTimeout(() => yt.pauseVideo(), 400); } } });
-    // the layer takes the clicks, so its size is the coordinate space for the points
-    const r = stage.getBoundingClientRect(); cv.width = Math.round(r.width); cv.height = Math.round(r.height);
-    clearInterval(poll); poll = setInterval(clock, 100); draw(); hint();
-  };
-  const fps = 30;
-  q("[data-c]").onclick = (e) => {
-    const b = e.target.closest("button"); if (!b || !M) return;
-    if (b.dataset.play !== undefined) { M.paused() ? M.play() : M.pause(); return; }
-    M.pause(); M.seek(Math.max(0, Math.min(M.dur(), M.time() + Number(b.dataset.step) / fps))); setTimeout(clock, 150);
-  };
-  // the ruler: the arm measured with a tape, or estimated from height (shoulder to knuckles is about 39% of height)
-  const ARM = 0.39;
-  q("[data-k]").oninput = (e) => { st.known = n(e.target.value); st.est = false; q("[data-kht]").value = ""; result(); };
-  q("[data-kht]").oninput = (e) => { const h = n(e.target.value); st.known = h ? Math.round(h * ARM) : 0; st.est = !!h; q("[data-k]").value = h ? st.known : ""; result(); };
-  const ms = (t) => Math.round(t * 1000).toLocaleString("en-GB") + " ms";
-  // the clock shows the video time and, once point A is set, the time since A
-  const sc = q("[data-sc]"); let scrubbing = false;
-  sc.oninput = () => { if (!M || !M.dur()) return; scrubbing = true; M.pause(); M.seek(sc.value / 1000 * M.dur()); };
-  sc.onchange = () => { scrubbing = false; setTimeout(clock, 200); };
-  const clock = () => { if (!M) return; const t = M.time(); if (!scrubbing && M.dur()) sc.value = Math.round(t / M.dur() * 1000); q("[data-t]").textContent = ms(t) + (st.times.A !== undefined ? " · " + (t >= st.times.A ? "" : "−") + ms(Math.abs(t - st.times.A)) + " from A" : ""); };
-  vid.ontimeupdate = clock;
-  // play from point A to point B and stop there
-  function playAB() {
-    const a = st.times.A, b = st.times.B; if (a === undefined || b === undefined || !M) return;
-    const [t0, t1] = a < b ? [a, b] : [b, a]; M.pause(); M.seek(t0);
-    setTimeout(() => { M.play(); (function tick() {
-      if (M.time() >= t1 - 0.01) { M.pause(); M.seek(t1); setTimeout(clock, 150); return; }
-      clock(); requestAnimationFrame(tick); })(); }, 400);
-  }
-  function steps() {
-    const box2 = q("[data-s]"); box2.innerHTML = "";
-    for (const [k, t] of MSTEPS) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.classList.toggle("on", st.mode === k); b.classList.toggle("done", !!st.pts[k]);
-      b.onclick = () => { st.mode = k; if (M) M.pause(); steps(); hint(); }; box2.appendChild(b); }
-  }
-  function hint() {
-    steps();
-    q("[data-h]").textContent = {
-      A: "Find the start, where the athlete starts to push down on the bar to go up, arms straight. Pause there and click their head.",
-      s1: "Stay on the start frame. Click the shoulder.",
-      s2: "Still on the start frame. Click the hand on the bar. The arm from shoulder to hand is the ruler for the video.",
-      B: "Find the finish, where the first movement ends: the catch before any dip, or the top in one movement. Pause there and click their head." }[st.mode] || "Done. Click any step to redo it.";
-  }
-  cv.onclick = (e) => {
-    if (!st.mode || !M) return; const r = cv.getBoundingClientRect();
-    // an uploaded video is letterboxed inside the stage: map the click to video pixels
-    const sc = Math.min(r.width / cv.width, r.height / cv.height), ox = (r.width - cv.width * sc) / 2, oy = (r.height - cv.height * sc) / 2;
-    const x = (e.clientX - r.left - ox) / sc, y = (e.clientY - r.top - oy) / sc;
-    if (x < 0 || y < 0 || x > cv.width || y > cv.height) return;
-    M.pause(); st.pts[st.mode] = [x, y]; if (st.mode === "A" || st.mode === "B") st.times[st.mode] = M.time();
-    const order = MSTEPS.map((m) => m[0]); st.mode = order.find((k) => !st.pts[k]) || null;
-    draw(); hint(); result(); clock();
-  };
-  function draw() {
-    ctx.clearRect(0, 0, cv.width, cv.height); const R = Math.max(5, cv.width / 140);
-    const dot = (p, c, lab) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p[0], p[1], R, 0, 7); ctx.fill(); ctx.font = `bold ${R * 2.4}px -apple-system,Arial`; ctx.fillText(lab, p[0] + R * 1.6, p[1] - R); };
-    const P = st.pts;
-    if (P.s1 && P.s2) { ctx.strokeStyle = "#F2B24C"; ctx.lineWidth = R / 2; ctx.beginPath(); ctx.moveTo(...P.s1); ctx.lineTo(...P.s2); ctx.stroke(); }
-    if (P.s1) dot(P.s1, "#F2B24C", ""); if (P.s2) dot(P.s2, "#F2B24C", "");
-    if (P.A && P.B) { ctx.setLineDash([R, R]); ctx.strokeStyle = "#888"; ctx.lineWidth = R / 3; ctx.beginPath(); ctx.moveTo(P.A[0], P.A[1]); ctx.lineTo(P.A[0], P.B[1]); ctx.lineTo(P.B[0], P.B[1]); ctx.stroke(); ctx.setLineDash([]); }
-    if (P.A) dot(P.A, col, "A"); if (P.B) dot(P.B, col, "B");
-  }
-  function result() {
-    const P = st.pts, out = q("[data-r]");
-    if (!(P.s1 && P.s2 && P.A && P.B)) { out.innerHTML = ""; return; }
-    if (!st.known) { out.innerHTML = `<span style="color:var(--amber)">Type the athlete’s arm length, shoulder to knuckles, or their height, to get the distance.</span>`; return; }
-    const pxPerCm = Math.hypot(P.s2[0] - P.s1[0], P.s2[1] - P.s1[1]) / st.known;
-    const rise = (P.A[1] - P.B[1]) / pxPerCm, t = Math.abs(st.times.B - st.times.A);
-    if (rise <= 0) { out.innerHTML = `<span style="color:var(--bad)">Point B is not higher than point A. Check the two head points.</span>`; return; }
-    out.innerHTML = `The head rises <b>${fmt(rise)} cm</b> from A to B, in <b>${ms(t)}</b> (${t.toFixed(3)} s).${st.est ? " <i>The distance is estimated from height: measure the arm for a closer answer.</i>" : ""}
-      <button class="btn ghost small" type="button" data-ab style="margin-left:8px">▶ Play A to B</button>
-      <button class="btn small" type="button" data-use style="margin-left:4px">Use these for one rep</button>
-      <p class="dnote">Then type the athlete’s body mass above, and the power for this rep appears.</p>`;
-    out.querySelector("[data-ab]").onclick = playAB;
-    out.querySelector("[data-use]").onclick = () => {
-      Object.assign(doc[key], { dcm: String(Math.round(rise)), reps: "1", min: "0", sec: t.toFixed(3) });
-      for (const f of ["dcm", "reps", "min", "sec"]) { const i = $("side-" + key).querySelector(`[data-f="${f}"]`); if (i) i.value = doc[key][f]; }
-      update(key); changed();
-    };
-  }
-}
-
 function render() {
   for (const [id, key] of [["p-why", "why"], ["p-r1", "r1"], ["p-r2", "r2"], ["p-r3", "r3"]]) { const el = $(id); el.value = doc[key] || ""; el.oninput = () => { doc[key] = el.value; changed(); }; }
   renderPuzzle();
