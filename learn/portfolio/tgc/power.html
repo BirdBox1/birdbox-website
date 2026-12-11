@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/error-report.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Power output in gymnastics — BirdBox Learn</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { --paper:#14100F; --panel:#1C1719; --panel2:#2B2628; --ink:#F2EFEF; --muted:#B7B1B3;
+          --line:#342F31; --accent:#E0555A; --bad:#F0797D; --good:#5CC48A; --amber:#F2B24C; --blue:#6AA9F0; }
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);min-height:100vh;
+    font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .bar{display:flex;align-items:center;gap:14px;padding:12px 20px;padding-top:max(12px,env(safe-area-inset-top));
+    border-bottom:1px solid var(--line);background:#0d0b0b}
+  .bar img{height:34px;width:auto;display:block}
+  .bar .name{font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .bar .nav{margin-left:auto;display:flex;gap:8px}
+  .btn{display:inline-block;font:inherit;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    padding:12px 20px;background:var(--accent);color:#fff;border:1px solid var(--accent);cursor:pointer;text-decoration:none;text-align:center}
+  .btn:hover{background:transparent;color:var(--accent)}
+  .btn.ghost{background:none;color:var(--ink);border-color:#6A6466}
+  .btn.small{font-size:11px;padding:7px 12px}
+  .wrap{max-width:900px;margin:0 auto;padding:36px 20px 64px}
+  .kicker{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+  .kicker a{color:inherit;text-decoration:none}
+  h1{font-size:clamp(26px,4vw,38px);line-height:1.05;font-weight:800;text-transform:uppercase;margin:0 0 10px}
+  h2{font-size:15px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 12px}
+  .lede{color:var(--muted);font-size:16px;line-height:1.6;margin:0 0 24px;max-width:70ch}
+  .sub{color:var(--muted);font-size:14.5px;line-height:1.55;margin:0 0 14px}
+  .hidden{display:none!important}
+  .panel{background:var(--panel);border:1px solid var(--line);padding:22px;margin-bottom:18px}
+  .card{background:var(--panel);border:1px solid var(--line);padding:22px;max-width:440px}
+  .card label{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
+  .card input{width:100%;font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line);margin-bottom:6px}
+  .msg{font-size:14px;line-height:1.5;margin:12px 0 0;min-height:1em}
+  .msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
+  label.f{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+  textarea,select,input[type=number],input[type=text]{width:100%;font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line);line-height:1.4}
+  textarea{min-height:70px;resize:vertical}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .state{font-size:13px;color:var(--muted)}
+  /* the formula */
+  .fx{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:6px 0 16px}
+  .fx .t{flex:1 1 140px;background:var(--panel2);border:1px solid var(--line);padding:12px 14px}
+  .fx .t b{display:block;font-size:28px;font-weight:800;line-height:1;color:var(--accent)}
+  .fx .t span{display:block;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin:6px 0 4px}
+  .fx .t small{display:block;color:var(--muted);font-size:13.5px;line-height:1.45}
+  .fx .op{display:flex;align-items:center;font-size:26px;font-weight:800;color:var(--muted)}
+  .eq{font-size:15px;line-height:1.7;background:var(--paper);border:1px solid var(--line);padding:12px 14px;margin:0 0 12px}
+  .eq b{color:var(--ink)}
+  .video{border-left:3px solid var(--accent);background:var(--panel2);padding:12px 14px;font-size:15px;line-height:1.55;margin:0}
+  .video .k{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+  /* the puzzle */
+  .pz{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:0 0 12px}
+  .pz .a{background:var(--panel2);border:1px solid var(--line);padding:14px 16px}
+  .pz .a h3{margin:0 0 6px;font-size:14px;letter-spacing:.1em;text-transform:uppercase}
+  .pz .a p{margin:2px 0;font-size:15px}
+  .pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+  .pick button{font:inherit;font-size:13px;font-weight:800;letter-spacing:.06em;padding:10px 16px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer;text-transform:uppercase}
+  .pick button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .work{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+  .work table{width:100%;border-collapse:collapse;font-size:14.5px}
+  .work th,.work td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .work th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .work td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .work tr.res td{font-weight:800;font-size:16px}
+  .hint{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14.5px;line-height:1.5}
+  .hint.amber{border-left-color:var(--amber)}
+  /* the calculator */
+  .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .side{background:var(--panel2);border:1px solid var(--line);padding:16px}
+  .side h3{margin:0 0 4px;font-size:14px;letter-spacing:.12em;text-transform:uppercase}
+  .side h3 i{font-style:normal;display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;color:#fff;margin-right:6px;font-size:12px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .tm{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
+  .tm span{color:var(--muted);font-weight:800}
+  .dnote{font-size:12.5px;color:var(--muted);line-height:1.45;margin:6px 0 0}
+  .dnote button{font:inherit;font-size:12px;background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;padding:0}
+  .out{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:14px;line-height:1.75}
+  .out .l{display:flex;justify-content:space-between;gap:10px}
+  .out .l span:first-child{color:var(--muted)}
+  .out .l span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+  .out .pw{font-size:30px;font-weight:800;line-height:1.1;margin-top:6px}
+  .out .pw small{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em}
+  .verdict{margin-top:14px}
+  .vb{display:grid;grid-template-columns:30px 1fr 74px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+  .vb .t{height:16px;background:var(--paper);border:1px solid var(--line)}
+  .vb .t i{display:block;height:100%}
+  .vb b{text-align:right;font-variant-numeric:tabular-nums}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips button{font:inherit;font-size:13px;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
+  .chips button:hover{border-color:var(--accent)}
+  @media(max-width:560px){.fx .op{width:100%;justify-content:center;font-size:20px}}
+  @media print{
+    body{background:#fff;color:#000} .bar,.noprint{display:none!important}
+    .panel,.side,.pz .a,.fx .t,.eq{border:1px solid #ccc;background:none;color:#000}
+    textarea,select,input{border:1px solid #ccc;background:#fff;color:#000}
+  }
+</style>
+<link rel="icon" href="/favicon-tgc.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon-tgc.png">
+</head>
+<body>
+<div class="bar">
+  <a href="/learn/"><img src="/brand/birdBox.png" alt="BirdBox"></a>
+  <span class="name">My TGC portfolio</span>
+  <div class="nav"><a class="btn ghost small" href="index.html">My TGC portfolio</a> <a class="btn ghost small" href="/learn/" id="b-course">← Back to my course</a></div>
+</div>
+
+<main class="wrap">
+  <p id="loading" class="lede">Loading…</p>
+
+  <section id="login" class="hidden">
+    <p class="kicker">BirdBox Learn</p>
+    <h1>My TGC portfolio</h1>
+    <p class="lede">Log in with the email address you bought your course with, and the power output task opens here.</p>
+    <form class="card" id="login-form">
+      <label for="l-email">Email</label>
+      <input id="l-email" type="email" autocomplete="email" required>
+      <label for="l-pass">Password</label>
+      <input id="l-pass" type="password" autocomplete="current-password">
+      <button class="btn" type="submit">Log in</button>
+      <button class="btn ghost" id="l-link" type="button" style="margin-top:10px">Email me a login link</button>
+      <div id="l-msg" class="msg"></div>
+    </form>
+  </section>
+
+  <section id="soon" class="hidden">
+    <p class="kicker">The Gymnastics Course</p>
+    <h1>Coming soon</h1>
+    <p class="lede">The TGC portfolio is still being built. It will open here once it is ready.</p>
+    <a class="btn" href="/learn/">← My courses</a>
+  </section>
+
+  <section id="eye" class="hidden">
+    <p class="kicker"><a href="index.html">← My portfolio</a> · The Gymnastics Course · Lesson 17 · Programming</p>
+    <h1>Power output in gymnastics</h1>
+    <p class="lede">A movement is functional when we can measure it. Work out the power output of gymnastics movements with force × distance ÷ time, compare two athletes or two movements, and think about what it means for how you programme.</p>
+
+    <div class="panel">
+      <h2>1. Force × distance ÷ time</h2>
+      <p class="sub">In gymnastics, the load is the athlete's own body.</p>
+      <div class="fx">
+        <div class="t"><b>F</b><span>Force</span><small>Body weight: body mass (kg) × 9.81. Measured in newtons (N).</small></div>
+        <div class="op">×</div>
+        <div class="t"><b>D</b><span>Distance</span><small>How far the body is lifted from point A to point B. Measured in metres (m).</small></div>
+        <div class="op">÷</div>
+        <div class="t"><b>T</b><span>Time</span><small>How long it takes. Measured in seconds (s).</small></div>
+      </div>
+      <p class="eq">Force × distance = <b>work</b>, in joules (J).<br>Work ÷ time = <b>power output</b>, in watts (W).</p>
+      <p class="video"><span class="k">From the video</span>Compare a bar muscle-up with a glide kip. Both take the athlete from point A, hanging, to point B, in support on the bar. The glide kip gets there with a larger distance, more force and a shorter time: a more functional movement, with a greater power output.</p>
+    </div>
+
+    <div class="panel">
+      <h2>2. Who has the greater power output?</h2>
+      <p class="sub">Two athletes do the same workout: 50 strict pull-ups for time, chin over the bar from a full hang.</p>
+      <div class="pz">
+        <div class="a"><h3>Athlete A</h3><p>171 cm tall, 70 kg</p><p>Finishes in <b>3:00</b></p></div>
+        <div class="a"><h3>Athlete B</h3><p>190 cm tall, 90 kg</p><p>Finishes in <b>3:20</b></p></div>
+      </div>
+      <label class="f">Who has the greater power output?</label>
+      <div class="pick" id="pick"><button type="button" data-v="A">Athlete A</button><button type="button" data-v="B">Athlete B</button><button type="button" data-v="same">The same</button></div>
+      <label class="f" for="p-why">Why do you think so?</label>
+      <textarea id="p-why" placeholder="e.g. A finished faster, so A must have more power."></textarea>
+      <button class="btn ghost small noprint" id="b-reveal" type="button" style="margin-top:10px">Show the working</button>
+      <div class="work hidden" id="work"></div>
+    </div>
+
+    <div class="panel">
+      <h2>3. Work it out for your athletes</h2>
+      <p class="sub">Pick a movement, enter the athlete and the workout, and see the power output. Use the two sides to compare two athletes, or the same athlete in two movements.</p>
+      <div class="chips noprint" id="presets"></div>
+      <div class="cmp" id="cmp" style="margin-top:12px"></div>
+      <div class="verdict" id="verdict"></div>
+      <p class="dnote">The distance is an estimate from the athlete's height. For a closer answer, film the athlete from the side and measure how far their hips rise from point A to point B, then type it in.</p>
+    </div>
+
+    <div class="panel">
+      <h2>4. What it means for your programming</h2>
+      <label class="f" for="p-r1">What surprised you when you worked out the power output?</label>
+      <textarea id="p-r1"></textarea>
+      <label class="f" for="p-r2">How could force × distance ÷ time change the way you compare athletes in a class or on a leaderboard?</label>
+      <textarea id="p-r2"></textarea>
+      <label class="f" for="p-r3">Where will you use it when you programme and scale gymnastics movements?</label>
+      <textarea id="p-r3"></textarea>
+    </div>
+
+    <div class="row noprint">
+      <button class="btn" id="b-save" type="button">Save</button>
+      <button class="btn ghost" id="b-pdf" type="button">Download PDF</button>
+      <span class="state" id="state"></span>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm";
+
+const db = createClient("https://yvdmazpxtpuvidlcifnq.supabase.co", "sb_publishable_GOrQSPEuHhbKLQMgqsATvg_rKpro7uZ");
+const $ = (id) => document.getElementById(id);
+const show = (id) => ["loading", "login", "soon", "eye"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
+
+// While the TGC portfolio is built and tested, only these logins can open it; everyone else sees
+// "coming soon". Keep this list the same in every page in learn/portfolio/tgc/.
+// To launch: set TGC_LIVE to true in all of them, and add tgc1 to PORTFOLIOS in /learn/index.html.
+const TGC_LIVE = false, TGC_TESTERS = ["nathan@birdboxcoaching.com"];
+const canOpen = (s) => TGC_LIVE || TGC_TESTERS.includes(String((s && s.user && s.user.email) || "").toLowerCase());
+
+const TOOL = "tgc-power";
+const G = 9.81;
+// Lesson 17 · Programming: power output = force × distance ÷ time, with the athlete's body as the load.
+// d: how far the body (hips) rises from point A to point B, as a share of the athlete's height (an estimate;
+// the learner can type a measured distance instead). f: the share of body weight being lifted.
+const MOVES = [
+  { k: "pullup", name: "Strict pull-up", d: 0.33, f: 1, ab: "Full hang to chin over the bar" },
+  { k: "c2b", name: "Chest to bar pull-up", d: 0.38, f: 1, ab: "Full hang to chest on the bar" },
+  { k: "bmu", name: "Bar muscle-up", d: 0.70, f: 1, ab: "Hang to support on top of the bar" },
+  { k: "glide", name: "Glide kip", d: 0.70, f: 1, ab: "Hang to support on top of the bar" },
+  { k: "dip", name: "Ring dip", d: 0.20, f: 1, ab: "Bottom of the dip to lockout" },
+  { k: "hspu", name: "Strict handstand push-up", d: 0.22, f: 1, ab: "Head on the floor to lockout" },
+  { k: "pushup", name: "Push-up", d: 0.17, f: 0.65, ab: "Chest to the floor to lockout (about 65% of body weight is on the hands)" },
+  { k: "pistol", name: "Pistol", d: 0.28, f: 1, ab: "Bottom of the pistol to standing" },
+];
+const mv = (k) => MOVES.find((m) => m.k === k) || MOVES[0];
+const PRESETS = [
+  { t: "The pull-up puzzle", a: { m: "pullup", kg: 70, cm: 171, reps: 50, min: 3, sec: 0 }, b: { m: "pullup", kg: 90, cm: 190, reps: 50, min: 3, sec: 20 } },
+  { t: "Bar muscle-up or glide kip", a: { m: "bmu", kg: 80, cm: 180, reps: 10, min: 1, sec: 40 }, b: { m: "glide", kg: 80, cm: 180, reps: 10, min: 1, sec: 0 } },
+];
+const BLANK = { m: "pullup", kg: "", cm: "", reps: "", min: "", sec: "" };
+
+const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
+const fmt = (x, dp = 0) => x.toLocaleString("en-GB", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+function calc(s) {
+  const m = mv(s.m), kg = n(s.kg), cm = n(s.cm), reps = n(s.reps), t = n(s.min) * 60 + n(s.sec);
+  const dist = s.dcm !== undefined && s.dcm !== "" ? n(s.dcm) / 100 : (cm * m.d) / 100;
+  const force = kg * G * m.f, perRep = force * dist, work = perRep * reps, power = t > 0 ? work / t : 0;
+  return { m, kg, cm, reps, t, dist, force, perRep, work, power, own: s.dcm !== undefined && s.dcm !== "", ok: kg > 0 && dist > 0 && reps > 0 && t > 0 };
+}
+const mmss = (t) => Math.floor(t / 60) + ":" + String(Math.round(t % 60)).padStart(2, "0");
+
+let session = null, doc = null, timer = null;
+$("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
+  if (error) { $("l-msg").className = "msg err"; $("l-msg").textContent = "That email and password did not match. Try again, or use the login link."; return; }
+  boot();
+});
+$("l-link").addEventListener("click", async () => {
+  const email = $("l-email").value.trim().toLowerCase();
+  if (!email.includes("@")) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Type your email first."; return; }
+  const sent = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, next: location.pathname + location.search }) }).then((r) => r.ok).catch(() => false);
+  if (!sent) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Something went wrong sending the link. Try again, or write to info@birdboxcoaching.com."; return; }
+  $("l-msg").className = "msg ok"; $("l-msg").textContent = "If that email has a course, a login link is on its way. Tap it and you come straight back here.";
+});
+// The lesson opens this page in a new tab, so "back" saves, closes it, and the lesson is still underneath.
+$("b-course").onclick = async (e) => {
+  e.preventDefault();
+  if (doc) await save();
+  window.close(); setTimeout(() => { location.href = "/learn/"; }, 300);
+};
+async function unlock() {
+  try {
+    const { data } = await db.from("learn_portfolio").select("data").eq("user_id", session.user.id).eq("tool", "_unlocked").maybeSingle();
+    const list = (data && data.data && data.data.tools) || [];
+    if (!list.includes(TOOL)) await db.from("learn_portfolio").upsert({ user_id: session.user.id, tool: "_unlocked", data: { tools: [...list, TOOL] } }, { onConflict: "user_id,tool" });
+  } catch (e) { /* never block the task */ }
+}
+function changed() { $("state").textContent = "Unsaved changes"; clearTimeout(timer); timer = setTimeout(save, 1500); }
+async function save() {
+  clearTimeout(timer);
+  const row = { user_id: session.user.id, tool: TOOL, data: doc, updated_at: new Date().toISOString() };
+  const { error } = await db.from("learn_portfolio").upsert(row, { onConflict: "user_id,tool" });
+  if (error) { $("state").textContent = "Not saved — " + error.message; return false; }
+  $("state").textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return true;
+}
+$("b-save").onclick = async () => { if (await save()) $("state").textContent = "Saved ✓"; };
+$("b-pdf").onclick = async () => { await save(); window.print(); };
+async function boot() {
+  ({ data: { session } } = await db.auth.getSession());
+  if (!session) { show("login"); return; }
+  if (!canOpen(session)) { show("soon"); return; }
+  if (new URLSearchParams(location.search).get("tool")) unlock();
+  const { data } = await db.from("learn_portfolio").select("data").eq("user_id", session.user.id).eq("tool", TOOL).maybeSingle();
+  doc = (data && data.data) || {};
+  render(); show("eye");
+}
+
+// 2: the puzzle
+function renderPuzzle() {
+  $("pick").querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("on", doc.pick === b.dataset.v);
+    b.onclick = () => { doc.pick = doc.pick === b.dataset.v ? "" : b.dataset.v; renderPuzzle(); changed(); };
+  });
+  $("b-reveal").onclick = () => { doc.revealed = true; renderPuzzle(); changed(); };
+  $("work").classList.toggle("hidden", !doc.revealed);
+  $("b-reveal").classList.toggle("hidden", !!doc.revealed);
+  if (!doc.revealed) return;
+  const a = calc(PRESETS[0].a), b = calc(PRESETS[0].b);
+  const row = (k, x, y) => `<tr><td>${k}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`;
+  const right = doc.pick === "B";
+  $("work").innerHTML = `<table><tr><th></th><th class="n">Athlete A</th><th class="n">Athlete B</th></tr>
+    ${row("Force: body mass × 9.81", fmt(a.force) + " N", fmt(b.force) + " N")}
+    ${row("Distance per rep: about 33% of height", fmt(a.dist, 2) + " m", fmt(b.dist, 2) + " m")}
+    ${row("Work per rep: F × D", fmt(a.perRep) + " J", fmt(b.perRep) + " J")}
+    ${row("Work for 50 reps", fmt(a.work) + " J", fmt(b.work) + " J")}
+    ${row("Time", a.t + " s", b.t + " s")}
+    <tr class="res"><td>Power output: work ÷ time</td><td class="n">${fmt(a.power)} W</td><td class="n">${fmt(b.power)} W</td></tr></table>
+    <p class="hint ${right ? "" : "amber"}">${right ? "Yes: " : doc.pick ? "Not quite: " : ""}<b>Athlete B has the greater power output</b>, even though they finished 20 seconds slower. B lifts more body weight a longer distance on every rep, so B does about ${fmt((b.work / a.work - 1) * 100)}% more work. The clock alone does not tell you who worked hardest.</p>`;
+}
+
+// 3: the calculator, two sides
+function sideHtml(key, col) {
+  const s = doc[key], c = calc(s);
+  const opts = MOVES.map((m) => `<option value="${m.k}"${m.k === s.m ? " selected" : ""}>${m.name}</option>`).join("");
+  return `<h3><i style="background:${col}">${key.toUpperCase()}</i>${key === "a" ? "First" : "Second"}</h3>
+    <label class="f">Movement</label><select data-f="m">${opts}</select>
+    <p class="dnote" style="margin-top:4px">Point A to point B: ${c.m.ab}.</p>
+    <div class="g2"><div><label class="f">Body mass (kg)</label><input type="number" min="0" step="0.5" data-f="kg" value="${s.kg}"></div>
+      <div><label class="f">Height (cm)</label><input type="number" min="0" step="1" data-f="cm" value="${s.cm}"></div></div>
+    <div class="g2"><div><label class="f">Reps</label><input type="number" min="0" step="1" data-f="reps" value="${s.reps}"></div>
+      <div><label class="f">Time (min : sec)</label><div class="tm"><input type="number" min="0" step="1" data-f="min" value="${s.min}" aria-label="Minutes"><span>:</span><input type="number" min="0" max="59" step="1" data-f="sec" value="${s.sec}" aria-label="Seconds"></div></div></div>
+    <label class="f">Distance per rep (cm)</label>
+    <input type="number" min="0" step="1" data-f="dcm" value="${c.own ? s.dcm : ""}" placeholder="${c.cm ? "Estimate: " + fmt(c.dist * 100) + " cm" : "Enter height for an estimate"}">
+    <p class="dnote">${c.own ? `Your measured distance. <button type="button" data-clear="1">Use the estimate instead</button>` : `Estimated at ${fmt(c.m.d * 100)}% of height. Type a measured distance to replace it.`}</p>
+    <div class="out">${c.ok ? `
+      <div class="l"><span>Force${c.m.f < 1 ? " (" + fmt(c.m.f * 100) + "% of body weight)" : ""}</span><span>${fmt(c.force)} N</span></div>
+      <div class="l"><span>Distance per rep</span><span>${fmt(c.dist, 2)} m</span></div>
+      <div class="l"><span>Work per rep</span><span>${fmt(c.perRep)} J</span></div>
+      <div class="l"><span>Total work, ${fmt(c.reps)} reps</span><span>${fmt(c.work)} J</span></div>
+      <div class="l"><span>Time</span><span>${mmss(c.t)} (${fmt(c.t)} s)</span></div>
+      <div class="pw">${fmt(c.power)} <small>WATTS</small></div>` : `<span class="state">Fill in body mass, height, reps and time to see the power output.</span>`}</div>`;
+}
+function renderSide(key, col) {
+  const el = $("side-" + key); el.innerHTML = sideHtml(key, col);
+  el.querySelectorAll("[data-f]").forEach((inp) => {
+    const f = inp.dataset.f;
+    inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
+      doc[key][f] = inp.value;
+      if (f === "m") { delete doc[key].dcm; }
+      changed();
+      // keep focus while typing: only redraw the parts that change
+      if (f === "m") renderSide(key, col); else refresh(key, col, inp);
+      renderVerdict();
+    });
+  });
+  const clr = el.querySelector("[data-clear]"); if (clr) clr.onclick = () => { delete doc[key].dcm; renderSide(key, col); renderVerdict(); changed(); };
+}
+function refresh(key, col, active) {
+  // redraw the side but put the cursor back where it was
+  const f = active.dataset.f, pos = active.selectionStart;
+  renderSide(key, col);
+  const again = $("side-" + key).querySelector(`[data-f="${f}"]`);
+  if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) { /* number inputs */ } }
+}
+function renderVerdict() {
+  const a = calc(doc.a), b = calc(doc.b), v = $("verdict");
+  if (!a.ok || !b.ok) { v.innerHTML = ""; return; }
+  const max = Math.max(a.power, b.power) || 1;
+  const bar = (lab, c, col) => `<div class="vb"><span style="font-weight:800;color:${col}">${lab}</span><span class="t"><i style="width:${(c.power / max) * 100}%;background:${col}"></i></span><b>${fmt(c.power)} W</b></div>`;
+  const hi = a.power >= b.power ? ["A", a, b] : ["B", b, a], diff = hi[2].power ? (hi[1].power / hi[2].power - 1) * 100 : 0;
+  const same = Math.abs(a.power - b.power) < 0.5;
+  let why = "";
+  if (!same) {
+    const [, H, L] = hi, eqW = Math.abs(H.work - L.work) < 1, eqT = Math.abs(H.t - L.t) < 0.5;
+    if (eqW) why = "the same work, done in less time";
+    else if (H.work > L.work && eqT) why = "more work in the same time";
+    else if (H.work > L.work && H.t < L.t) why = "more work, done in less time";
+    else if (H.work > L.work) why = "more work, even though it took longer";
+    else why = "less work, but done in much less time";
+  }
+  v.innerHTML = bar("A", a, "#E0555A") + bar("B", b, "#6AA9F0") +
+    `<p class="hint">${same ? "The same power output." : `<b>${hi[0]}</b> has the greater power output, by about ${fmt(diff)}%: ${why}.`}</p>`;
+}
+function renderCalc() {
+  doc.a = doc.a || { ...PRESETS[0].a }; doc.b = doc.b || { ...PRESETS[0].b };
+  $("cmp").innerHTML = `<div class="side" id="side-a"></div><div class="side" id="side-b"></div>`;
+  renderSide("a", "#E0555A"); renderSide("b", "#6AA9F0"); renderVerdict();
+  $("presets").innerHTML = "";
+  for (const p of [...PRESETS, { t: "Start blank", a: BLANK, b: BLANK }]) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = p.t;
+    b.onclick = () => { doc.a = { ...p.a }; doc.b = { ...p.b }; renderCalc(); changed(); };
+    $("presets").appendChild(b);
+  }
+}
+
+function render() {
+  for (const [id, key] of [["p-why", "why"], ["p-r1", "r1"], ["p-r2", "r2"], ["p-r3", "r3"]]) { const el = $(id); el.value = doc[key] || ""; el.oninput = () => { doc[key] = el.value; changed(); }; }
+  renderPuzzle();
+  renderCalc();
+}
+
+boot();
+</script>
+</body>
+</html>
