@@ -172,10 +172,10 @@
 
     <div class="panel">
       <h2>2. Who has the greater power output?</h2>
-      <p class="sub">Two athletes do the same workout: 50 strict pull-ups for time, chin over the bar from a full hang. Both were filmed from the side, and the distance their hips rise on each rep was measured from the video.</p>
+      <p class="sub">Two athletes do the same workout: 50 strict pull-ups for time, chin over the bar from a full hang. Both were filmed from the side, and the distance their head rises on each rep was measured from the video.</p>
       <div class="pz">
-        <div class="a"><h3>Athlete A</h3><p>171 cm tall, 79 kg</p><p>Hips rise <b>56 cm</b> per rep</p><p>Finishes in <b>0:59</b></p></div>
-        <div class="a"><h3>Athlete B</h3><p>190 cm tall, 90 kg</p><p>Hips rise <b>63 cm</b> per rep</p><p>Finishes in <b>1:22</b></p></div>
+        <div class="a"><h3>Athlete A</h3><p>171 cm tall, 79 kg</p><p>Head rises <b>56 cm</b> per rep</p><p>Finishes in <b>0:59</b></p></div>
+        <div class="a"><h3>Athlete B</h3><p>190 cm tall, 90 kg</p><p>Head rises <b>63 cm</b> per rep</p><p>Finishes in <b>1:22</b></p></div>
       </div>
       <label class="f">Who has the greater power output?</label>
       <div class="pick" id="pick"><button type="button" data-v="A">Athlete A</button><button type="button" data-v="B">Athlete B</button><button type="button" data-v="same">The same</button></div>
@@ -192,7 +192,7 @@
       <div class="chips noprint" id="presets"></div>
       <div class="cmp" id="cmp" style="margin-top:12px"></div>
       <div class="verdict" id="verdict"></div>
-      <p class="dnote">Measure the distance: film the athlete from the side and measure how far their hips rise from point A to point B. Without a video, the height gives only a rough guess, because arm and leg length vary from athlete to athlete.</p>
+      <p class="dnote">Measure the distance: film the athlete from the side and measure how far their head rises from point A to point B. Without a video, the height gives only a rough guess, because arm and leg length vary from athlete to athlete.</p>
     </div>
 
     <div class="panel">
@@ -229,7 +229,7 @@ const canOpen = (s) => TGC_LIVE || TGC_TESTERS.includes(String((s && s.user && s
 const TOOL = "tgc-power";
 const G = 9.81;
 // Lesson 17 · Programming: power output = force × distance ÷ time, with the athlete's body as the load.
-// d: how far the body (hips) rises from point A to point B, as a share of the athlete's height (an estimate;
+// d: how far the head rises from point A to point B, as a share of the athlete's height (an estimate;
 // the learner can type a measured distance instead). f: the share of body weight being lifted.
 const MOVES = [
   { k: "pullup", name: "Strict pull-up", d: 0.33, f: 1, ab: "Full hang to chin over the bar" },
@@ -258,7 +258,7 @@ function calc(s) {
   const force = kg * G * m.f, perRep = force * dist, work = perRep * reps, power = t > 0 ? work / t : 0;
   return { m, kg, cm, reps, t, dist, force, perRep, work, power, own: s.dcm !== undefined && s.dcm !== "", ok: kg > 0 && dist > 0 && reps > 0 && t > 0 };
 }
-const mmss = (t) => { const sec = Math.round((t % 60) * 100) / 100; return Math.floor(t / 60) + ":" + (sec < 10 ? "0" : "") + (Number.isInteger(sec) ? sec : sec.toFixed(2)); };
+const mmss = (t) => { const sec = Math.round((t % 60) * 1000) / 1000; return Math.floor(t / 60) + ":" + (sec < 10 ? "0" : "") + (Number.isInteger(sec) ? sec : sec.toFixed(3).replace(/0+$/, "")); };
 
 let session = null, doc = null, timer = null;
 $("login-form").addEventListener("submit", async (e) => {
@@ -352,8 +352,8 @@ function renderPuzzle() {
 // only the notes and the results under them update.
 function dnoteHtml(c) {
   return c.own ? `Measured distance. <button type="button" data-clear="1">Clear it and use a rough guess from height</button>`
-    : !c.m.d ? `Film from the side and measure how far the hips rise from point A to point B. There is no guess from height for this movement.`
-    : c.cm ? `No measurement yet: using a rough guess of ${fmt(c.m.d * 100)}% of height. Measure it for a real answer.` : `Film from the side and measure how far the hips rise.`;
+    : !c.m.d ? `Film from the side and measure how far the head rises from point A to point B. There is no guess from height for this movement.`
+    : c.cm ? `No measurement yet: using a rough guess of ${fmt(c.m.d * 100)}% of height. Measure it for a real answer.` : `Film from the side and measure how far the head rises.`;
 }
 function outHtml(c) {
   return c.ok ? `
@@ -361,10 +361,10 @@ function outHtml(c) {
       <div class="l"><span>Distance per rep${c.own ? "" : " (rough guess)"}</span><span>${fmt(c.dist, 2)} m</span></div>
       <div class="l"><span>Work per rep</span><span>${fmt(c.perRep)} J</span></div>
       <div class="l"><span>Total work, ${fmt(c.reps)} ${c.reps === 1 ? "rep" : "reps"}</span><span>${fmt(c.work)} J</span></div>
-      <div class="l"><span>Time</span><span>${mmss(c.t)} (${fmt(c.t, c.t % 1 ? 2 : 0)} s)</span></div>
+      <div class="l"><span>Time</span><span>${mmss(c.t)} (${c.t % 1 ? Math.round(c.t * 1000).toLocaleString("en-GB") + " ms" : fmt(c.t) + " s"})</span></div>
       <div class="pw">${fmt(c.power)} <small>WATTS</small></div>` : `<span class="state">Fill in the distance (or a height for a rough guess), body mass, reps and time to see the power output.</span>`;
 }
-const guessPh = (c) => c.cm && c.m.d ? "Rough guess from height: " + fmt((c.cm * c.m.d)) + " cm" : "How far the hips rise from A to B";
+const guessPh = (c) => c.cm && c.m.d ? "Rough guess from height: " + fmt((c.cm * c.m.d)) + " cm" : "How far the head rises from A to B";
 function sideHtml(key, col) {
   const s = doc[key], c = calc(s);
   const opts = MOVES.map((m) => `<option value="${m.k}"${m.k === s.m ? " selected" : ""}>${m.name}</option>`).join("");
@@ -377,7 +377,7 @@ function sideHtml(key, col) {
     <div class="g2"><div><label class="f">Body mass (kg)</label><input type="number" min="0" step="0.5" data-f="kg" value="${s.kg}"></div>
       <div><label class="f">Height (cm), only for a guess</label><input type="number" min="0" step="1" data-f="cm" value="${s.cm}"></div></div>
     <div class="g2"><div><label class="f">Reps</label><input type="number" min="0" step="1" data-f="reps" value="${s.reps}"></div>
-      <div><label class="f">Time (min : sec)</label><div class="tm"><input type="number" min="0" step="1" data-f="min" value="${s.min}" aria-label="Minutes"><span>:</span><input type="number" min="0" max="59.99" step="0.01" data-f="sec" value="${s.sec}" aria-label="Seconds"></div></div></div>
+      <div><label class="f">Time (min : sec)</label><div class="tm"><input type="number" min="0" step="1" data-f="min" value="${s.min}" aria-label="Minutes"><span>:</span><input type="number" min="0" max="59.99" step="0.001" data-f="sec" value="${s.sec}" aria-label="Seconds"></div></div></div>
     <details class="meas noprint"><summary>Measure it from a video</summary><div class="mb" data-meas></div></details>
     <div class="out">${outHtml(c)}</div>`;
 }
@@ -437,11 +437,11 @@ function renderCalc() {
 
 // Measure from a video: the video stays on the learner's device and is never uploaded or saved; only the
 // distance and time it gives go into the calculator. Scale from something of known size in the same plane
-// as the athlete (a 45 cm bumper plate stood upright), then the hip at point A and the hip at point B.
-const MSTEPS = [["s1", "Scale: one edge"], ["s2", "Scale: other edge"], ["A", "Point A: hip"], ["B", "Point B: hip"]];
+// as the athlete (a 45 cm bumper plate stood upright), then the head at point A and the head at point B (Nathan, 11 Dec: measure the head, not the hip).
+const MSTEPS = [["s1", "Scale: one edge"], ["s2", "Scale: other edge"], ["A", "Point A: head"], ["B", "Point B: head"]];
 function measure(key, box, col) {
   const st = { pts: {}, times: {}, mode: null, known: 45 };
-  box.innerHTML = `<p class="dnote" style="margin-top:0">Film from the side with a 45 cm bumper plate stood upright in line with the athlete. The video stays on your device; it is not uploaded.</p>
+  box.innerHTML = `<p class="dnote" style="margin-top:0">Film from the side with a 45 cm bumper plate stood upright in line with the athlete. Set the scale on the plate, then the start (point A) and the finish (point B) on the head. The tool times A to B to the millisecond, so you only need the athlete’s body mass. The video stays on your device; it is not uploaded.</p>
     <input type="file" accept="video/*" data-v>
     <div class="mstage hidden"><video playsinline muted preload="auto"></video><canvas></canvas></div>
     <div class="mctl hidden" data-c><button type="button" data-step="-1">◀ frame</button><button type="button" data-play>Play / pause</button><button type="button" data-step="1">frame ▶</button>
@@ -463,7 +463,18 @@ function measure(key, box, col) {
     vid.pause(); vid.currentTime = Math.max(0, Math.min(vid.duration || 0, vid.currentTime + Number(b.dataset.step) / fps));
   };
   q("[data-k]").oninput = (e) => { st.known = n(e.target.value); result(); };
-  vid.ontimeupdate = () => { q("[data-t]").textContent = vid.currentTime.toFixed(2) + " s"; };
+  const ms = (t) => Math.round(t * 1000).toLocaleString("en-GB") + " ms";
+  // the clock shows the video time and, once point A is set, the time since A
+  const clock = () => { q("[data-t]").textContent = ms(vid.currentTime) + (st.times.A !== undefined ? " · " + (vid.currentTime >= st.times.A ? "" : "−") + ms(Math.abs(vid.currentTime - st.times.A)) + " from A" : ""); };
+  vid.ontimeupdate = clock;
+  // play from point A to point B and stop there, with a live millisecond count
+  function playAB() {
+    const a = st.times.A, b = st.times.B; if (a === undefined || b === undefined) return;
+    const [t0, t1] = a < b ? [a, b] : [b, a]; vid.currentTime = t0;
+    vid.onseeked = () => { vid.onseeked = null; vid.play(); (function tick() {
+      if (vid.currentTime >= t1 || vid.paused) { vid.pause(); vid.currentTime = t1; return; }
+      clock(); requestAnimationFrame(tick); })(); };
+  }
   function steps() {
     const box2 = q("[data-s]"); box2.innerHTML = "";
     for (const [k, t] of MSTEPS) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.classList.toggle("on", st.mode === k); b.classList.toggle("done", !!st.pts[k]);
@@ -472,8 +483,8 @@ function measure(key, box, col) {
   function hint() {
     steps();
     q("[data-h]").textContent = { s1: "Click one edge of the plate.", s2: "Click the opposite edge of the plate, straight across it.",
-      A: "Find point A, where the athlete starts to push down on the bar to go up. Pause there and click the hip.",
-      B: "Find point B, the catch on the bar before any dip. Pause there and click the hip." }[st.mode] || "Done. Click any step to redo it.";
+      A: "Find point A, where the athlete starts to push down on the bar to go up. Pause there and click the head.",
+      B: "Find point B, the catch on the bar before any dip. Pause there and click the head." }[st.mode] || "Done. Click any step to redo it.";
   }
   cv.onclick = (e) => {
     if (!st.mode) return; const r = cv.getBoundingClientRect();
@@ -499,11 +510,14 @@ function measure(key, box, col) {
     if (!(P.s1 && P.s2 && P.A && P.B)) { out.innerHTML = ""; return; }
     const pxPerCm = Math.hypot(P.s2[0] - P.s1[0], P.s2[1] - P.s1[1]) / (st.known || 45);
     const rise = (P.A[1] - P.B[1]) / pxPerCm, t = Math.abs(st.times.B - st.times.A);
-    if (rise <= 0) { out.innerHTML = `<span style="color:var(--bad)">Point B is not higher than point A. Check the two hip points.</span>`; return; }
-    out.innerHTML = `Hips rise <b>${fmt(rise)} cm</b> from A to B, in <b>${t.toFixed(2)} s</b>.
-      <button class="btn small" type="button" data-use style="margin-left:8px">Use these for one rep</button>`;
+    if (rise <= 0) { out.innerHTML = `<span style="color:var(--bad)">Point B is not higher than point A. Check the two head points.</span>`; return; }
+    out.innerHTML = `The head rises <b>${fmt(rise)} cm</b> from A to B, in <b>${ms(t)}</b> (${t.toFixed(3)} s).
+      <button class="btn ghost small" type="button" data-ab style="margin-left:8px">▶ Play A to B</button>
+      <button class="btn small" type="button" data-use style="margin-left:4px">Use these for one rep</button>
+      <p class="dnote">Then type the athlete’s body mass above, and the power for this rep appears.</p>`;
+    out.querySelector("[data-ab]").onclick = playAB;
     out.querySelector("[data-use]").onclick = () => {
-      Object.assign(doc[key], { dcm: String(Math.round(rise)), reps: "1", min: "0", sec: t.toFixed(2) });
+      Object.assign(doc[key], { dcm: String(Math.round(rise)), reps: "1", min: "0", sec: t.toFixed(3) });
       for (const f of ["dcm", "reps", "min", "sec"]) { const i = $("side-" + key).querySelector(`[data-f="${f}"]`); if (i) i.value = doc[key][f]; }
       update(key); changed();
     };
