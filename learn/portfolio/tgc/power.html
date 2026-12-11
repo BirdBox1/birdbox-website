@@ -152,7 +152,8 @@
         <div class="t"><b>T</b><span>Time</span><small>How long it takes. Measured in seconds (s).</small></div>
       </div>
       <p class="eq">Force × distance = <b>work</b>, in joules (J).<br>Work ÷ time = <b>power output</b>, in watts (W).</p>
-      <p class="video"><span class="k">From the video</span>Compare a bar muscle-up with a glide kip. Both take the athlete from point A, hanging, to point B, in support on the bar. The glide kip gets there with a larger distance, more force and a shorter time: a more functional movement, with a greater power output.</p>
+      <p class="video"><span class="k">From the video</span>Compare a bar muscle-up with a glide kip. Point A is where the athlete starts to push down on the bar to go up; point B is their catch on the bar. The glide kip gets there with a larger distance, more force and a shorter time: a more functional movement, with a greater power output.</p>
+      <p class="sub" style="margin:12px 0 0">Point B is where the movement ends, before a second movement starts. If the athlete finishes with straight arms, that is the finish. If they catch with their load on top of the bar and then dip up, the finish is the catch: the dip is a second movement. The CrossFit Rx lockout is not the finish.</p>
     </div>
 
     <div class="panel">
@@ -219,8 +220,10 @@ const G = 9.81;
 const MOVES = [
   { k: "pullup", name: "Strict pull-up", d: 0.33, f: 1, ab: "Full hang to chin over the bar" },
   { k: "c2b", name: "Chest to bar pull-up", d: 0.38, f: 1, ab: "Full hang to chest on the bar" },
-  { k: "bmu", name: "Bar muscle-up", d: 0.70, f: 1, ab: "Hang to support on top of the bar" },
-  { k: "glide", name: "Glide kip", d: 0.70, f: 1, ab: "Hang to support on top of the bar" },
+  // bar muscle-up and glide kip (Nathan, 11 Dec): from the push down on the bar to the catch on the bar, not the Rx lockout.
+  // No guess from height here: the start and the catch vary too much, so the distance must be measured.
+  { k: "bmu", name: "Bar muscle-up", d: 0, f: 1, ab: "From the push down on the bar to the catch on the bar", fin: true },
+  { k: "glide", name: "Glide kip", d: 0, f: 1, ab: "From the push down on the bar to the catch on the bar", fin: true },
   { k: "dip", name: "Ring dip", d: 0.20, f: 1, ab: "Bottom of the dip to lockout" },
   { k: "hspu", name: "Strict handstand push-up", d: 0.22, f: 1, ab: "Head on the floor to lockout" },
   { k: "pushup", name: "Push-up", d: 0.17, f: 0.65, ab: "Chest to the floor to lockout (about 65% of body weight is on the hands)" },
@@ -237,7 +240,7 @@ const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; }
 const fmt = (x, dp = 0) => x.toLocaleString("en-GB", { minimumFractionDigits: dp, maximumFractionDigits: dp });
 function calc(s) {
   const m = mv(s.m), kg = n(s.kg), cm = n(s.cm), reps = n(s.reps), t = n(s.min) * 60 + n(s.sec);
-  const dist = s.dcm !== undefined && s.dcm !== "" ? n(s.dcm) / 100 : (cm * m.d) / 100;
+  const dist = s.dcm !== undefined && s.dcm !== "" ? n(s.dcm) / 100 : (cm * (m.d || 0)) / 100;
   const force = kg * G * m.f, perRep = force * dist, work = perRep * reps, power = t > 0 ? work / t : 0;
   return { m, kg, cm, reps, t, dist, force, perRep, work, power, own: s.dcm !== undefined && s.dcm !== "", ok: kg > 0 && dist > 0 && reps > 0 && t > 0 };
 }
@@ -335,6 +338,7 @@ function renderPuzzle() {
 // only the notes and the results under them update.
 function dnoteHtml(c) {
   return c.own ? `Measured distance. <button type="button" data-clear="1">Clear it and use a rough guess from height</button>`
+    : !c.m.d ? `Film from the side and measure how far the hips rise from point A to point B. There is no guess from height for this movement.`
     : c.cm ? `No measurement yet: using a rough guess of ${fmt(c.m.d * 100)}% of height. Measure it for a real answer.` : `Film from the side and measure how far the hips rise.`;
 }
 function outHtml(c) {
@@ -346,13 +350,13 @@ function outHtml(c) {
       <div class="l"><span>Time</span><span>${mmss(c.t)} (${fmt(c.t)} s)</span></div>
       <div class="pw">${fmt(c.power)} <small>WATTS</small></div>` : `<span class="state">Fill in the distance (or a height for a rough guess), body mass, reps and time to see the power output.</span>`;
 }
-const guessPh = (c) => c.cm ? "Rough guess from height: " + fmt((c.cm * c.m.d)) + " cm" : "How far the hips rise from A to B";
+const guessPh = (c) => c.cm && c.m.d ? "Rough guess from height: " + fmt((c.cm * c.m.d)) + " cm" : "How far the hips rise from A to B";
 function sideHtml(key, col) {
   const s = doc[key], c = calc(s);
   const opts = MOVES.map((m) => `<option value="${m.k}"${m.k === s.m ? " selected" : ""}>${m.name}</option>`).join("");
   return `<h3><i style="background:${col}">${key.toUpperCase()}</i>${key === "a" ? "First" : "Second"}</h3>
     <label class="f">Movement</label><select data-f="m">${opts}</select>
-    <p class="dnote" style="margin-top:4px">Point A to point B: ${c.m.ab}.</p>
+    <p class="dnote" style="margin-top:4px">Point A to point B: ${c.m.ab}.${c.m.fin ? " Measure from the moment the athlete starts to push down on the bar to go up, to their catch on the bar. If they finish with straight arms, that is the finish. If they catch with their load on top of the bar and then dip up, the finish is the catch: the dip is a second movement. The Rx lockout is not the finish." : ""}</p>
     <label class="f">Distance per rep (cm), measured from the video</label>
     <input type="number" min="0" step="1" data-f="dcm" value="${c.own ? s.dcm : ""}" placeholder="${guessPh(c)}">
     <p class="dnote" data-n="d">${dnoteHtml(c)}</p>
