@@ -157,10 +157,10 @@
 
     <div class="panel">
       <h2>2. Who has the greater power output?</h2>
-      <p class="sub">Two athletes do the same workout: 50 strict pull-ups for time, chin over the bar from a full hang.</p>
+      <p class="sub">Two athletes do the same workout: 50 strict pull-ups for time, chin over the bar from a full hang. Both were filmed from the side, and the distance their hips rise on each rep was measured from the video.</p>
       <div class="pz">
-        <div class="a"><h3>Athlete A</h3><p>171 cm tall, 70 kg</p><p>Finishes in <b>3:00</b></p></div>
-        <div class="a"><h3>Athlete B</h3><p>190 cm tall, 90 kg</p><p>Finishes in <b>3:20</b></p></div>
+        <div class="a"><h3>Athlete A</h3><p>171 cm tall, 70 kg</p><p>Hips rise <b>56 cm</b> per rep</p><p>Finishes in <b>3:00</b></p></div>
+        <div class="a"><h3>Athlete B</h3><p>190 cm tall, 90 kg</p><p>Hips rise <b>63 cm</b> per rep</p><p>Finishes in <b>3:20</b></p></div>
       </div>
       <label class="f">Who has the greater power output?</label>
       <div class="pick" id="pick"><button type="button" data-v="A">Athlete A</button><button type="button" data-v="B">Athlete B</button><button type="button" data-v="same">The same</button></div>
@@ -177,7 +177,7 @@
       <div class="chips noprint" id="presets"></div>
       <div class="cmp" id="cmp" style="margin-top:12px"></div>
       <div class="verdict" id="verdict"></div>
-      <p class="dnote">The distance is an estimate from the athlete's height. For a closer answer, film the athlete from the side and measure how far their hips rise from point A to point B, then type it in.</p>
+      <p class="dnote">Measure the distance: film the athlete from the side and measure how far their hips rise from point A to point B. Without a video, the height gives only a rough guess, because arm and leg length vary from athlete to athlete.</p>
     </div>
 
     <div class="panel">
@@ -228,7 +228,7 @@ const MOVES = [
 ];
 const mv = (k) => MOVES.find((m) => m.k === k) || MOVES[0];
 const PRESETS = [
-  { t: "The pull-up puzzle", a: { m: "pullup", kg: 70, cm: 171, reps: 50, min: 3, sec: 0 }, b: { m: "pullup", kg: 90, cm: 190, reps: 50, min: 3, sec: 20 } },
+  { t: "The pull-up puzzle", a: { m: "pullup", kg: 70, cm: 171, dcm: 56, reps: 50, min: 3, sec: 0 }, b: { m: "pullup", kg: 90, cm: 190, dcm: 63, reps: 50, min: 3, sec: 20 } },
   { t: "Bar muscle-up or glide kip", a: { m: "bmu", kg: 80, cm: 180, reps: 10, min: 1, sec: 40 }, b: { m: "glide", kg: 80, cm: 180, reps: 10, min: 1, sec: 0 } },
 ];
 const BLANK = { m: "pullup", kg: "", cm: "", reps: "", min: "", sec: "" };
@@ -313,12 +313,13 @@ function renderPuzzle() {
   const right = doc.pick === "B";
   $("work").innerHTML = `<table><tr><th></th><th class="n">Athlete A</th><th class="n">Athlete B</th></tr>
     ${row("Force: body mass × 9.81", fmt(a.force) + " N", fmt(b.force) + " N")}
-    ${row("Distance per rep: about 33% of height", fmt(a.dist, 2) + " m", fmt(b.dist, 2) + " m")}
+    ${row("Distance per rep: measured from the video", fmt(a.dist, 2) + " m", fmt(b.dist, 2) + " m")}
     ${row("Work per rep: F × D", fmt(a.perRep) + " J", fmt(b.perRep) + " J")}
     ${row("Work for 50 reps", fmt(a.work) + " J", fmt(b.work) + " J")}
     ${row("Time", a.t + " s", b.t + " s")}
     <tr class="res"><td>Power output: work ÷ time</td><td class="n">${fmt(a.power)} W</td><td class="n">${fmt(b.power)} W</td></tr></table>
-    <p class="hint ${right ? "" : "amber"}">${right ? "Yes: " : doc.pick ? "Not quite: " : ""}<b>Athlete B has the greater power output</b>, even though they finished 20 seconds slower. B lifts more body weight a longer distance on every rep, so B does about ${fmt((b.work / a.work - 1) * 100)}% more work. The clock alone does not tell you who worked hardest.</p>`;
+    <p class="hint ${right ? "" : "amber"}">${right ? "Yes: " : doc.pick ? "Not quite: " : ""}<b>Athlete B has the greater power output</b>, even though they finished 20 seconds slower. B lifts more body weight a longer distance on every rep, so B does about ${fmt((b.work / a.work - 1) * 100)}% more work. The clock alone does not tell you who worked hardest.</p>
+    <p class="hint amber">This is why we measure the distance rather than guess it from height. Arm length sets how far the body travels on a pull-up, so a tall athlete with short arms can travel less than a shorter athlete with long arms.</p>`;
 }
 
 // 3: the calculator, two sides
@@ -328,20 +329,20 @@ function sideHtml(key, col) {
   return `<h3><i style="background:${col}">${key.toUpperCase()}</i>${key === "a" ? "First" : "Second"}</h3>
     <label class="f">Movement</label><select data-f="m">${opts}</select>
     <p class="dnote" style="margin-top:4px">Point A to point B: ${c.m.ab}.</p>
+    <label class="f">Distance per rep (cm), measured from the video</label>
+    <input type="number" min="0" step="1" data-f="dcm" value="${c.own ? s.dcm : ""}" placeholder="${c.cm ? "Rough guess from height: " + fmt(c.dist * 100) + " cm" : "How far the hips rise from A to B"}">
+    <p class="dnote">${c.own ? `Measured distance. <button type="button" data-clear="1">Clear it and use a rough guess from height</button>` : c.cm ? `No measurement yet: using a rough guess of ${fmt(c.m.d * 100)}% of height. Measure it for a real answer.` : `Film from the side and measure how far the hips rise.`}</p>
     <div class="g2"><div><label class="f">Body mass (kg)</label><input type="number" min="0" step="0.5" data-f="kg" value="${s.kg}"></div>
-      <div><label class="f">Height (cm)</label><input type="number" min="0" step="1" data-f="cm" value="${s.cm}"></div></div>
+      <div><label class="f">Height (cm), only for a guess</label><input type="number" min="0" step="1" data-f="cm" value="${s.cm}"></div></div>
     <div class="g2"><div><label class="f">Reps</label><input type="number" min="0" step="1" data-f="reps" value="${s.reps}"></div>
       <div><label class="f">Time (min : sec)</label><div class="tm"><input type="number" min="0" step="1" data-f="min" value="${s.min}" aria-label="Minutes"><span>:</span><input type="number" min="0" max="59" step="1" data-f="sec" value="${s.sec}" aria-label="Seconds"></div></div></div>
-    <label class="f">Distance per rep (cm)</label>
-    <input type="number" min="0" step="1" data-f="dcm" value="${c.own ? s.dcm : ""}" placeholder="${c.cm ? "Estimate: " + fmt(c.dist * 100) + " cm" : "Enter height for an estimate"}">
-    <p class="dnote">${c.own ? `Your measured distance. <button type="button" data-clear="1">Use the estimate instead</button>` : `Estimated at ${fmt(c.m.d * 100)}% of height. Type a measured distance to replace it.`}</p>
     <div class="out">${c.ok ? `
       <div class="l"><span>Force${c.m.f < 1 ? " (" + fmt(c.m.f * 100) + "% of body weight)" : ""}</span><span>${fmt(c.force)} N</span></div>
-      <div class="l"><span>Distance per rep</span><span>${fmt(c.dist, 2)} m</span></div>
+      <div class="l"><span>Distance per rep${c.own ? "" : " (rough guess)"}</span><span>${fmt(c.dist, 2)} m</span></div>
       <div class="l"><span>Work per rep</span><span>${fmt(c.perRep)} J</span></div>
       <div class="l"><span>Total work, ${fmt(c.reps)} reps</span><span>${fmt(c.work)} J</span></div>
       <div class="l"><span>Time</span><span>${mmss(c.t)} (${fmt(c.t)} s)</span></div>
-      <div class="pw">${fmt(c.power)} <small>WATTS</small></div>` : `<span class="state">Fill in body mass, height, reps and time to see the power output.</span>`}</div>`;
+      <div class="pw">${fmt(c.power)} <small>WATTS</small></div>` : `<span class="state">Fill in the distance (or a height for a rough guess), body mass, reps and time to see the power output.</span>`}</div>`;
 }
 function renderSide(key, col) {
   const el = $("side-" + key); el.innerHTML = sideHtml(key, col);
