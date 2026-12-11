@@ -440,7 +440,8 @@ function renderCalc() {
 // Measure from a video: the video stays on the learner's device and is never uploaded or saved; only the
 // distance and time it gives go into the calculator. Scale from something of known size in the same plane
 // as the athlete (a 45 cm bumper plate stood upright), then the head at point A and the head at point B (Nathan, 11 Dec: measure the head, not the hip).
-const MSTEPS = [["s1", "Scale: one edge"], ["s2", "Scale: other edge"], ["A", "Point A: head"], ["B", "Point B: head"]];
+// Start and finish first (Nathan, 11 Dec), then the plate so the tool knows how big things are in the video.
+const MSTEPS = [["A", "1. Start: click the head"], ["B", "2. Finish: click the head"], ["s1", "3. Plate: top edge"], ["s2", "4. Plate: bottom edge"]];
 // YouTube links play in YouTube's own player under a clear layer that takes the clicks; we can read the
 // player's time but not its pixels, so the points are kept in the layer's own coordinates.
 let ytReady = null;
@@ -456,7 +457,7 @@ function loadYT() {
 const ytId = (u) => { const m = String(u || "").trim().match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(String(u).trim()) ? String(u).trim() : null); };
 function measure(key, box, col) {
   const st = { pts: {}, times: {}, mode: null, known: 45 };
-  box.innerHTML = `<p class="dnote" style="margin-top:0">Film from the side with a 45 cm bumper plate stood upright in line with the athlete. Set the scale on the plate, then the start (point A) and the finish (point B) on the head. The tool times A to B to the millisecond, so you only need the athlete’s body mass.</p>
+  box.innerHTML = `<p class="dnote" style="margin-top:0">Film from the side with a 45 cm bumper plate stood upright in line with the athlete. Mark the start and the finish on the athlete’s head, then the top and bottom of the plate. The tool times A to B to the millisecond, so you only need the athlete’s body mass.</p>
     <label class="f" style="margin-top:4px">Upload a video from your device</label>
     <input type="file" accept="video/*" data-v>
     <label class="f">Or paste a YouTube link</label>
@@ -466,9 +467,9 @@ function measure(key, box, col) {
     <input type="range" class="scrub hidden" min="0" max="1000" step="1" value="0" data-sc aria-label="Scrub through the video">
     <div class="mctl hidden" data-c><button type="button" data-step="-1">◀ frame</button><button type="button" data-play>Play / pause</button><button type="button" data-step="1">frame ▶</button>
       <span data-t></span></div>
-    <div class="mctl hidden" data-kk style="margin-top:6px"><span>The scale: how wide the thing you click for the scale really is. A bumper plate is 45 cm across.</span><input type="number" min="1" step="0.5" value="45" data-k aria-label="Real size in cm"><span>cm</span></div>
     <div class="msteps hidden" data-s></div>
     <p class="dnote" data-h></p>
+    <div class="mctl hidden" data-kk style="margin-top:6px"><span>Plate size: a bumper plate is 45 cm across. Change it only if yours is different.</span><input type="number" min="1" step="0.5" value="45" data-k aria-label="Real size in cm"><span>cm</span></div>
     <div class="mres" data-r></div>`;
   const q = (sel) => box.querySelector(sel), vid = q("video"), cv = q("canvas"), ctx = cv.getContext("2d"), stage = q(".mstage"), ytBox = q(".yt");
   let M = null, yt = null, poll = null;
@@ -477,7 +478,7 @@ function measure(key, box, col) {
   const ytM = { time: () => (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0), seek: (t) => { yt.seekTo(t, true); if ([-1, 5].includes(yt.getPlayerState())) { yt.playVideo(); setTimeout(() => yt.pauseVideo(), 250); } }, play: () => yt.playVideo(), pause: () => yt.pauseVideo(),
     paused: () => !yt || yt.getPlayerState() !== 1, dur: () => (yt && yt.getDuration ? yt.getDuration() : 0) };
   function start() {
-    st.pts = {}; st.times = {}; st.mode = "s1";
+    st.pts = {}; st.times = {}; st.mode = "A";
     ["[data-c]", "[data-s]", "[data-sc]", "[data-kk]"].forEach((x) => q(x).classList.remove("hidden")); stage.classList.remove("hidden");
   }
   q("[data-v]").onchange = (e) => {
@@ -529,9 +530,11 @@ function measure(key, box, col) {
   }
   function hint() {
     steps();
-    q("[data-h]").textContent = { s1: "Set the scale: click one edge of the plate. This tells the tool how many centimetres are in the picture.", s2: "Click the opposite edge of the plate, straight across it.",
-      A: "Find point A, where the athlete starts to push down on the bar to go up. Pause there and click the head.",
-      B: "Find point B, the catch on the bar before any dip. Pause there and click the head." }[st.mode] || "Done. Click any step to redo it.";
+    q("[data-h]").textContent = {
+      A: "Find the start, where the athlete starts to push down on the bar to go up. Pause there and click their head.",
+      B: "Find the finish, the catch on the bar before any dip. Pause there and click their head.",
+      s1: "Now the plate, so the tool knows how big things are in your video. Click the top edge of the bumper plate.",
+      s2: "Click the bottom edge of the same plate." }[st.mode] || "Done. Click any step to redo it.";
   }
   cv.onclick = (e) => {
     if (!st.mode || !M) return; const r = cv.getBoundingClientRect();
