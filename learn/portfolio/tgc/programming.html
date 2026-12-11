@@ -4,106 +4,102 @@
 <script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Programming case studies — BirdBox Learn</title>
+<title>My gymnastics block — BirdBox Learn</title>
 <meta name="robots" content="noindex, nofollow">
 <style>
   :root { --paper:#14100F; --panel:#1C1719; --panel2:#2B2628; --ink:#F2EFEF; --muted:#B7B1B3;
-          --line:#342F31; --accent:#E0555A; --bad:#F0797D; --good:#5CC48A; --amber:#F2B24C;
-          --g:#E0555A; --w:#F2C94C; --m:#5CC48A; --t:#6AA9F0; }
+          --line:#342F31; --accent:#E0555A; --bad:#F0797D; --good:#5CC48A; --amber:#F2B24C; --blue:#6AA9F0; }
   *,*::before,*::after{box-sizing:border-box}
-  body{margin:0;background:var(--paper);color:var(--ink);min-height:100vh;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-  .bar{display:flex;align-items:center;gap:14px;padding:12px 20px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:#0d0b0b}
+  body{margin:0;background:var(--paper);color:var(--ink);min-height:100vh;
+    font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .bar{display:flex;align-items:center;gap:14px;padding:12px 20px;padding-top:max(12px,env(safe-area-inset-top));
+    border-bottom:1px solid var(--line);background:#0d0b0b}
   .bar img{height:34px;width:auto;display:block}
   .bar .name{font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
   .bar .nav{margin-left:auto;display:flex;gap:8px}
-  .btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:12px 20px;background:var(--accent);color:#fff;border:1px solid var(--accent);cursor:pointer;text-decoration:none}
-  .btn:hover{background:transparent;color:var(--accent)} .btn:disabled{opacity:.45;cursor:default}
-  .btn.ghost{background:none;color:var(--ink);border-color:#6A6466} .btn.small{font-size:11px;padding:7px 12px}
-  .link{background:none;border:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;padding:4px 6px;text-decoration:underline}
-  .link:hover{color:var(--ink)}
-  .wrap{max-width:960px;margin:0 auto;padding:36px 20px 64px}
-  .kicker{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:0 0 8px} .kicker a{color:inherit;text-decoration:none}
+  .btn{display:inline-block;font:inherit;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    padding:12px 20px;background:var(--accent);color:#fff;border:1px solid var(--accent);cursor:pointer;text-decoration:none;text-align:center}
+  .btn:hover{background:transparent;color:var(--accent)}
+  .btn.ghost{background:none;color:var(--ink);border-color:#6A6466}
+  .btn.small{font-size:11px;padding:7px 12px}
+  .wrap{max-width:900px;margin:0 auto;padding:36px 20px 64px}
+  .kicker{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+  .kicker a{color:inherit;text-decoration:none}
   h1{font-size:clamp(26px,4vw,38px);line-height:1.05;font-weight:800;text-transform:uppercase;margin:0 0 10px}
-  h2{font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
-  h2 .n{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:14px;border-radius:50%;flex:none}
-  .lede{color:var(--muted);font-size:16px;line-height:1.6;margin:0 0 28px;max-width:70ch}
-  .sub{color:var(--muted);font-size:14.5px;line-height:1.55;margin:4px 0 16px}
+  h2{font-size:15px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 12px}
+  .lede{color:var(--muted);font-size:16px;line-height:1.6;margin:0 0 24px;max-width:70ch}
+  .sub{color:var(--muted);font-size:14.5px;line-height:1.55;margin:0 0 14px}
   .hidden{display:none!important}
-  .panel{background:var(--panel);border:1px solid var(--line);padding:24px;margin-bottom:20px}
+  .panel{background:var(--panel);border:1px solid var(--line);padding:22px;margin-bottom:18px}
   .card{background:var(--panel);border:1px solid var(--line);padding:22px;max-width:440px}
   .card label{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
   .card input{width:100%;font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line);margin-bottom:6px}
-  .msg{font-size:14px;line-height:1.5;margin:12px 0 0;min-height:1em} .msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
-  label.f{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
-  textarea,input[type=text],input[type=number],select{font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line);line-height:1.4}
-  textarea{width:100%;min-height:70px;resize:vertical} input[type=text]{width:100%}
-  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .msg{font-size:14px;line-height:1.5;margin:12px 0 0;min-height:1em}
+  .msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
+  label.f{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+  textarea,select,input[type=number],input[type=text]{width:100%;font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line);line-height:1.4}
+  textarea{min-height:70px;resize:vertical}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .state{font-size:13px;color:var(--muted)}
-  .note{font-size:13px;color:var(--muted);line-height:1.5}
-  /* the case list */
-  .case{display:flex;gap:16px;align-items:center;border:1px solid var(--line);background:var(--panel);padding:18px 20px;margin:0 0 10px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
-  .case:hover{border-color:var(--accent)}
-  .case .num{width:36px;height:36px;border-radius:50%;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
-  .case.done .num{background:var(--good);color:#0d0b0b} .case.going .num{background:var(--accent);color:#fff}
-  .case .txt{flex:1;min-width:0} .case b{display:block;font-size:17px} .case span{font-size:13.5px;color:var(--muted)}
-  .case .st{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);flex:none}
-  .case.done .st{color:var(--good)} .case.going .st{color:var(--accent)}
-  .case.own{border-style:dashed}
-  .case .cic{width:46px;height:46px;background:rgba(224,85,90,.15);color:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
-  .case{border-left:4px solid var(--line)} .case.going{border-left-color:var(--accent)} .case.done{border-left-color:var(--good)}
-  /* one case */
-  .who{display:flex;gap:14px;align-items:flex-start;margin:0 0 16px}
-  .who .av{width:46px;height:46px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
-  .who p{margin:0;font-size:16px;line-height:1.6}
-  table.plan{width:100%;border-collapse:collapse;font-size:14.5px;margin:4px 0 6px}
-  table.plan th,table.plan td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;line-height:1.5}
-  table.plan th{width:110px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-  .ask{border:1px solid var(--accent);border-left:6px solid var(--accent);background:var(--panel2);padding:20px 24px;margin:6px 0 20px}
-  .ask span{display:block;font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
-  .ask p{margin:0;font-size:clamp(20px,2.6vw,26px);font-weight:700;line-height:1.35}
-  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 0 18px}
-  .facts div{background:var(--panel2);border:1px solid var(--line);padding:10px 14px}
-  .facts span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
-  .facts b{font-size:15px;line-height:1.4}
-  .story p{font-size:17px;line-height:1.7;margin:0 0 14px;max-width:70ch}
-  .intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:0 0 8px}
-  .intro .panel{margin:0} .tile{border-top:4px solid var(--accent)}
-  .tile .ico{width:48px;height:48px;border-radius:50%;background:rgba(224,85,90,.15);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:12px}
-  .tile .ico.bulb{background:rgba(242,178,76,.16);color:var(--amber)}
-  .intro h2{margin-bottom:10px} .intro p{font-size:15.5px;line-height:1.6;color:var(--muted);margin:0 0 14px} .intro p b{color:var(--ink)}
-  .tags{display:flex;flex-wrap:wrap;gap:6px} .tags span{font-size:12.5px;font-weight:700;padding:5px 10px;background:var(--panel2);border:1px solid var(--line);color:var(--ink)}
-  .gets{list-style:none;margin:0;padding:0} .gets li{display:flex;gap:10px;align-items:flex-start;font-size:15.5px;line-height:1.5;margin:0 0 12px}
-  .gets svg{color:var(--good);flex:none;margin-top:2px}
-  .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .step{background:var(--panel);border:1px solid var(--line);padding:16px 14px;position:relative}
-  .step .sn{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;align-items:center;justify-content:center;margin-bottom:10px}
-  .step b{display:block;font-size:15px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
-  .step p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
-  .step:nth-child(4){border-color:var(--good)} .step:nth-child(4) .sn{background:var(--good);color:#0d0b0b}
-  .plannote{font-size:14px;color:var(--muted);margin:8px 0 0;line-height:1.5}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
-  .chips button{font:inherit;font-size:13px;padding:7px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
-  .chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  .chips.ro button{cursor:default}
-  .err{color:var(--bad);font-size:14px;margin:10px 0 0;min-height:1em}
-  .mine{background:var(--panel2);border:1px solid var(--line);padding:12px 14px;font-size:15px;line-height:1.55;white-space:pre-wrap;margin:0}
-  .mine.empty{color:var(--muted);font-style:italic}
-  .ans{border:1px solid var(--line);border-left:4px solid var(--good);background:var(--panel2);padding:18px 20px;margin:0 0 20px}
-  .ans h3{margin:0 0 4px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--good)}
-  .ans ul{margin:10px 0 0;padding-left:20px} .ans li{margin:0 0 8px;line-height:1.55;font-size:15px}
-  .ans .fix{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:15px;line-height:1.55}
-  .ans li .rate{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
-  .rate button{font:inherit;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;background:var(--paper);color:var(--muted);border:1px solid var(--line);cursor:pointer}
-  .rate button.on[data-v="2"]{background:var(--good);border-color:var(--good);color:#0d0b0b}
-  .rate button.on[data-v="1"]{background:var(--amber);border-color:var(--amber);color:#0d0b0b}
-  .rate button.on[data-v="0"]{background:var(--bad);border-color:var(--bad);color:#0d0b0b}
-  .score{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:15px} .score b{font-size:20px;margin-right:6px}
-  .nav2{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px}
-  #printout{display:none}
-  @media(max-width:640px){.panel{padding:18px} table.plan th{width:70px} .steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media print{ body{background:#fff;color:#000} .bar,.noprint,#eye{display:none!important} #printout{display:block!important}
-    #printout h2{font-size:18px;margin:24px 0 6px} #printout h3{font-size:13px;letter-spacing:.1em;text-transform:uppercase;margin:14px 0 4px}
-    #printout p,#printout li{font-size:13px;line-height:1.5;white-space:pre-wrap} #printout .pc{page-break-inside:avoid;border-top:1px solid #ccc;padding-top:6px} }
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  input[type=date]{width:100%;font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+  label.chk{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:14px 0 6px;font-size:15px;cursor:pointer}
+  label.chk input{accent-color:var(--accent);width:18px;height:18px}
+  .hint{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14.5px;line-height:1.5}
+  .hint.amber{border-left-color:var(--amber)}
+  .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+  .rule{background:var(--panel2);border:1px solid var(--line);padding:12px 14px;font-size:14px;line-height:1.5}
+  .rule b{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+  .wk{border-top:1px solid var(--line);padding:10px 0}
+  .wk:first-child{border-top:none}
+  .wh{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .ses{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;padding:7px 0}
+  .ses .d{font-size:13px;color:var(--muted)}
+  .ses .v{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+  .ses .v small{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:6px}
+  .ses.future .v{opacity:.45}
+  .ses.done.no .v{color:var(--amber)} .ses.done.ok .v{color:var(--good)} .ses.done.rep .v{color:var(--good)}
+  .mk{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+  .mk button{font:inherit;font-size:12px;font-weight:700;padding:7px 10px;background:var(--paper);color:var(--muted);border:1px solid var(--line);cursor:pointer}
+  .mk button:disabled{opacity:.35;cursor:default}
+  .mk button.ok.on{background:#173322;border-color:var(--good);color:var(--good)}
+  .mk button.no.on{background:#3a2a10;border-color:var(--amber);color:var(--amber)}
+  .mk button.rep.on{background:var(--good);border-color:var(--good);color:#0d1a12}
+  .tally{margin-top:10px;font-size:14.5px;line-height:1.55;background:var(--panel2);padding:10px 12px}
+  .checks{display:flex;flex-direction:column;gap:6px}
+  .checks label{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45;border:1px solid var(--line);padding:10px 12px;background:var(--paper);cursor:pointer}
+  .checks input{accent-color:var(--accent);margin-top:3px}
+  .hist{font-size:14px;color:var(--muted);padding:4px 0}
+  .eccs{color:var(--muted);font-size:14px}
+  .seg{display:flex;gap:4px;flex-wrap:wrap}
+  .seg button{font:inherit;font-size:13px;font-weight:700;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
+  .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .ecc{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:8px}
+  .ecc.over{color:var(--bad)}
+  table.tr{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  table.tr th,table.tr td{border-top:1px solid var(--line);padding:7px 6px;text-align:right}
+  table.tr th:first-child,table.tr td:first-child{text-align:left}
+  table.tr th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  table.tr td.over{color:var(--bad);font-weight:800}
+  .routes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .routes button{font:inherit;text-align:left;background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:14px 16px;cursor:pointer}
+  .routes button b{display:block;font-size:15px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+  .routes button span{display:block;font-size:14px;color:var(--muted);line-height:1.5}
+  .routes button.on{border-color:var(--accent);background:#2a1517}
+  .routes button.on b{color:var(--accent)}
+  table.ph{width:100%;border-collapse:collapse;font-size:14.5px}
+  table.ph th,table.ph td{border-top:1px solid var(--line);padding:9px 6px;text-align:left;vertical-align:middle}
+  table.ph th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  table.ph td.big{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+  table.ph td small{display:block;color:var(--muted);font-size:12.5px;font-weight:600}
+  table.ph input{width:64px;padding:7px 8px;font-size:15px}
+  table.ph .ch{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  .wkd{display:flex;gap:4px;flex-wrap:wrap}
+  .wkd button{font:inherit;font-size:12px;font-weight:700;padding:6px 9px;background:var(--paper);color:var(--muted);border:1px solid var(--line);cursor:pointer}
+  .wkd button.on{background:#173322;border-color:var(--good);color:var(--good)}
+  @media(max-width:700px){.routes{grid-template-columns:1fr}table.ph{font-size:13px}table.ph input{width:52px}}
+  @media(max-width:560px){.ses{grid-template-columns:1fr;gap:4px}.mk{justify-content:flex-start}.g2{grid-template-columns:1fr}}
+  @media print{body{background:#fff;color:#000}.bar,.noprint{display:none!important}.panel,.rule,.tally,.checks label{border:1px solid #ccc;background:none;color:#000}textarea,select,input{border:1px solid #ccc;background:#fff;color:#000}}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -122,7 +118,7 @@
   <section id="login" class="hidden">
     <p class="kicker">BirdBox Learn</p>
     <h1>My TGC portfolio</h1>
-    <p class="lede">Log in with the email address you bought your course with, and your programming case studies open here.</p>
+    <p class="lede">Log in with the email address you bought your course with, and your gymnastics block opens here.</p>
     <form class="card" id="login-form">
       <label for="l-email">Email</label>
       <input id="l-email" type="email" autocomplete="email" required>
@@ -143,40 +139,72 @@
 
   <section id="eye" class="hidden">
     <p class="kicker"><a href="index.html">← My portfolio</a> · The Gymnastics Course · Lesson 17 · Programming</p>
+    <h1>My gymnastics block</h1>
+    <p class="lede">Programming your gym can be that simple: test, progress, retest. Choose a route, write a block for one athlete and one movement, coach it, and record it as you go.</p>
 
-    <div id="v-list">
-      <h1>Programming case studies</h1>
-      <p class="lede">Four real-world programmes, each with a problem in it. Your job is to spot it, fix it, and explain why, using what you learned in this unit.</p>
-      <div class="intro">
-        <div class="panel tile"><div class="ico bulb"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg></div><h2>Why case studies</h2>
-          <p>Knowing the rules is the start. <b>The skill is seeing when a real programme breaks them</b>, for a real person, and knowing what to do about it.</p>
-          <div class="tags"><span>Class programme</span><span>Keen beginner</span><span>Health concern</span><span>Twice a day</span></div></div>
-        <div class="panel tile"><div class="ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></div><h2>What you get from it</h2>
-          <ul class="gets">
-            <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Practice using the risks, rules and programming aspects</span></li>
-            <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Your thinking side by side with Nathan's</span></li>
-            <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>A record of how you programme, as a PDF</span></li>
-          </ul></div>
-      </div>
-      <h2 style="margin:28px 0 12px">How to do it</h2>
-      <div class="steps"><div class="step"><span class="sn">1</span><b>Read</b><p>The question first, then the case in full.</p></div><div class="step"><span class="sn">2</span><b>Notice</b><p>The risks, the rules it breaks, and the numbers.</p></div><div class="step"><span class="sn">3</span><b>Programme</b><p>Your plan, and the parts of the unit you used.</p></div><div class="step"><span class="sn">4</span><b>Open</b><p>Nathan's answer unlocks. Yours is kept as written.</p></div><div class="step"><span class="sn">5</span><b>Check</b><p>Got it, partly or missed, then reflect.</p></div><div class="step"><span class="sn">6</span><b>Apply</b><p>The same thinking for your own gym.</p></div></div>
-      <p class="note" style="margin:10px 0 0">About 20 minutes a case, in any order. Everything saves as you go.</p>
-      <h2 style="margin:28px 0 12px">The cases</h2>
-      <div id="case-list"></div>
-      <div class="row noprint" style="margin-top:18px">
-        <button class="btn ghost" id="b-pdf" type="button">Download PDF</button>
-        <span class="state" id="state-list"></span>
+    <div class="panel">
+      <h2>Choose your route</h2>
+      <div class="routes" id="routes">
+        <button type="button" data-r="linear"><b>Linear progression</b><span>Add one rep to the front each session the athlete achieves. Three sessions a week for five weeks, retest in week 6.</span></button>
+        <button type="button" data-r="ind"><b>Individualised approach</b><span>Change one variable at a time, intensity, then volume, then frequency, set for your athlete. Retest after week 8.</span></button>
       </div>
     </div>
 
-    <div id="v-case" class="hidden">
-      <div class="row noprint" style="margin-bottom:14px"><button class="btn ghost small" id="b-back" type="button">← All cases</button></div>
-      <div id="case-body"></div>
-      <div class="row noprint" style="margin-top:6px"><span class="state" id="state"></span></div>
+    <div class="panel">
+      <h2>1. Test</h2>
+      <p class="sub">Test the athlete's max: the most reps they can do with mastery. A rep only counts if the position holds.</p>
+      <div class="g2">
+        <div><label class="f" for="p-who">Athlete</label><input type="text" id="p-who" placeholder="e.g. Sam"></div>
+        <div><label class="f" for="p-move">Movement</label><input type="text" id="p-move" list="moves" placeholder="e.g. Strict pull-up"><datalist id="moves"><option>Strict pull-up</option><option>Chest to bar pull-up</option><option>Ring dip</option><option>Strict handstand push-up</option><option>Strict toes to bar</option><option>Ring muscle-up</option><option>Pistol</option></datalist></div>
+      </div>
+      <div class="g2">
+        <div><label class="f" for="p-max">Max reps with mastery</label><input type="number" min="0" step="1" id="p-max" placeholder="e.g. 10"></div>
+        <div><label class="f" for="p-date">Test date</label><input type="date" id="p-date"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="p-zero"> No reps yet: they cannot do one with mastery</label>
+      <p class="hint" id="start-hint" hidden></p>
+    </div>
+
+    <div class="panel">
+      <h2>2. The block</h2>
+      <p class="sub" id="block-sub"></p>
+      <div class="rules" id="rules"></div>
+      <p class="sub" style="margin-top:14px" id="mark-sub"></p>
+      <label class="f">Tempo: seconds for each part of the rep (hold, up, hold, down)</label>
+      <div class="seg" id="tempo"></div>
+      <label class="chk noprint"><input type="checkbox" id="p-ecc"> Track eccentric loading <span class="eccs" id="ecc-set">· the lowering time × the reps, against the 125 s limit in a session</span></label>
+      <div id="block"></div>
+      <div class="tally" id="tally"></div>
+      <label class="f">Tracking: one movement, week by week</label>
+      <div id="track"></div>
+    </div>
+
+    <div class="panel">
+      <h2>3. Before you coach it</h2>
+      <p class="sub">Tick each one when it is true for this block.</p>
+      <div class="checks" id="checks"></div>
+    </div>
+
+    <div class="panel">
+      <h2>4. Retest and the next block</h2>
+      <div class="g2">
+        <div><label class="f" for="p-retest" id="retest-label">Retest: max reps with mastery</label><input type="number" min="0" step="1" id="p-retest" placeholder="e.g. 12"></div>
+        <div><label class="f">&nbsp;</label><button class="btn ghost small" type="button" id="b-next" style="width:100%">Start the next block from the retest</button></div>
+      </div>
+      <p class="hint" id="retest-hint" hidden></p>
+      <div id="history"></div>
+      <label class="f" for="p-r1">What did the athlete gain, and what did you notice while coaching it?</label>
+      <textarea id="p-r1"></textarea>
+      <label class="f" for="p-r2">What will you change for the next block, or the next movement?</label>
+      <textarea id="p-r2"></textarea>
+    </div>
+
+    <div class="row noprint">
+      <button class="btn" id="b-save" type="button">Save</button>
+      <button class="btn ghost" id="b-pdf" type="button">Download PDF</button>
+      <span class="state" id="state"></span>
     </div>
   </section>
-
-  <div id="printout"></div>
 </main>
 
 <script type="module">
@@ -192,75 +220,11 @@ const show = (id) => ["loading", "login", "soon", "eye"].forEach((s) => $(s).cla
 const TGC_LIVE = false, TGC_TESTERS = ["nathan@birdboxcoaching.com"];
 const canOpen = (s) => TGC_LIVE || TGC_TESTERS.includes(String((s && s.user && s.user.email) || "").toLowerCase());
 
-// Lesson 17 · Programming. Case studies (Michaela's idea, agreed with Nathan 13 Nov 2026), replacing the gym programming
-// review. Each case: read it, write what you notice, what you would programme instead and which parts of the unit you used,
-// then open Nathan's answer (locked until the learner has committed to their own) and compare. A last, optional task applies
-// the same thinking to the learner's own gym. Every case and answer comes from the Lesson 17 text: 120 s isometric target,
-// no more than 125 s of purposeful eccentric loading in a session, rhabdomyolysis risk factors, hypertension as a red flag,
-// the four programming rules, one workout a day, at least 6 hours between concurrent sessions, linear progression to mastery.
+// The portfolio key stays "tgc-cases" so the lesson button and the portfolio card keep working (this page
+// replaced the programming case studies, 11 Dec 2026).
 const TOOL = "tgc-cases";
-const MIN = 15; // characters before a box counts as written
 
-const PARTS = [
-  ["r1", "Rule 1: a supplement, not the main element"], ["r2", "Rule 2: frequent exposure"], ["r3", "Rule 3: standardised gymnastics warm-up"],
-  ["r4", "Rule 4: gymnastics first"], ["iso", "120 s isometric target"], ["ecc", "125 s eccentric limit"], ["rhabdo", "Rhabdomyolysis risk factors"],
-  ["bp", "Blood pressure as a red flag"], ["one", "One workout a day"], ["gap", "6 hours between sessions"], ["linear", "Linear progression to mastery"],
-  ["vif", "Volume, intensity and frequency"], ["pos", "Position and perfection over volume and intensity"],
-];
-
-const CASES = [
-  { id: "class", icon: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>', facts: [["Gym", "A busy community gym"], ["Members", "Adults, mixed ability"], ["Classes", "6 days a week, 60 minutes"], ["Goal", "Strict pull-ups and first handstands"]], story: ["You have just started coaching at a busy community gym. Most members are adults who train three or four times a week in mixed-ability classes of 60 minutes.", "Over the last few months the head coach has noticed that members keep stalling on their pull-ups. Many can kip, but few can do a strict pull-up. Nobody in the gym can hold a handstand, and members keep asking for it.", "The head coach writes the programme, and has asked you to look over next week's classes before they go up on the whiteboard."], ask: "The head coach wants members building strict pulling and starting to go upside down. Review the week: what would you change, and why?", title: "The class programme", covers: "Rules 1 to 4, frequency and intensity", av: "GYM",
-    who: "A gym runs classes six days a week. The head coach asks you to look at next week's plan, because members keep stalling on pull-ups and nobody can hold a handstand.",
-    planTitle: "Next week's classes",
-    plan: [["Mon", "Back squat 5 × 5. Workout: 21-15-9 thrusters and kipping pull-ups. Then 5 × 5 strict pull-ups."],
-      ["Tue", "400 m run intervals, then 3 sets of max kipping pull-ups."],
-      ["Wed", "Deadlift. Workout: 15 minute AMRAP of 10 chest to bar pull-ups, 15 wall balls, 200 m run."],
-      ["Thu", "Rest."],
-      ["Fri", "Clean and jerk. Workout: kipping toes to bar and burpees."],
-      ["Sat", "Partner workout: 100 kipping pull-ups, 100 push-ups, 100 air squats."]],
-    planNote: "Every class starts with the same general warm-up: a jog and some stretching.",
-    answer: [
-      "Rule 4: the strict pull-ups on Monday come after the workout, when the athletes are already fatigued. Strength and skill work belongs before the main element.",
-      "Too much pulling at high intensity: kipping or chest to bar pull-ups on four days, with almost no strict strength behind them. Frequency is high, but it is all volume and intensity, not position and perfection.",
-      "Nothing for the handstand goal: there is no inversion in the week, and very little midline work.",
-      "Rule 3: there is no standardised gymnastics warm-up. It is the easiest fix, and it also gives the daily exposure of Rule 2.",
-      "Rule 1: any gymnastics added must be a supplement that does not take away the day's main element."],
-    fix: "A standardised gymnastics warm-up every day (hollow, arch, hang, support and inversion positions). Strict and eccentric pulling and inversion development placed before the main element, as a short supplement. One of the kipping days swapped for development work." },
-  { id: "beginner", icon: '<circle cx="12" cy="6" r="3"/><path d="M5 22v-3a7 7 0 0 1 14 0v3"/>', facts: [["Athlete", "Sam, 38"], ["Job", "Office worker, sitting most of the day"], ["Training", "6 weeks, 3 classes a week"], ["Goal", "A first strict pull-up by the summer"]], story: ["Sam has spent most of the last ten years at a desk, and did no regular exercise before joining the gym six weeks ago. Sam is keen, never misses a class, and has told the coaches that the big goal is a first pull-up by the summer.", "To help, a coach has written Sam an extra programme to do after class, three times a week. Sam is excited and plans to start it on Monday."], ask: "Is this plan right for Sam? Review it, and write the plan you would give Sam instead.", title: "The keen beginner", covers: "Eccentric loading, rhabdomyolysis and the 125 second limit", av: "SM",
-    who: "Sam, 38, works in an office and joined the gym 6 weeks ago. Sam has never done a pull-up, wants one by the summer, and comes to 3 classes a week.",
-    planTitle: "The coach's plan, after class, 3 times a week",
-    plan: [["1", "10 × 10 jumping pull-ups with a 5 second lowering."], ["2", "3 × 30 second hang in hollow."]],
-    planNote: "",
-    answer: [
-      "The maths: 10 × 10 × 5 seconds is 500 seconds of eccentric loading in one session, four times the 125 second limit.",
-      "Every primary risk factor for exercise-induced rhabdomyolysis is here: low exercise experience, a sedentary job, high volume and high intensity.",
-      "The hang is fine: 90 seconds held sits within the 120 second isometric target.",
-      "It comes after class, when Sam is already fatigued (Rule 4)."],
-    fix: "A small dose: for example 5 sets of 3 lowerings at 5 seconds (75 seconds), before the main element. Short, frequent exposure on most days (Rule 2) rather than three big sessions, and a simple linear progression towards mastery of the position." },
-  { id: "redflag", icon: '<path d="M5 22V3M5 4h12l-2 4 2 4H5"/>', facts: [["Athlete", "Linda, 54"], ["Training", "2 years, 3 classes a week"], ["Health", "Told her blood pressure is \"a bit high\""], ["Goal", "Her first handstand"]], story: ["Linda has trained at the gym for two years. She moves well, she is consistent, and she has recently set her heart on learning a handstand.", "While chatting before class, she mentions that at her last check-up her doctor said her blood pressure was \"a bit high\". That was a while ago, and she has not had it checked since.", "Her coach has written her a handstand plan to do three times a week."], ask: "Should the coach go ahead with this plan for Linda? Review it, and say what you would do instead.", title: "The red flag", covers: "Blood pressure, isometric holds and inversion", av: "LM",
-    who: "Linda, 54, has trained for 2 years. In conversation she mentions her doctor said her blood pressure is \"a bit high\", but she has not had it checked since. She wants to learn a handstand.",
-    planTitle: "The coach's plan, 3 times a week",
-    plan: [["1", "5 × 30 second headstand holds."], ["2", "5 × 30 second wall handstand holds."]],
-    planNote: "",
-    answer: [
-      "High blood pressure is a red flag. It is not ignored, and it is not programmed around without a medical check.",
-      "Long isometric holds and being upside down both raise blood pressure, more so if the athlete holds their breath. This plan is 300 seconds of inverted isometric work in one session, well past the 120 second target.",
-      "The goal is fine. The timing and the dose are the problem."],
-    fix: "Ask Linda to have her blood pressure checked and get her doctor's clearance before inversion work. Meanwhile, build the handstand without inverting (hollow, support, wrist preparation) with short holds and steady breathing, and keep the session within the 120 second isometric target." },
-  { id: "twice", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', facts: [["Athlete", "Jordan, 26"], ["Level", "Competitive, a competition in 4 months"], ["Training", "4 mornings a week, before work"], ["Goal", "Strict ring muscle-ups and strict handstand push-ups"]], story: ["Jordan is a competitive athlete preparing for a competition in four months. Jordan works nine to five, so all of the training happens in the morning before work.", "To fit everything in, Jordan has split each training morning into two sessions, with breakfast and a short break in between."], ask: "Review Jordan's training day. What would you change, and why?", title: "Twice a day", covers: "Concurrent training, 6 hours between sessions and Rule 4", av: "JK",
-    who: "Jordan, 26, is a competitive athlete who trains before work, four days a week.",
-    planTitle: "Jordan's training day",
-    plan: [["07:00", "High-intensity workout: rowing, wall balls and burpees."], ["09:00", "Gymnastics strength: strict ring muscle-up transitions and strict handstand push-ups."]],
-    planNote: "",
-    answer: [
-      "Two hours between sessions. The lesson's minimum is 6 hours between concurrent training sessions for the adaptations to happen.",
-      "Rule 4: the gymnastics strength comes after the high-intensity workout, so it is trained with central nervous system fatigue: the opposite of gymnastics first.",
-      "One workout a day is the base. A second session has to earn its place and be spaced properly."],
-    fix: "Swap the order: gymnastics strength in the morning and the high-intensity workout in the evening, 6 or more hours later. On days that cannot happen, one workout that day, with the gymnastics first." },
-];
-
-let session = null, doc = null, cur = null, timer = null;
-
+let session = null, doc = null, timer = null;
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const { error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
@@ -270,14 +234,17 @@ $("login-form").addEventListener("submit", async (e) => {
 $("l-link").addEventListener("click", async () => {
   const email = $("l-email").value.trim().toLowerCase();
   if (!email.includes("@")) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Type your email first."; return; }
-  // a failed send says so, instead of "on its way" (step 4C, 30 Nov 2026)
   const sent = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, next: location.pathname + location.search }) }).then((r) => r.ok).catch(() => false);
   if (!sent) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Something went wrong sending the link. Try again, or write to info@birdboxcoaching.com."; return; }
   $("l-msg").className = "msg ok"; $("l-msg").textContent = "If that email has a course, a login link is on its way. Tap it and you come straight back here.";
 });
 // The lesson opens this page in a new tab, so "back" saves, closes it, and the lesson is still underneath.
-$("b-course").onclick = async (e) => { e.preventDefault(); if (doc) await save(); window.close(); setTimeout(() => { location.href = "/learn/"; }, 300); };
+$("b-course").onclick = async (e) => {
+  e.preventDefault();
+  if (doc) await save();
+  window.close(); setTimeout(() => { location.href = "/learn/"; }, 300);
+};
 async function unlock() {
   try {
     const { data } = await db.from("learn_portfolio").select("data").eq("user_id", session.user.id).eq("tool", "_unlocked").maybeSingle();
@@ -285,16 +252,17 @@ async function unlock() {
     if (!list.includes(TOOL)) await db.from("learn_portfolio").upsert({ user_id: session.user.id, tool: "_unlocked", data: { tools: [...list, TOOL] } }, { onConflict: "user_id,tool" });
   } catch (e) { /* never block the task */ }
 }
-const stateEls = () => [$("state"), $("state-list")];
-const setState = (t) => stateEls().forEach((el) => { el.textContent = t; });
-function changed() { setState("Unsaved changes"); clearTimeout(timer); timer = setTimeout(save, 1200); }
+function changed() { $("state").textContent = "Unsaved changes"; clearTimeout(timer); timer = setTimeout(save, 1500); }
 async function save() {
   clearTimeout(timer);
-  const { error } = await db.from("learn_portfolio").upsert({ user_id: session.user.id, tool: TOOL, data: doc, updated_at: new Date().toISOString() }, { onConflict: "user_id,tool" });
-  if (error) { setState("Not saved: " + error.message); return false; }
-  setState("Saved " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+  const row = { user_id: session.user.id, tool: TOOL, data: doc, updated_at: new Date().toISOString() };
+  const { error } = await db.from("learn_portfolio").upsert(row, { onConflict: "user_id,tool" });
+  if (error) { $("state").textContent = "Not saved — " + error.message; return false; }
+  $("state").textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return true;
 }
+$("b-save").onclick = async () => { if (await save()) $("state").textContent = "Saved ✓"; };
+$("b-pdf").onclick = async () => { await save(); window.print(); };
 async function boot() {
   ({ data: { session } } = await db.auth.getSession());
   if (!session) { show("login"); return; }
@@ -302,149 +270,211 @@ async function boot() {
   if (new URLSearchParams(location.search).get("tool")) unlock();
   const { data } = await db.from("learn_portfolio").select("data").eq("user_id", session.user.id).eq("tool", TOOL).maybeSingle();
   doc = (data && data.data) || {};
-  doc.cases = doc.cases || {}; doc.own = doc.own || {};
-  list(); show("eye");
+  if (doc.cases && !doc.max && !doc.zero) doc = { old: doc }; // keep earlier case-study answers, out of the way
+  render(); show("eye");
 }
-const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const filled = (t) => String(t || "").trim().length >= MIN;
-const caseOf = (id) => (doc.cases[id] = doc.cases[id] || { used: [] });
-const RATE = [[2, "I got this"], [1, "Partly"], [0, "I missed it"]];
-const rated = (K, C) => K.answer.every((_, j) => C.check && C.check[j] != null);
-const score = (K, C) => K.answer.reduce((t, _, j) => t + ((C.check && C.check[j]) || 0), 0) / 2;
-const scoreText = (K, C) => { const v = score(K, C); return (Number.isInteger(v) ? v : Math.floor(v) + "½") + " of " + K.answer.length; };
-const status = (id) => { const C = doc.cases[id]; if (!C) return "new"; const K = CASES.find((x) => x.id === id); if (C.revealed && filled(C.compare) && rated(K, C)) return "done"; if (C.revealed || C.notice || C.plan || C.why) return "going"; return "new"; };
-const ownStatus = () => { const O = doc.own; if (filled(O.after)) return "done"; if (O.who || O.notice || O.plan || O.why) return "going"; return "new"; };
-const ST = { new: "Not started", going: "In progress", done: "Done" };
 
-// ---------- the list ----------
-function list() {
-  cur = null; $("v-list").classList.remove("hidden"); $("v-case").classList.add("hidden"); window.scrollTo(0, 0);
-  const box = $("case-list"); box.innerHTML = "";
-  CASES.forEach((K, i) => {
-    const s = status(K.id), b = document.createElement("button");
-    b.type = "button"; b.className = "case " + s;
-    b.innerHTML = `<span class="num">${s === "done" ? "✓" : i + 1}</span><span class="cic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${K.icon}</svg></span><span class="txt"><b>${esc(K.title)}</b><span>${esc(K.covers)}</span></span><span class="st">${s === "done" ? scoreText(K, doc.cases[K.id]) + " key points" : ST[s]}</span>`;
-    b.onclick = () => openCase(K.id); box.appendChild(b);
-  });
-  const s = ownStatus(), b = document.createElement("button");
-  b.type = "button"; b.className = "case own " + s;
-  b.innerHTML = `<span class="num">${s === "done" ? "✓" : "5"}</span><span class="cic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v10H3z"/><path d="M9 21v-6h6v6"/></svg></span><span class="txt"><b>Now your gym</b><span>The same thinking, applied to an athlete or class you coach</span></span><span class="st">${ST[s]}</span>`;
-  b.onclick = () => openOwn(); box.appendChild(b);
-}
-$("b-back").onclick = async () => { if (timer) await save(); list(); };
 
-// ---------- one case ----------
-const area = (key, val, ph, h = 90) => `<textarea data-k="${key}" style="min-height:${h}px" placeholder="${esc(ph)}">${esc(val)}</textarea>`;
-const chips = (used, ro) => `<div class="chips${ro ? " ro" : ""}">${PARTS.map(([k, t]) => (ro && !used.includes(k)) ? "" : `<button type="button" data-p="${k}" class="${used.includes(k) ? "on" : ""}">${esc(t)}</button>`).join("")}</div>`;
-const mine = (t) => `<p class="mine${String(t || "").trim() ? "" : " empty"}">${String(t || "").trim() ? esc(t) : "(left empty)"}</p>`;
-function caseHead(K, i) {
-  return `<p class="kicker">Case ${i + 1} of ${CASES.length} · ${esc(K.covers)}</p><h1>${esc(K.title)}</h1>
-    <div class="ask"><span>The question</span><p>${esc(K.ask)}</p></div>
-    <div class="panel"><h2 style="margin-bottom:14px">The case</h2>
-      <div class="facts">${K.facts.map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("")}</div>
-      <div class="story">${K.story.map((t) => `<p>${esc(t)}</p>`).join("")}</div>
-      <label class="f">${esc(K.planTitle)}</label>
-      <table class="plan">${K.plan.map(([d, t]) => `<tr><th>${esc(d)}</th><td>${esc(t)}</td></tr>`).join("")}</table>
-      ${K.planNote ? `<p class="plannote">${esc(K.planNote)}</p>` : ""}</div>`;
-}
-function bindInputs(root, obj, after) {
-  root.querySelectorAll("textarea[data-k]").forEach((t) => { t.oninput = () => { obj[t.dataset.k] = t.value; changed(); if (after) after(); }; });
-  root.querySelectorAll(".chips:not(.ro) button[data-p]").forEach((b) => { b.onclick = () => {
-    const k = b.dataset.p; obj.used = obj.used || []; const i = obj.used.indexOf(k);
-    if (i >= 0) obj.used.splice(i, 1); else obj.used.push(k); b.classList.toggle("on", i < 0); changed(); if (after) after(); }; });
-}
-function navRow(i) {
-  const prev = i > 0 ? `<button class="btn ghost small" type="button" data-go="${CASES[i - 1].id}">← Case ${i}</button>` : "<span></span>";
-  const next = i < CASES.length - 1 ? `<button class="btn ghost small" type="button" data-go="${CASES[i + 1].id}">Case ${i + 2} →</button>` : `<button class="btn ghost small" type="button" data-go="own">Now your gym →</button>`;
-  return `<div class="nav2 noprint">${prev}${next}</div>`;
-}
-function openCase(id) {
-  cur = id; const i = CASES.findIndex((K) => K.id === id), K = CASES[i], C = caseOf(id);
-  $("v-list").classList.add("hidden"); $("v-case").classList.remove("hidden"); window.scrollTo(0, 0);
-  const body = $("case-body");
-  if (!C.revealed) {
-    body.innerHTML = caseHead(K, i) + `
-      <div class="panel"><h2><span class="n">1</span>What do you notice?</h2>
-        <p class="sub">The risks, the rules it breaks, and anything that does not fit the athlete or the goal. Where there are numbers, work them out.</p>
-        ${area("notice", C.notice, "What stands out to you, and why it matters")}</div>
-      <div class="panel"><h2><span class="n">2</span>What would you programme instead?</h2>
-        <p class="sub">Be specific: the drills, sets, reps or seconds, the day, and where it sits in the session.</p>
-        ${area("plan", C.plan, "Your version of the plan", 110)}</div>
-      <div class="panel"><h2><span class="n">3</span>Which parts of the unit did you use?</h2>
-        <p class="sub">Choose all that apply, then say why they matter here.</p>
-        ${chips(C.used || [], false)}
-        <label class="f">Why these</label>
-        ${area("why", C.why, "How each one shaped your answer", 80)}</div>
-      <div class="panel noprint"><p class="sub" style="margin-top:0">When you open Nathan's answer, what you wrote above is kept as it is, so you can compare it honestly.</p>
-        <button class="btn" id="b-reveal" type="button">Save and see Nathan's answer</button><p class="err" id="reveal-err"></p></div>` + navRow(i);
-    bindInputs(body, C, () => { $("reveal-err").textContent = ""; });
-    $("b-reveal").onclick = async () => {
-      const miss = [];
-      if (!filled(C.notice)) miss.push("what you notice"); if (!filled(C.plan)) miss.push("what you would programme");
-      if (!(C.used || []).length) miss.push("the parts of the unit you used"); if (!filled(C.why)) miss.push("why");
-      if (miss.length) { $("reveal-err").textContent = "Write a little more first: " + miss.join(", ") + "."; return; }
-      C.revealed = new Date().toISOString(); await save(); openCase(id);
-    };
-  } else {
-    body.innerHTML = caseHead(K, i) + `
-      <div class="panel"><h2><span class="n">1</span>Your answer</h2><p class="sub">Written before you opened Nathan's.</p>
-        <label class="f">What you noticed</label>${mine(C.notice)}
-        <label class="f">What you would programme instead</label>${mine(C.plan)}
-        <label class="f">The parts of the unit you used</label>${chips(C.used || [], true)}${mine(C.why)}</div>
-      <div class="ans"><h3>Nathan's answer</h3><p class="sub" style="margin:4px 0 0">For each key point, check it against your answer above.</p>
-        <ul>${K.answer.map((a, j) => `<li>${esc(a)}<div class="rate noprint">${RATE.map(([v, t]) => `<button type="button" data-j="${j}" data-v="${v}" class="${C.check && C.check[j] === v ? "on" : ""}">${t}</button>`).join("")}</div></li>`).join("")}</ul>
-        <p class="score" id="score"></p>
-        <p class="fix"><b>What he would programme:</b> ${esc(K.fix)}</p></div>
-      <div class="panel"><h2><span class="n">2</span>Compare</h2>
-        <p class="sub">Look at the points you partly got or missed. Why do you think you missed them, and what will you look for next time?</p>
-        ${area("compare", C.compare, "Your comparison")}
-        <label class="f">What would you change in your plan now?</label>
-        ${area("change", C.change, "Your plan, improved", 80)}</div>` + navRow(i);
-    bindInputs(body, C);
-    const showScore = () => { $("score").innerHTML = rated(K, C) ? `<b>${scoreText(K, C)}</b> key points` : `<span class="note">Rate every key point to see your score.</span>`; };
-    body.querySelectorAll(".rate button").forEach((b) => { b.onclick = () => {
-      C.check = C.check || {}; C.check[b.dataset.j] = +b.dataset.v;
-      b.parentNode.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); showScore(); changed(); }; });
-    showScore();
+// Lesson 17 · Programming aspects (lecture, Nathan): a simple linear progression. Test the max with mastery,
+// start at 3 sets at 40%, create the overload with tempo, not the percentage, add one rep to the front each
+// session the athlete achieves (4-4-4, 5-4-4, 5-5-4, 5-5-5, 6-5-5 …), repeat a session they fail, three sessions
+// a week for five weeks, retest in week 6. With no reps: jump to chin above the bar, hold, lower (3 s and 3 s),
+// adding a second to the front the same way, with a try at a strict rep each session.
+const SETS = 3, WEEKS = 5, PER_WEEK = 3, DAYS = ["Session 1", "Session 2", "Session 3"];
+const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
+const front = (a) => { const b = a.slice(); for (let k = 1; k < b.length; k++) if (b[k] < b[k - 1]) { b[k]++; return b; } b[0]++; return b; };
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const RULES = [
+  ["Tempo", "Every rep: {t} s hold, {t} s up, {t} s hold, {t} s down. The overload comes from time under tension and tempo, not a higher percentage."],
+  ["Rest", "About 3 minutes between sets. This is strength: an every-minute-on-the-minute gives 40 to 45 seconds, which is not enough to recover."],
+  ["Mastery", "A rep only counts if the position holds. If it breaks, the set ends there."],
+];
+const CHECKS = [
+  ["first", "Gymnastics first: the block comes before the main element of the session."],
+  ["rest", "3 minutes' rest between sets, not an every-minute-on-the-minute."],
+  ["tempo", "The tempo is coached and kept on every rep."],
+  ["one", "One workout a day: no second session within 6 hours."],
+  ["mastery", "Reps only count with mastery; position and perfection, not volume and intensity."],
+];
+// The block, worked out session by session from what has been marked so far.
+function plan() {
+  const zero = !!doc.zero, max = n(doc.max), res = doc.res || [];
+  const out = []; let reps = zero ? null : Array(SETS).fill(Math.max(1, Math.round(max * 0.4)));
+  let secs = zero ? Array(SETS).fill(3) : null, tut = 0, firstAt = null;
+  for (let i = 0; i < WEEKS * PER_WEEK; i++) {
+    const r = res[i] || "";
+    if (reps) out.push({ i, kind: "reps", sets: reps.slice(), r });
+    else out.push({ i, kind: "zero", sets: secs.slice(), r });
+    if (!reps) {
+      if (r) tut += sum(secs) * 2; // the hold and the lowering, every set
+      if (r === "rep") { firstAt = i; reps = Array(SETS).fill(1); }
+      else if (r === "ok" || r === "") secs = front(secs); // future sessions assume success
+    } else if (r === "ok" || r === "") reps = front(reps); // future sessions assume success
   }
-  body.querySelectorAll("[data-go]").forEach((b) => { b.onclick = async () => { if (timer) await save(); b.dataset.go === "own" ? openOwn() : openCase(b.dataset.go); }; });
+  return { out, tut, firstAt, ready: zero || max > 0 };
 }
-
-// ---------- now your gym ----------
-function openOwn() {
-  cur = "own"; const O = doc.own; O.used = O.used || [];
-  $("v-list").classList.add("hidden"); $("v-case").classList.remove("hidden"); window.scrollTo(0, 0);
-  const body = $("case-body");
-  body.innerHTML = `<p class="kicker">Now your gym</p><h1>Your own athlete or class</h1>
-    <p class="lede">Do what you did in the cases, for someone you coach. Then coach it for a few weeks and come back to finish the last box.</p>
-    <div class="panel"><h2><span class="n">1</span>The athlete or class</h2>
-      <p class="sub">Who they are, their training history and goal, and what they are doing now. No names needed.</p>
-      ${area("who", O.who, "Who, their goal, and their current programme", 110)}</div>
-    <div class="panel"><h2><span class="n">2</span>What do you notice?</h2>${area("notice", O.notice, "The risks, the rules, the numbers")}</div>
-    <div class="panel"><h2><span class="n">3</span>What will you programme?</h2>${area("plan", O.plan, "The drills, sets, reps or seconds, the days, and where it sits", 110)}
-      <label class="f">The parts of the unit you used</label>${chips(O.used, false)}${area("why", O.why, "Why these", 80)}</div>
-    <div class="panel"><h2><span class="n">4</span>After coaching it</h2>
-      <p class="sub">After a few weeks: what changed for your athletes, what you would keep, and what you will change next.</p>
-      ${area("after", O.after, "What happened", 100)}</div>
-    <div class="nav2 noprint"><button class="btn ghost small" type="button" data-go="${CASES[CASES.length - 1].id}">← Case ${CASES.length}</button><span></span></div>`;
-  bindInputs(body, O);
-  body.querySelector("[data-go]").onclick = async () => { if (timer) await save(); openCase(CASES[CASES.length - 1].id); };
+function setText(s) {
+  return s.kind === "reps" ? s.sets.join(" - ") + ` <small>${sum(s.sets)} reps</small>`
+    : s.sets.map((x) => `${x}:${x}`).join(", ") + ` <small>jump to chin above the bar: hold : lower, in seconds</small>`;
 }
-
-// ---------- the PDF: every case, the learner's answers, and Nathan's where opened ----------
-$("b-pdf").onclick = async () => {
-  await save();
-  const p = (t) => `<p>${String(t || "").trim() ? esc(t) : "—"}</p>`, used = (u) => p((u || []).map((k) => (PARTS.find((x) => x[0] === k) || [, k])[1]).join(" · "));
-  let h = `<h1>Programming case studies</h1><p>The Gymnastics Course · Lesson 17 · ${esc(session.user.email)} · ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>`;
-  CASES.forEach((K, i) => { const C = doc.cases[K.id] || {};
-    h += `<div class="pc"><h2>Case ${i + 1}: ${esc(K.title)}</h2><p><b>${esc(K.ask)}</b></p><p>${K.facts.map(([l, v]) => esc(l) + ": " + esc(v)).join(" · ")}</p>${K.story.map((t) => `<p>${esc(t)}</p>`).join("")}<p>${K.plan.map(([d, t]) => esc(d) + ": " + esc(t)).join("\n")}</p>
-      <h3>What I noticed</h3>${p(C.notice)}<h3>What I would programme instead</h3>${p(C.plan)}<h3>The parts of the unit I used</h3>${used(C.used)}${p(C.why)}`;
-    if (C.revealed) h += `<h3>Nathan's answer and my self-check${rated(K, C) ? " (" + scoreText(K, C) + " key points)" : ""}</h3><ul>${K.answer.map((a, j) => `<li>${esc(a)}${C.check && C.check[j] != null ? " [" + RATE.find((r) => r[0] === C.check[j])[1] + "]" : ""}</li>`).join("")}</ul><p>${esc(K.fix)}</p><h3>My comparison</h3>${p(C.compare)}<h3>What I would change now</h3>${p(C.change)}`;
-    h += "</div>"; });
-  const O = doc.own;
-  h += `<div class="pc"><h2>My own athlete or class</h2><h3>The athlete or class</h3>${p(O.who)}<h3>What I noticed</h3>${p(O.notice)}<h3>What I programmed</h3>${p(O.plan)}<h3>The parts of the unit I used</h3>${used(O.used)}${p(O.why)}<h3>After coaching it</h3>${p(O.after)}</div>`;
-  $("printout").innerHTML = h; window.print();
+// Route 2, the individualised approach (Programming aspects lecture): change one variable at a time from the
+// athlete's own max: intensity (% of max), then volume (sets), then frequency (sessions a week), two weeks each.
+const PHASES = [
+  { weeks: [1, 2], ch: "Start", pct: 40, sets: 3, freq: 2 },
+  { weeks: [3, 4], ch: "Intensity up", pct: 50, sets: 3, freq: 2 },
+  { weeks: [5, 6], ch: "Volume up", pct: 40, sets: 4, freq: 2 },
+  { weeks: [7, 8], ch: "Frequency up", pct: 40, sets: 3, freq: 3 },
+];
+function renderInd() {
+  const box = $("block"), m = n(doc.max);
+  doc.phases = doc.phases || PHASES.map((p) => ({ pct: p.pct, sets: p.sets, freq: p.freq }));
+  doc.wk = doc.wk || [];
+  if (doc.zero) { box.innerHTML = `<p class="hint amber">The individualised approach works from a max. With no reps yet, use the linear progression route first: its no-reps start builds to the first strict rep, then come back here with the retest.</p>`; $("tally").innerHTML = ""; return; }
+  if (!m) { box.innerHTML = `<p class="sub">Enter the max in step 1, and the block is written here.</p>`; $("tally").innerHTML = ""; return; }
+  const rows = PHASES.map((P, i) => {
+    const ph = doc.phases[i], reps = Math.max(1, Math.round(m * n(ph.pct) / 100)), wkVol = reps * n(ph.sets) * n(ph.freq);
+    const weeks = P.weeks.map((w) => `<button type="button" data-w="${w}" class="${doc.wk[w] ? "on" : ""}">Week ${w}${doc.wk[w] ? " ✓" : ""}</button>`).join("");
+    return `<tr><td><span class="ch">${P.ch}</span><small>Weeks ${P.weeks.join("–")}</small></td>
+      <td><input type="number" min="1" max="100" step="5" data-i="${i}" data-k="pct" value="${ph.pct}"> %</td>
+      <td><input type="number" min="1" max="10" step="1" data-i="${i}" data-k="sets" value="${ph.sets}"></td>
+      <td><input type="number" min="1" max="7" step="1" data-i="${i}" data-k="freq" value="${ph.freq}"></td>
+      <td class="big">${Array(Math.max(1, n(ph.sets))).fill(reps).join("-")}<small>${wkVol} reps a week</small></td>
+      <td><div class="wkd">${weeks}</div></td></tr>`;
+  }).join("");
+  box.innerHTML = `<table class="ph"><tr><th>Change</th><th>Intensity</th><th>Sets</th><th>Sessions a week</th><th>Each session</th><th>Done</th></tr>${rows}
+    <tr><td><span class="ch">Retest</span><small>Week 9</small></td><td colspan="5">Max reps with mastery (step 4)</td></tr></table>`;
+  box.querySelectorAll("input[data-i]").forEach((inp) => inp.addEventListener("change", () => { doc.phases[+inp.dataset.i][inp.dataset.k] = inp.value; changed(); renderInd(); renderTrack(); }));
+  box.querySelectorAll("button[data-w]").forEach((b) => b.onclick = () => { const w = +b.dataset.w; doc.wk[w] = !doc.wk[w]; changed(); renderInd(); });
+  const vols = PHASES.map((P, i) => { const ph = doc.phases[i]; return Math.max(1, Math.round(m * n(ph.pct) / 100)) * n(ph.sets) * n(ph.freq); });
+  const done = doc.wk.filter(Boolean).length;
+  $("tally").innerHTML = `<b>${done}</b> of 8 weeks done. Weekly volume: ${vols.map((v, i) => `${v}`).join(" → ")} reps. One variable changes at a time, so you can see what the athlete responds to.`;
+}
+// Tracking (Nathan, 11 Dec): frequency, intensity, volume and movement exposure, week by week, for the one
+// movement in the block; eccentric loading can be switched on (lowering seconds × reps, against the 125 s limit).
+const ECC_LIMIT = 125;
+const eccOn = () => !!doc.ecc, eccSec = () => Math.max(1, Math.round(n(doc.eccs)) || 3);
+function weeksLinear() {
+  const p = plan(), m = n(doc.max), out = [];
+  for (let w = 0; w < WEEKS; w++) {
+    const ses = p.out.slice(w * PER_WEEK, w * PER_WEEK + PER_WEEK);
+    let vol = 0, ecc = 0, pct = [], zero = 0;
+    for (const s of ses) {
+      if (s.kind === "reps") { vol += sum(s.sets); ecc = Math.max(ecc, sum(s.sets) * eccSec()); if (m) pct.push(Math.round(Math.max(...s.sets) / m * 100)); }
+      else { zero += s.sets.length; ecc = Math.max(ecc, sum(s.sets)); }
+    }
+    out.push({ w: w + 1, freq: ses.length, pct: pct.length ? Math.min(...pct) + (Math.max(...pct) > Math.min(...pct) ? "–" + Math.max(...pct) : "") + "%" : (zero ? "No reps yet" : "–"),
+      vol: vol ? vol + " reps" : zero + " jump-lowerings", ecc });
+  }
+  return out;
+}
+function weeksInd() {
+  const m = n(doc.max), out = [];
+  PHASES.forEach((P, i) => { const ph = doc.phases[i], reps = Math.max(1, Math.round(m * n(ph.pct) / 100));
+    for (const w of P.weeks) out.push({ w, freq: n(ph.freq), pct: n(ph.pct) + "%", vol: reps * n(ph.sets) * n(ph.freq) + " reps", ecc: reps * n(ph.sets) * eccSec() }); });
+  return out;
+}
+function renderTrack() {
+  const box = $("track"), ind = doc.route === "ind";
+  $("p-ecc").checked = eccOn(); $("ecc-set").style.display = eccOn() ? "" : "none";
+  if ((ind && (doc.zero || !n(doc.max))) || (!ind && !doc.zero && !n(doc.max))) { box.innerHTML = `<p class="sub">The tracking appears once the block is written.</p>`; return; }
+  const rows = ind ? weeksInd() : weeksLinear(), move = doc.move || "the movement";
+  box.innerHTML = `<table class="tr"><tr><th>Week</th><th>Frequency</th><th>Intensity</th><th>Volume</th>${eccOn() ? "<th>Eccentric, most in a session</th>" : ""}</tr>` +
+    rows.map((r) => `<tr><td>${r.w}</td><td>${r.freq} sessions</td><td>${r.pct}</td><td>${r.vol}</td>${eccOn() ? `<td class="${r.ecc > ECC_LIMIT ? "over" : ""}">${r.ecc} s${r.ecc > ECC_LIMIT ? " · over 125 s" : ""}</td>` : ""}</tr>`).join("") +
+    `</table><p class="dnote">Movement exposure: ${esc(move)}, ${rows.reduce((a, r) => a + r.freq, 0)} sessions over ${rows.length} weeks. Intensity is the % of the athlete's max.${eccOn() ? " Eccentric: reps × " + eccSec() + " s down; " + ECC_LIMIT + " s in a session is the top end for a GPP member with no underlying issues or risk factors." : ""}</p>`;
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function renderBlock() {
+  const ind = doc.route === "ind";
+  $("block-sub").textContent = ind ? "Two weeks at each step, changing one variable at a time from the athlete's own max. Set the numbers for your athlete. Before the main element of the session (gymnastics first)."
+    : "Three sessions a week for five weeks, then retest in week 6. Before the main element of the session (gymnastics first).";
+  $("mark-sub").innerHTML = ind ? "Tick each week when it is done. Change the intensity, sets or sessions to suit your athlete; keep the tempo and the rest."
+    : "After each session, mark it. <b>Achieved</b>: the next session adds one rep to the front (5-4-4, then 5-5-4, then 5-5-5). <b>Not yet</b>: repeat the same session next time.";
+  $("retest-label").textContent = (ind ? "Week 9" : "Week 6") + " retest: max reps with mastery";
+  if (ind) { startHint(); renderInd(); } else renderLinear();
+  renderTrack();
+}
+function startHint() {
+  $("start-hint").hidden = !(doc.zero || n(doc.max) > 0);
+  if (doc.zero) $("start-hint").innerHTML = "No reps yet: every set is a jump to chin above the bar, a hold and a slow lowering. <b>3:3</b> means a 3-second hold (isometric), then a 3-second lowering (eccentric). Each session, have one try at a strict rep.";
+  else if (n(doc.max) > 0) $("start-hint").innerHTML = `Max ${n(doc.max)} reps, so 40% is <b>${Math.max(1, Math.round(n(doc.max) * 0.4))}</b> reps. The block starts at <b>3 sets of ${Math.max(1, Math.round(n(doc.max) * 0.4))}</b>.`;
+}
+function renderLinear() {
+  const p = plan(), box = $("block"); box.innerHTML = "";
+  startHint();
+  if (!p.ready) { box.innerHTML = `<p class="sub">Enter the max in step 1 (or tick "No reps yet"), and the block is written here.</p>`; $("tally").innerHTML = ""; return; }
+  const res = doc.res = doc.res || [];
+  let lastMarked = -1; res.forEach((v, i) => { if (v) lastMarked = i; });
+  for (let w = 0; w < WEEKS; w++) {
+    const wk = document.createElement("div"); wk.className = "wk";
+    wk.innerHTML = `<div class="wh">Week ${w + 1}</div>`;
+    for (let d = 0; d < PER_WEEK; d++) {
+      const s = p.out[w * PER_WEEK + d], row = document.createElement("div");
+      const future = s.i > lastMarked + 1;
+      row.className = "ses" + (s.r ? " done " + s.r : "") + (future ? " future" : "");
+      const e = s.kind === "reps" ? sum(s.sets) * eccSec() : sum(s.sets);
+      const et = s.kind === "reps" ? `× ${eccSec()} s down = ${e} s eccentric` : `${e} s eccentric (the lowering)`;
+      row.innerHTML = `<span class="d">${DAYS[d]}</span><span class="v">${setText(s)}${eccOn() ? `<span class="ecc${e > ECC_LIMIT ? " over" : ""}">${et}</span>` : ""}</span>`;
+      const g = document.createElement("div"); g.className = "mk";
+      const opts = s.kind === "zero" ? [["ok", "Achieved"], ["no", "Not yet"], ["rep", "First strict rep!"]] : [["ok", "Achieved"], ["no", "Not yet"]];
+      for (const [k, t] of opts) {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.className = k; b.classList.toggle("on", s.r === k);
+        b.disabled = future;
+        b.onclick = () => { res[s.i] = res[s.i] === k ? "" : k; for (let j = s.i + 1; j < res.length; j++) if (!res[s.i]) res[j] = ""; renderBlock(); changed(); };
+        g.appendChild(b);
+      }
+      row.appendChild(g); wk.appendChild(row);
+    }
+    box.appendChild(wk);
+  }
+  const r6 = document.createElement("div"); r6.className = "wk"; r6.innerHTML = `<div class="wh">Week 6</div><div class="ses"><span class="d">Session 1</span><span class="v">Retest: max reps with mastery (step 4)</span></div>`;
+  box.appendChild(r6);
+  // the tally
+  const done = res.filter(Boolean).length, last = p.out[p.out.length - 1];
+  let t = `<b>${done}</b> of ${WEEKS * PER_WEEK} sessions marked.`;
+  if (p.out[0].kind === "reps" && !doc.zero) t += ` If every session is achieved, the last one is <b>${last.sets.join("-")}</b> (${sum(last.sets)} reps, from ${sum(p.out[0].sets)}).`;
+  if (doc.zero) t += p.firstAt !== null
+    ? ` <b>First strict rep in session ${p.firstAt + 1}</b>, after <b>${p.tut} seconds</b> of holds and lowerings. Give that number back to the athlete.`
+    : ` So far: <b>${p.tut} seconds</b> of holds and lowerings towards the first strict rep.`;
+  $("tally").innerHTML = t;
+}
+function renderRetest() {
+  const h = $("retest-hint"), r = n(doc.retest), m = n(doc.max);
+  h.hidden = !r;
+  if (r) h.innerHTML = doc.zero || !m ? `Retest: <b>${r}</b> reps. The next block starts at 3 sets of <b>${Math.max(1, Math.round(r * 0.4))}</b>.`
+    : `From <b>${m}</b> to <b>${r}</b> reps${r > m ? `: <b>+${r - m}</b>` : ""}. The next block starts at 3 sets of <b>${Math.max(1, Math.round(r * 0.4))}</b> (40% of ${r}).`;
+  $("b-next").disabled = !r;
+  const hb = $("history"); hb.innerHTML = "";
+  if ((doc.history || []).length) {
+    hb.innerHTML = `<label class="f">Earlier blocks</label>` + doc.history.map((b, i) => `<div class="hist">Block ${i + 1}: ${b.move || "movement"}${b.who ? " · " + b.who : ""}: ${b.route === "ind" ? "individualised" : "linear"}, ${b.zero ? "no reps" : b.max + " reps"} → <b>${b.retest} reps</b></div>`).join("");
+  }
+}
+$("b-next").onclick = () => {
+  if (!n(doc.retest)) return;
+  if (!confirm("Start the next block? This block is kept under Earlier blocks, and the new one starts from the retest.")) return;
+  doc.history = doc.history || [];
+  doc.history.push({ route: doc.route, who: doc.who || "", move: doc.move || "", max: n(doc.max), zero: !!doc.zero, retest: n(doc.retest), res: doc.res || [], wk: doc.wk || [], phases: doc.phases || null });
+  doc.max = String(n(doc.retest)); doc.zero = false; doc.res = []; doc.wk = []; doc.retest = ""; doc.date = "";
+  render(); changed(); window.scrollTo(0, 0);
 };
+function render() {
+  for (const [id, key] of [["p-who", "who"], ["p-move", "move"], ["p-date", "date"], ["p-r1", "r1"], ["p-r2", "r2"]]) { const el = $(id); el.value = doc[key] || ""; el.oninput = () => { doc[key] = el.value; changed(); }; }
+  const mx = $("p-max"); mx.value = doc.max || ""; mx.disabled = !!doc.zero;
+  mx.oninput = () => { doc.max = mx.value; doc.res = []; renderBlock(); changed(); };
+  const z = $("p-zero"); z.checked = !!doc.zero;
+  z.onchange = () => { if ((doc.res || []).some(Boolean) && !confirm("This clears the sessions marked so far. Carry on?")) { z.checked = !z.checked; return; } doc.zero = z.checked; doc.res = []; mx.disabled = z.checked; renderBlock(); changed(); };
+  const rt = $("p-retest"); rt.value = doc.retest || ""; rt.oninput = () => { doc.retest = rt.value; renderRetest(); changed(); };
+  $("rules").innerHTML = RULES.map(([k, t]) => `<div class="rule"><b>${k}</b><span>${t.replace(/\{t\}/g, eccSec())}</span></div>`).join("");
+  $("tempo").innerHTML = [3, 2, 1, 4].map((x) => `<button type="button" data-t="${x}" class="${eccSec() === x ? "on" : ""}">${x}-${x}-${x}-${x}</button>`).join("");
+  $("tempo").querySelectorAll("button").forEach((b) => b.onclick = () => { doc.eccs = +b.dataset.t; render(); changed(); });
+  doc.checks = doc.checks || {};
+  $("checks").innerHTML = "";
+  for (const [k, t] of CHECKS) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!doc.checks[k]; c.onchange = () => { doc.checks[k] = c.checked; changed(); }; l.append(c, t); $("checks").appendChild(l); }
+  $("p-ecc").onchange = () => { doc.ecc = $("p-ecc").checked; renderBlock(); changed(); };
+  doc.route = doc.route || "linear";
+  $("routes").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", doc.route === b.dataset.r); b.onclick = () => { doc.route = b.dataset.r; render(); changed(); }; });
+  renderBlock(); renderRetest();
+}
+
 boot();
 </script>
 </body>
