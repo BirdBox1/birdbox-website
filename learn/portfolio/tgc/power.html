@@ -93,6 +93,20 @@
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chips button{font:inherit;font-size:13px;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
   .chips button:hover{border-color:var(--accent)}
+  details.meas{margin:12px 0 0;border:1px solid var(--line);background:var(--paper)}
+  details.meas summary{cursor:pointer;padding:10px 12px;font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  details.meas .mb{padding:0 12px 12px}
+  .mstage{position:relative;background:#000;margin:6px 0}
+  .mstage video{display:block;width:100%;max-height:60vh;object-fit:contain}
+  .mstage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+  .msteps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .msteps button{font:inherit;font-size:12px;font-weight:800;padding:8px 10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);cursor:pointer}
+  .msteps button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .msteps button.done{border-color:var(--good)}
+  .mctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+  .mctl button{font:inherit;font-size:12px;padding:6px 10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);cursor:pointer}
+  .mctl input{width:80px;padding:6px 8px;font-size:14px}
+  .mres{font-size:14px;line-height:1.6;margin-top:8px}
   @media(max-width:560px){.fx .op{width:100%;justify-content:center;font-size:20px}}
   @media print{
     body{background:#fff;color:#000} .bar,.noprint{display:none!important}
@@ -244,7 +258,7 @@ function calc(s) {
   const force = kg * G * m.f, perRep = force * dist, work = perRep * reps, power = t > 0 ? work / t : 0;
   return { m, kg, cm, reps, t, dist, force, perRep, work, power, own: s.dcm !== undefined && s.dcm !== "", ok: kg > 0 && dist > 0 && reps > 0 && t > 0 };
 }
-const mmss = (t) => Math.floor(t / 60) + ":" + String(Math.round(t % 60)).padStart(2, "0");
+const mmss = (t) => { const sec = Math.round((t % 60) * 100) / 100; return Math.floor(t / 60) + ":" + (sec < 10 ? "0" : "") + (Number.isInteger(sec) ? sec : sec.toFixed(2)); };
 
 let session = null, doc = null, timer = null;
 $("login-form").addEventListener("submit", async (e) => {
@@ -346,8 +360,8 @@ function outHtml(c) {
       <div class="l"><span>Force${c.m.f < 1 ? " (" + fmt(c.m.f * 100) + "% of body weight)" : ""}</span><span>${fmt(c.force)} N</span></div>
       <div class="l"><span>Distance per rep${c.own ? "" : " (rough guess)"}</span><span>${fmt(c.dist, 2)} m</span></div>
       <div class="l"><span>Work per rep</span><span>${fmt(c.perRep)} J</span></div>
-      <div class="l"><span>Total work, ${fmt(c.reps)} reps</span><span>${fmt(c.work)} J</span></div>
-      <div class="l"><span>Time</span><span>${mmss(c.t)} (${fmt(c.t)} s)</span></div>
+      <div class="l"><span>Total work, ${fmt(c.reps)} ${c.reps === 1 ? "rep" : "reps"}</span><span>${fmt(c.work)} J</span></div>
+      <div class="l"><span>Time</span><span>${mmss(c.t)} (${fmt(c.t, c.t % 1 ? 2 : 0)} s)</span></div>
       <div class="pw">${fmt(c.power)} <small>WATTS</small></div>` : `<span class="state">Fill in the distance (or a height for a rough guess), body mass, reps and time to see the power output.</span>`;
 }
 const guessPh = (c) => c.cm && c.m.d ? "Rough guess from height: " + fmt((c.cm * c.m.d)) + " cm" : "How far the hips rise from A to B";
@@ -363,7 +377,8 @@ function sideHtml(key, col) {
     <div class="g2"><div><label class="f">Body mass (kg)</label><input type="number" min="0" step="0.5" data-f="kg" value="${s.kg}"></div>
       <div><label class="f">Height (cm), only for a guess</label><input type="number" min="0" step="1" data-f="cm" value="${s.cm}"></div></div>
     <div class="g2"><div><label class="f">Reps</label><input type="number" min="0" step="1" data-f="reps" value="${s.reps}"></div>
-      <div><label class="f">Time (min : sec)</label><div class="tm"><input type="number" min="0" step="1" data-f="min" value="${s.min}" aria-label="Minutes"><span>:</span><input type="number" min="0" max="59" step="1" data-f="sec" value="${s.sec}" aria-label="Seconds"></div></div></div>
+      <div><label class="f">Time (min : sec)</label><div class="tm"><input type="number" min="0" step="1" data-f="min" value="${s.min}" aria-label="Minutes"><span>:</span><input type="number" min="0" max="59.99" step="0.01" data-f="sec" value="${s.sec}" aria-label="Seconds"></div></div></div>
+    <details class="meas noprint"><summary>Measure it from a video</summary><div class="mb" data-meas></div></details>
     <div class="out">${outHtml(c)}</div>`;
 }
 function update(key) {
@@ -376,6 +391,7 @@ function update(key) {
 }
 function renderSide(key, col) {
   const el = $("side-" + key); el.innerHTML = sideHtml(key, col);
+  measure(key, el.querySelector("[data-meas]"), col);
   el.querySelectorAll("[data-f]").forEach((inp) => {
     const f = inp.dataset.f;
     inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
@@ -415,6 +431,82 @@ function renderCalc() {
     const b = document.createElement("button"); b.type = "button"; b.textContent = p.t;
     b.onclick = () => { doc.a = { ...p.a }; doc.b = { ...p.b }; renderCalc(); changed(); };
     $("presets").appendChild(b);
+  }
+}
+
+
+// Measure from a video: the video stays on the learner's device and is never uploaded or saved; only the
+// distance and time it gives go into the calculator. Scale from something of known size in the same plane
+// as the athlete (a 45 cm bumper plate stood upright), then the hip at point A and the hip at point B.
+const MSTEPS = [["s1", "Scale: one edge"], ["s2", "Scale: other edge"], ["A", "Point A: hip"], ["B", "Point B: hip"]];
+function measure(key, box, col) {
+  const st = { pts: {}, times: {}, mode: null, known: 45 };
+  box.innerHTML = `<p class="dnote" style="margin-top:0">Film from the side with a 45 cm bumper plate stood upright in line with the athlete. The video stays on your device; it is not uploaded.</p>
+    <input type="file" accept="video/*" data-v>
+    <div class="mstage hidden"><video playsinline muted preload="auto"></video><canvas></canvas></div>
+    <div class="mctl hidden" data-c><button type="button" data-step="-1">◀ frame</button><button type="button" data-play>Play / pause</button><button type="button" data-step="1">frame ▶</button>
+      <span data-t></span><span style="margin-left:auto">Plate size (cm)</span><input type="number" min="1" step="0.5" value="45" data-k></div>
+    <div class="msteps hidden" data-s></div>
+    <p class="dnote" data-h></p>
+    <div class="mres" data-r></div>`;
+  const q = (sel) => box.querySelector(sel), vid = q("video"), cv = q("canvas"), ctx = cv.getContext("2d");
+  q("[data-v]").onchange = (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    vid.src = URL.createObjectURL(f); st.pts = {}; st.times = {}; st.mode = "s1";
+    ["[data-c]", "[data-s]"].forEach((x) => q(x).classList.remove("hidden")); q(".mstage").classList.remove("hidden");
+    vid.onloadedmetadata = () => { cv.width = vid.videoWidth; cv.height = vid.videoHeight; draw(); hint(); };
+  };
+  const fps = 30;
+  q("[data-c]").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.play !== undefined) { vid.paused ? vid.play() : vid.pause(); return; }
+    vid.pause(); vid.currentTime = Math.max(0, Math.min(vid.duration || 0, vid.currentTime + Number(b.dataset.step) / fps));
+  };
+  q("[data-k]").oninput = (e) => { st.known = n(e.target.value); result(); };
+  vid.ontimeupdate = () => { q("[data-t]").textContent = vid.currentTime.toFixed(2) + " s"; };
+  function steps() {
+    const box2 = q("[data-s]"); box2.innerHTML = "";
+    for (const [k, t] of MSTEPS) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.classList.toggle("on", st.mode === k); b.classList.toggle("done", !!st.pts[k]);
+      b.onclick = () => { st.mode = k; vid.pause(); steps(); hint(); }; box2.appendChild(b); }
+  }
+  function hint() {
+    steps();
+    q("[data-h]").textContent = { s1: "Click one edge of the plate.", s2: "Click the opposite edge of the plate, straight across it.",
+      A: "Find point A, where the athlete starts to push down on the bar to go up. Pause there and click the hip.",
+      B: "Find point B, the catch on the bar before any dip. Pause there and click the hip." }[st.mode] || "Done. Click any step to redo it.";
+  }
+  cv.onclick = (e) => {
+    if (!st.mode) return; const r = cv.getBoundingClientRect();
+    // the video is letterboxed inside the stage: map the click to video pixels
+    const sc = Math.min(r.width / cv.width, r.height / cv.height), ox = (r.width - cv.width * sc) / 2, oy = (r.height - cv.height * sc) / 2;
+    const x = (e.clientX - r.left - ox) / sc, y = (e.clientY - r.top - oy) / sc;
+    if (x < 0 || y < 0 || x > cv.width || y > cv.height) return;
+    vid.pause(); st.pts[st.mode] = [x, y]; if (st.mode === "A" || st.mode === "B") st.times[st.mode] = vid.currentTime;
+    const order = MSTEPS.map((m) => m[0]); st.mode = order.find((k) => !st.pts[k]) || null;
+    draw(); hint(); result();
+  };
+  function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height); const R = Math.max(6, cv.width / 140);
+    const dot = (p, c, lab) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p[0], p[1], R, 0, 7); ctx.fill(); ctx.font = `bold ${R * 2.4}px -apple-system,Arial`; ctx.fillText(lab, p[0] + R * 1.6, p[1] - R); };
+    const P = st.pts;
+    if (P.s1 && P.s2) { ctx.strokeStyle = "#F2B24C"; ctx.lineWidth = R / 2; ctx.beginPath(); ctx.moveTo(...P.s1); ctx.lineTo(...P.s2); ctx.stroke(); }
+    if (P.s1) dot(P.s1, "#F2B24C", ""); if (P.s2) dot(P.s2, "#F2B24C", "");
+    if (P.A && P.B) { ctx.setLineDash([R, R]); ctx.strokeStyle = "#fff"; ctx.lineWidth = R / 3; ctx.beginPath(); ctx.moveTo(P.A[0], P.A[1]); ctx.lineTo(P.A[0], P.B[1]); ctx.lineTo(P.B[0], P.B[1]); ctx.stroke(); ctx.setLineDash([]); }
+    if (P.A) dot(P.A, col, "A"); if (P.B) dot(P.B, col, "B");
+  }
+  function result() {
+    const P = st.pts, out = q("[data-r]");
+    if (!(P.s1 && P.s2 && P.A && P.B)) { out.innerHTML = ""; return; }
+    const pxPerCm = Math.hypot(P.s2[0] - P.s1[0], P.s2[1] - P.s1[1]) / (st.known || 45);
+    const rise = (P.A[1] - P.B[1]) / pxPerCm, t = Math.abs(st.times.B - st.times.A);
+    if (rise <= 0) { out.innerHTML = `<span style="color:var(--bad)">Point B is not higher than point A. Check the two hip points.</span>`; return; }
+    out.innerHTML = `Hips rise <b>${fmt(rise)} cm</b> from A to B, in <b>${t.toFixed(2)} s</b>.
+      <button class="btn small" type="button" data-use style="margin-left:8px">Use these for one rep</button>`;
+    out.querySelector("[data-use]").onclick = () => {
+      Object.assign(doc[key], { dcm: String(Math.round(rise)), reps: "1", min: "0", sec: t.toFixed(2) });
+      for (const f of ["dcm", "reps", "min", "sec"]) { const i = $("side-" + key).querySelector(`[data-f="${f}"]`); if (i) i.value = doc[key][f]; }
+      update(key); changed();
+    };
   }
 }
 
