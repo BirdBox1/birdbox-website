@@ -159,8 +159,8 @@
       <h2>2. Who has the greater power output?</h2>
       <p class="sub">Two athletes do the same workout: 50 strict pull-ups for time, chin over the bar from a full hang. Both were filmed from the side, and the distance their hips rise on each rep was measured from the video.</p>
       <div class="pz">
-        <div class="a"><h3>Athlete A</h3><p>171 cm tall, 79 kg</p><p>Hips rise <b>56 cm</b> per rep</p><p>Finishes in <b>3:00</b></p></div>
-        <div class="a"><h3>Athlete B</h3><p>190 cm tall, 90 kg</p><p>Hips rise <b>63 cm</b> per rep</p><p>Finishes in <b>3:20</b></p></div>
+        <div class="a"><h3>Athlete A</h3><p>171 cm tall, 79 kg</p><p>Hips rise <b>56 cm</b> per rep</p><p>Finishes in <b>0:59</b></p></div>
+        <div class="a"><h3>Athlete B</h3><p>190 cm tall, 90 kg</p><p>Hips rise <b>63 cm</b> per rep</p><p>Finishes in <b>1:22</b></p></div>
       </div>
       <label class="f">Who has the greater power output?</label>
       <div class="pick" id="pick"><button type="button" data-v="A">Athlete A</button><button type="button" data-v="B">Athlete B</button><button type="button" data-v="same">The same</button></div>
@@ -228,7 +228,7 @@ const MOVES = [
 ];
 const mv = (k) => MOVES.find((m) => m.k === k) || MOVES[0];
 const PRESETS = [
-  { t: "The pull-up puzzle", a: { m: "pullup", kg: 79, cm: 171, dcm: 56, reps: 50, min: 3, sec: 0 }, b: { m: "pullup", kg: 90, cm: 190, dcm: 63, reps: 50, min: 3, sec: 20 } },
+  { t: "The pull-up puzzle", a: { m: "pullup", kg: 79, cm: 171, dcm: 56, reps: 50, min: 0, sec: 59 }, b: { m: "pullup", kg: 90, cm: 190, dcm: 63, reps: 50, min: 1, sec: 22 } },
   { t: "Bar muscle-up or glide kip", a: { m: "bmu", kg: 80, cm: 180, reps: 10, min: 1, sec: 40 }, b: { m: "glide", kg: 80, cm: 180, reps: 10, min: 1, sec: 0 } },
 ];
 const BLANK = { m: "pullup", kg: "", cm: "", reps: "", min: "", sec: "" };
@@ -310,7 +310,15 @@ function renderPuzzle() {
   if (!doc.revealed) return;
   const a = calc(PRESETS[0].a), b = calc(PRESETS[0].b);
   const row = (k, x, y) => `<tr><td>${k}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`;
-  const right = doc.pick === "B";
+  // the answer is worked out from the numbers, so it stays right if they change
+  const win = Math.abs(a.power - b.power) < 0.5 ? "same" : a.power > b.power ? "A" : "B";
+  const right = doc.pick === win;
+  const W_ = win === "A" ? a : b, L_ = win === "A" ? b : a, wn = win, ln = win === "A" ? "B" : "A";
+  const answer = win === "same" ? "<b>They have the same power output.</b>"
+    : `<b>Athlete ${wn} has the greater power output</b>: ${fmt(W_.power)} W against ${fmt(L_.power)} W, about ${fmt((W_.power / L_.power - 1) * 100)}% more. ` +
+      (W_.work < L_.work ? `Athlete ${ln} does about ${fmt((L_.work / W_.work - 1) * 100)}% more work, lifting ${L_.kg > W_.kg ? "more body weight " : ""}a longer distance on every rep, but ${wn} does their work ${fmt(L_.t - W_.t)} seconds faster.`
+        : `Athlete ${wn} does more work${W_.t > L_.t ? ", even though they finished " + fmt(W_.t - L_.t) + " seconds slower" : ""}.`) +
+      " The clock and the body weight alone do not tell you the answer: you need force, distance and time together.";
   $("work").innerHTML = `<table><tr><th></th><th class="n">Athlete A</th><th class="n">Athlete B</th></tr>
     ${row("Force: body mass × 9.81", fmt(a.force) + " N", fmt(b.force) + " N")}
     ${row("Distance per rep: measured from the video", fmt(a.dist, 2) + " m", fmt(b.dist, 2) + " m")}
@@ -318,7 +326,7 @@ function renderPuzzle() {
     ${row("Work for 50 reps", fmt(a.work) + " J", fmt(b.work) + " J")}
     ${row("Time", a.t + " s", b.t + " s")}
     <tr class="res"><td>Power output: work ÷ time</td><td class="n">${fmt(a.power)} W</td><td class="n">${fmt(b.power)} W</td></tr></table>
-    <p class="hint ${right ? "" : "amber"}">${right ? "Yes: " : doc.pick ? "Not quite: " : ""}<b>Athlete B has the greater power output</b>, even though they finished 20 seconds slower. B lifts more body weight a longer distance on every rep, so B does about ${fmt((b.work / a.work - 1) * 100)}% more work. The clock alone does not tell you who worked hardest.</p>
+    <p class="hint ${right ? "" : "amber"}">${right ? "Yes: " : doc.pick ? "Not quite: " : ""}${answer}</p>
     <p class="hint amber">This is why we measure the distance rather than guess it from height. Arm length sets how far the body travels on a pull-up, so a tall athlete with short arms can travel less than a shorter athlete with long arms.</p>`;
 }
 
