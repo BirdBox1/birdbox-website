@@ -234,7 +234,6 @@ const MOVES = [
 const mv = (k) => MOVES.find((m) => m.k === k) || MOVES[0];
 const PRESETS = [
   { t: "The pull-up puzzle", a: { m: "pullup", kg: 79, cm: 171, dcm: 56, reps: 50, min: 0, sec: 59 }, b: { m: "pullup", kg: 90, cm: 190, dcm: 63, reps: 50, min: 1, sec: 22 } },
-  { t: "Bar muscle-up or glide kip", a: { m: "bmu", kg: 80, cm: 180, reps: 10, min: 1, sec: 40 }, b: { m: "glide", kg: 80, cm: 180, reps: 10, min: 1, sec: 0 } },
 ];
 const BLANK = { m: "pullup", kg: "", cm: "", reps: "", min: "", sec: "" };
 
@@ -408,12 +407,12 @@ function renderVerdict() {
     `<p class="hint">${same ? "The same power output." : `<b>${hi[0]}</b> has the greater power output, by about ${fmt(diff)}%: ${why}.`}</p>`;
 }
 function renderCalc() {
-  // start on the bar muscle-up and glide kip example: the pull-up puzzle only appears here once it is answered
-  doc.a = doc.a || { ...PRESETS[1].a }; doc.b = doc.b || { ...PRESETS[1].b };
+  // start blank: the pull-up puzzle only appears here once it is answered
+  doc.a = doc.a || { ...BLANK }; doc.b = doc.b || { ...BLANK };
   $("cmp").innerHTML = `<div class="side" id="side-a"></div><div class="side" id="side-b"></div>`;
   renderSide("a", "#E0555A"); renderSide("b", "#6AA9F0"); renderVerdict();
   $("presets").innerHTML = "";
-  for (const p of [...(doc.revealed ? PRESETS : PRESETS.slice(1)), { t: "Start blank", a: BLANK, b: BLANK }]) {
+  for (const p of [...(doc.revealed ? PRESETS : []), { t: "Clear both sides", a: BLANK, b: BLANK }]) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = p.t;
     b.onclick = () => { doc.a = { ...p.a }; doc.b = { ...p.b }; renderCalc(); changed(); };
     $("presets").appendChild(b);
