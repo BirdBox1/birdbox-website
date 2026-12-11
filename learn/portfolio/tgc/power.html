@@ -469,6 +469,7 @@ function measure(key, box, col) {
     <div class="mctl hidden" data-c><button type="button" data-step="-1">◀ frame</button><button type="button" data-play>Play / pause</button><button type="button" data-step="1">frame ▶</button>
       <span data-t></span></div>
     <div class="mctl hidden" data-kk style="margin-top:6px"><span>The athlete’s arm, shoulder to knuckles, measured with a tape with the arm straight</span><input type="number" min="1" step="0.5" value="" placeholder="cm" data-k aria-label="Arm length in cm"><span>cm</span></div>
+    <div class="mctl hidden" data-kh style="margin-top:6px"><span>Don’t know it? Type the athlete’s height and the arm is estimated (about 39% of height, less exact)</span><input type="number" min="1" step="1" value="" placeholder="cm" data-kht aria-label="Height in cm"><span>cm</span></div>
     <div class="msteps hidden" data-s></div>
     <p class="dnote" data-h></p>
     <div class="mres" data-r></div>`;
@@ -480,7 +481,7 @@ function measure(key, box, col) {
     paused: () => !yt || yt.getPlayerState() !== 1, dur: () => (yt && yt.getDuration ? yt.getDuration() : 0) };
   function start() {
     st.pts = {}; st.times = {}; st.mode = "A";
-    ["[data-c]", "[data-s]", "[data-sc]", "[data-kk]"].forEach((x) => q(x).classList.remove("hidden")); stage.classList.remove("hidden");
+    ["[data-c]", "[data-s]", "[data-sc]", "[data-kk]", "[data-kh]"].forEach((x) => q(x).classList.remove("hidden")); stage.classList.remove("hidden");
   }
   q("[data-v]").onchange = (e) => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
@@ -508,7 +509,10 @@ function measure(key, box, col) {
     if (b.dataset.play !== undefined) { M.paused() ? M.play() : M.pause(); return; }
     M.pause(); M.seek(Math.max(0, Math.min(M.dur(), M.time() + Number(b.dataset.step) / fps))); setTimeout(clock, 150);
   };
-  q("[data-k]").oninput = (e) => { st.known = n(e.target.value); result(); };
+  // the ruler: the arm measured with a tape, or estimated from height (shoulder to knuckles is about 39% of height)
+  const ARM = 0.39;
+  q("[data-k]").oninput = (e) => { st.known = n(e.target.value); st.est = false; q("[data-kht]").value = ""; result(); };
+  q("[data-kht]").oninput = (e) => { const h = n(e.target.value); st.known = h ? Math.round(h * ARM) : 0; st.est = !!h; q("[data-k]").value = h ? st.known : ""; result(); };
   const ms = (t) => Math.round(t * 1000).toLocaleString("en-GB") + " ms";
   // the clock shows the video time and, once point A is set, the time since A
   const sc = q("[data-sc]"); let scrubbing = false;
@@ -559,11 +563,11 @@ function measure(key, box, col) {
   function result() {
     const P = st.pts, out = q("[data-r]");
     if (!(P.s1 && P.s2 && P.A && P.B)) { out.innerHTML = ""; return; }
-    if (!st.known) { out.innerHTML = `<span style="color:var(--amber)">Type the athlete’s arm length, shoulder to knuckles, to get the distance.</span>`; return; }
+    if (!st.known) { out.innerHTML = `<span style="color:var(--amber)">Type the athlete’s arm length, shoulder to knuckles, or their height, to get the distance.</span>`; return; }
     const pxPerCm = Math.hypot(P.s2[0] - P.s1[0], P.s2[1] - P.s1[1]) / st.known;
     const rise = (P.A[1] - P.B[1]) / pxPerCm, t = Math.abs(st.times.B - st.times.A);
     if (rise <= 0) { out.innerHTML = `<span style="color:var(--bad)">Point B is not higher than point A. Check the two head points.</span>`; return; }
-    out.innerHTML = `The head rises <b>${fmt(rise)} cm</b> from A to B, in <b>${ms(t)}</b> (${t.toFixed(3)} s).
+    out.innerHTML = `The head rises <b>${fmt(rise)} cm</b> from A to B, in <b>${ms(t)}</b> (${t.toFixed(3)} s).${st.est ? " <i>The distance is estimated from height: measure the arm for a closer answer.</i>" : ""}
       <button class="btn ghost small" type="button" data-ab style="margin-left:8px">▶ Play A to B</button>
       <button class="btn small" type="button" data-use style="margin-left:4px">Use these for one rep</button>
       <p class="dnote">Then type the athlete’s body mass above, and the power for this rep appears.</p>`;
