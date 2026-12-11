@@ -70,6 +70,15 @@
   .checks label{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45;border:1px solid var(--line);padding:10px 12px;background:var(--paper);cursor:pointer}
   .checks input{accent-color:var(--accent);margin-top:3px}
   .hist{font-size:14px;color:var(--muted);padding:4px 0}
+  .eccs{color:var(--muted);font-size:14px}
+  .eccs input{width:56px;padding:5px 7px;font-size:14px;margin:0 2px}
+  .ecc{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:8px}
+  .ecc.over{color:var(--bad)}
+  table.tr{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  table.tr th,table.tr td{border-top:1px solid var(--line);padding:7px 6px;text-align:right}
+  table.tr th:first-child,table.tr td:first-child{text-align:left}
+  table.tr th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  table.tr td.over{color:var(--bad);font-weight:800}
   .routes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .routes button{font:inherit;text-align:left;background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:14px 16px;cursor:pointer}
   .routes button b{display:block;font-size:15px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
@@ -159,8 +168,11 @@
       <p class="sub" id="block-sub"></p>
       <div class="rules" id="rules"></div>
       <p class="sub" style="margin-top:14px" id="mark-sub"></p>
+      <label class="chk noprint"><input type="checkbox" id="p-ecc"> Track eccentric loading <span class="eccs" id="ecc-set">· lowering <input type="number" min="1" max="10" step="1" id="p-eccs" value="3"> s a rep, limit 125 s a session</span></label>
       <div id="block"></div>
       <div class="tally" id="tally"></div>
+      <label class="f">Tracking: one movement, week by week</label>
+      <div id="track"></div>
     </div>
 
     <div class="panel">
@@ -327,12 +339,46 @@ function renderInd() {
   }).join("");
   box.innerHTML = `<table class="ph"><tr><th>Change</th><th>Intensity</th><th>Sets</th><th>Sessions a week</th><th>Each session</th><th>Done</th></tr>${rows}
     <tr><td><span class="ch">Retest</span><small>Week 9</small></td><td colspan="5">Max reps with mastery (step 4)</td></tr></table>`;
-  box.querySelectorAll("input[data-i]").forEach((inp) => inp.addEventListener("change", () => { doc.phases[+inp.dataset.i][inp.dataset.k] = inp.value; changed(); renderInd(); }));
+  box.querySelectorAll("input[data-i]").forEach((inp) => inp.addEventListener("change", () => { doc.phases[+inp.dataset.i][inp.dataset.k] = inp.value; changed(); renderInd(); renderTrack(); }));
   box.querySelectorAll("button[data-w]").forEach((b) => b.onclick = () => { const w = +b.dataset.w; doc.wk[w] = !doc.wk[w]; changed(); renderInd(); });
   const vols = PHASES.map((P, i) => { const ph = doc.phases[i]; return Math.max(1, Math.round(m * n(ph.pct) / 100)) * n(ph.sets) * n(ph.freq); });
   const done = doc.wk.filter(Boolean).length;
   $("tally").innerHTML = `<b>${done}</b> of 8 weeks done. Weekly volume: ${vols.map((v, i) => `${v}`).join(" → ")} reps. One variable changes at a time, so you can see what the athlete responds to.`;
 }
+// Tracking (Nathan, 11 Dec): frequency, intensity, volume and movement exposure, week by week, for the one
+// movement in the block; eccentric loading can be switched on (lowering seconds × reps, against the 125 s limit).
+const ECC_LIMIT = 125;
+const eccOn = () => !!doc.ecc, eccSec = () => Math.max(1, n(doc.eccs) || 3);
+function weeksLinear() {
+  const p = plan(), m = n(doc.max), out = [];
+  for (let w = 0; w < WEEKS; w++) {
+    const ses = p.out.slice(w * PER_WEEK, w * PER_WEEK + PER_WEEK);
+    let vol = 0, ecc = 0, pct = [], zero = 0;
+    for (const s of ses) {
+      if (s.kind === "reps") { vol += sum(s.sets); ecc = Math.max(ecc, sum(s.sets) * eccSec()); if (m) pct.push(Math.round(Math.max(...s.sets) / m * 100)); }
+      else { zero += s.sets.length; ecc = Math.max(ecc, sum(s.sets)); }
+    }
+    out.push({ w: w + 1, freq: ses.length, pct: pct.length ? Math.min(...pct) + (Math.max(...pct) > Math.min(...pct) ? "–" + Math.max(...pct) : "") + "%" : (zero ? "No reps yet" : "–"),
+      vol: vol ? vol + " reps" : zero + " jump-lowerings", ecc });
+  }
+  return out;
+}
+function weeksInd() {
+  const m = n(doc.max), out = [];
+  PHASES.forEach((P, i) => { const ph = doc.phases[i], reps = Math.max(1, Math.round(m * n(ph.pct) / 100));
+    for (const w of P.weeks) out.push({ w, freq: n(ph.freq), pct: n(ph.pct) + "%", vol: reps * n(ph.sets) * n(ph.freq) + " reps", ecc: reps * n(ph.sets) * eccSec() }); });
+  return out;
+}
+function renderTrack() {
+  const box = $("track"), ind = doc.route === "ind";
+  $("p-ecc").checked = eccOn(); $("p-eccs").value = doc.eccs || 3; $("ecc-set").style.display = eccOn() ? "" : "none";
+  if ((ind && (doc.zero || !n(doc.max))) || (!ind && !doc.zero && !n(doc.max))) { box.innerHTML = `<p class="sub">The tracking appears once the block is written.</p>`; return; }
+  const rows = ind ? weeksInd() : weeksLinear(), move = doc.move || "the movement";
+  box.innerHTML = `<table class="tr"><tr><th>Week</th><th>Frequency</th><th>Intensity</th><th>Volume</th>${eccOn() ? "<th>Eccentric, most in a session</th>" : ""}</tr>` +
+    rows.map((r) => `<tr><td>${r.w}</td><td>${r.freq} sessions</td><td>${r.pct}</td><td>${r.vol}</td>${eccOn() ? `<td class="${r.ecc > ECC_LIMIT ? "over" : ""}">${r.ecc} s${r.ecc > ECC_LIMIT ? " · over 125 s" : ""}</td>` : ""}</tr>`).join("") +
+    `</table><p class="dnote">Movement exposure: ${esc(move)}, ${rows.reduce((a, r) => a + r.freq, 0)} sessions over ${rows.length} weeks. Intensity is the % of the athlete's max.${eccOn() ? " Eccentric: reps × " + eccSec() + " s lowering; " + ECC_LIMIT + " s in a session is the top end for a GPP member with no underlying issues or risk factors." : ""}</p>`;
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function renderBlock() {
   const ind = doc.route === "ind";
   $("block-sub").textContent = ind ? "Two weeks at each step, changing one variable at a time from the athlete's own max. Set the numbers for your athlete. Before the main element of the session (gymnastics first)."
@@ -340,8 +386,8 @@ function renderBlock() {
   $("mark-sub").innerHTML = ind ? "Tick each week when it is done. Change the intensity, sets or sessions to suit your athlete; keep the tempo and the rest."
     : "After each session, mark it. <b>Achieved</b>: the next session adds one rep to the front (5-4-4, then 5-5-4, then 5-5-5). <b>Not yet</b>: repeat the same session next time.";
   $("retest-label").textContent = (ind ? "Week 9" : "Week 6") + " retest: max reps with mastery";
-  if (ind) { startHint(); return renderInd(); }
-  return renderLinear();
+  if (ind) { startHint(); renderInd(); } else renderLinear();
+  renderTrack();
 }
 function startHint() {
   $("start-hint").hidden = !(doc.zero || n(doc.max) > 0);
@@ -361,7 +407,8 @@ function renderLinear() {
       const s = p.out[w * PER_WEEK + d], row = document.createElement("div");
       const future = s.i > lastMarked + 1;
       row.className = "ses" + (s.r ? " done " + s.r : "") + (future ? " future" : "");
-      row.innerHTML = `<span class="d">${DAYS[d]}</span><span class="v">${setText(s)}</span>`;
+      const e = s.kind === "reps" ? sum(s.sets) * eccSec() : sum(s.sets);
+      row.innerHTML = `<span class="d">${DAYS[d]}</span><span class="v">${setText(s)}${eccOn() ? `<span class="ecc${e > ECC_LIMIT ? " over" : ""}">${e} s eccentric</span>` : ""}</span>`;
       const g = document.createElement("div"); g.className = "mk";
       const opts = s.kind === "zero" ? [["ok", "Achieved"], ["no", "Not yet"], ["rep", "First strict rep!"]] : [["ok", "Achieved"], ["no", "Not yet"]];
       for (const [k, t] of opts) {
@@ -415,6 +462,8 @@ function render() {
   doc.checks = doc.checks || {};
   $("checks").innerHTML = "";
   for (const [k, t] of CHECKS) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!doc.checks[k]; c.onchange = () => { doc.checks[k] = c.checked; changed(); }; l.append(c, t); $("checks").appendChild(l); }
+  $("p-ecc").onchange = () => { doc.ecc = $("p-ecc").checked; renderBlock(); changed(); };
+  $("p-eccs").oninput = () => { doc.eccs = $("p-eccs").value; renderBlock(); changed(); };
   doc.route = doc.route || "linear";
   $("routes").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", doc.route === b.dataset.r); b.onclick = () => { doc.route = b.dataset.r; render(); changed(); }; });
   renderBlock(); renderRetest();
