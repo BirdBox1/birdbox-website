@@ -331,6 +331,22 @@ function renderPuzzle() {
 }
 
 // 3: the calculator, two sides
+// The inputs are drawn once per side and never redrawn while typing (redrawing moved the cursor);
+// only the notes and the results under them update.
+function dnoteHtml(c) {
+  return c.own ? `Measured distance. <button type="button" data-clear="1">Clear it and use a rough guess from height</button>`
+    : c.cm ? `No measurement yet: using a rough guess of ${fmt(c.m.d * 100)}% of height. Measure it for a real answer.` : `Film from the side and measure how far the hips rise.`;
+}
+function outHtml(c) {
+  return c.ok ? `
+      <div class="l"><span>Force${c.m.f < 1 ? " (" + fmt(c.m.f * 100) + "% of body weight)" : ""}</span><span>${fmt(c.force)} N</span></div>
+      <div class="l"><span>Distance per rep${c.own ? "" : " (rough guess)"}</span><span>${fmt(c.dist, 2)} m</span></div>
+      <div class="l"><span>Work per rep</span><span>${fmt(c.perRep)} J</span></div>
+      <div class="l"><span>Total work, ${fmt(c.reps)} reps</span><span>${fmt(c.work)} J</span></div>
+      <div class="l"><span>Time</span><span>${mmss(c.t)} (${fmt(c.t)} s)</span></div>
+      <div class="pw">${fmt(c.power)} <small>WATTS</small></div>` : `<span class="state">Fill in the distance (or a height for a rough guess), body mass, reps and time to see the power output.</span>`;
+}
+const guessPh = (c) => c.cm ? "Rough guess from height: " + fmt((c.cm * c.m.d)) + " cm" : "How far the hips rise from A to B";
 function sideHtml(key, col) {
   const s = doc[key], c = calc(s);
   const opts = MOVES.map((m) => `<option value="${m.k}"${m.k === s.m ? " selected" : ""}>${m.name}</option>`).join("");
@@ -338,19 +354,21 @@ function sideHtml(key, col) {
     <label class="f">Movement</label><select data-f="m">${opts}</select>
     <p class="dnote" style="margin-top:4px">Point A to point B: ${c.m.ab}.</p>
     <label class="f">Distance per rep (cm), measured from the video</label>
-    <input type="number" min="0" step="1" data-f="dcm" value="${c.own ? s.dcm : ""}" placeholder="${c.cm ? "Rough guess from height: " + fmt(c.dist * 100) + " cm" : "How far the hips rise from A to B"}">
-    <p class="dnote">${c.own ? `Measured distance. <button type="button" data-clear="1">Clear it and use a rough guess from height</button>` : c.cm ? `No measurement yet: using a rough guess of ${fmt(c.m.d * 100)}% of height. Measure it for a real answer.` : `Film from the side and measure how far the hips rise.`}</p>
+    <input type="number" min="0" step="1" data-f="dcm" value="${c.own ? s.dcm : ""}" placeholder="${guessPh(c)}">
+    <p class="dnote" data-n="d">${dnoteHtml(c)}</p>
     <div class="g2"><div><label class="f">Body mass (kg)</label><input type="number" min="0" step="0.5" data-f="kg" value="${s.kg}"></div>
       <div><label class="f">Height (cm), only for a guess</label><input type="number" min="0" step="1" data-f="cm" value="${s.cm}"></div></div>
     <div class="g2"><div><label class="f">Reps</label><input type="number" min="0" step="1" data-f="reps" value="${s.reps}"></div>
       <div><label class="f">Time (min : sec)</label><div class="tm"><input type="number" min="0" step="1" data-f="min" value="${s.min}" aria-label="Minutes"><span>:</span><input type="number" min="0" max="59" step="1" data-f="sec" value="${s.sec}" aria-label="Seconds"></div></div></div>
-    <div class="out">${c.ok ? `
-      <div class="l"><span>Force${c.m.f < 1 ? " (" + fmt(c.m.f * 100) + "% of body weight)" : ""}</span><span>${fmt(c.force)} N</span></div>
-      <div class="l"><span>Distance per rep${c.own ? "" : " (rough guess)"}</span><span>${fmt(c.dist, 2)} m</span></div>
-      <div class="l"><span>Work per rep</span><span>${fmt(c.perRep)} J</span></div>
-      <div class="l"><span>Total work, ${fmt(c.reps)} reps</span><span>${fmt(c.work)} J</span></div>
-      <div class="l"><span>Time</span><span>${mmss(c.t)} (${fmt(c.t)} s)</span></div>
-      <div class="pw">${fmt(c.power)} <small>WATTS</small></div>` : `<span class="state">Fill in the distance (or a height for a rough guess), body mass, reps and time to see the power output.</span>`}</div>`;
+    <div class="out">${outHtml(c)}</div>`;
+}
+function update(key) {
+  const el = $("side-" + key), c = calc(doc[key]);
+  el.querySelector(".out").innerHTML = outHtml(c);
+  el.querySelector('[data-n="d"]').innerHTML = dnoteHtml(c);
+  el.querySelector('[data-f="dcm"]').placeholder = guessPh(c);
+  const clr = el.querySelector("[data-clear]"); if (clr) clr.onclick = () => { delete doc[key].dcm; el.querySelector('[data-f="dcm"]').value = ""; update(key); renderVerdict(); changed(); };
+  renderVerdict();
 }
 function renderSide(key, col) {
   const el = $("side-" + key); el.innerHTML = sideHtml(key, col);
@@ -358,21 +376,11 @@ function renderSide(key, col) {
     const f = inp.dataset.f;
     inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
       doc[key][f] = inp.value;
-      if (f === "m") { delete doc[key].dcm; }
       changed();
-      // keep focus while typing: only redraw the parts that change
-      if (f === "m") renderSide(key, col); else refresh(key, col, inp);
-      renderVerdict();
+      if (f === "m") { delete doc[key].dcm; renderSide(key, col); renderVerdict(); } else update(key);
     });
   });
-  const clr = el.querySelector("[data-clear]"); if (clr) clr.onclick = () => { delete doc[key].dcm; renderSide(key, col); renderVerdict(); changed(); };
-}
-function refresh(key, col, active) {
-  // redraw the side but put the cursor back where it was
-  const f = active.dataset.f, pos = active.selectionStart;
-  renderSide(key, col);
-  const again = $("side-" + key).querySelector(`[data-f="${f}"]`);
-  if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) { /* number inputs */ } }
+  update(key);
 }
 function renderVerdict() {
   const a = calc(doc.a), b = calc(doc.b), v = $("verdict");
