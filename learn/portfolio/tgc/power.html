@@ -59,6 +59,7 @@
   .pz .a p{margin:2px 0;font-size:15px}
   .pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
   .pick button{font:inherit;font-size:13px;font-weight:800;letter-spacing:.06em;padding:10px 16px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer;text-transform:uppercase}
+  .pick button:disabled{cursor:default;opacity:.55}.pick button.on:disabled{opacity:1}
   .pick button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .work{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
   .work table{width:100%;border-collapse:collapse;font-size:14.5px}
@@ -165,7 +166,8 @@
       <div class="pick" id="pick"><button type="button" data-v="A">Athlete A</button><button type="button" data-v="B">Athlete B</button><button type="button" data-v="same">The same</button></div>
       <label class="f" for="p-why">Why do you think so?</label>
       <textarea id="p-why" placeholder="e.g. A finished faster, so A must have more power."></textarea>
-      <button class="btn ghost small noprint" id="b-reveal" type="button" style="margin-top:10px">Show the working</button>
+      <button class="btn small noprint" id="b-reveal" type="button" style="margin-top:10px">Lock in my answer</button>
+      <p class="msg err" id="pz-msg"></p>
       <div class="work hidden" id="work"></div>
     </div>
 
@@ -292,11 +294,17 @@ async function boot() {
 
 // 2: the puzzle
 function renderPuzzle() {
+  // the answer stays hidden until they lock in a choice and say why; then both are locked
   $("pick").querySelectorAll("button").forEach((b) => {
-    b.classList.toggle("on", doc.pick === b.dataset.v);
-    b.onclick = () => { doc.pick = doc.pick === b.dataset.v ? "" : b.dataset.v; renderPuzzle(); changed(); };
+    b.classList.toggle("on", doc.pick === b.dataset.v); b.disabled = !!doc.revealed;
+    b.onclick = () => { if (doc.revealed) return; doc.pick = doc.pick === b.dataset.v ? "" : b.dataset.v; $("pz-msg").textContent = ""; renderPuzzle(); changed(); };
   });
-  $("b-reveal").onclick = () => { doc.revealed = true; renderPuzzle(); changed(); };
+  $("p-why").readOnly = !!doc.revealed;
+  $("b-reveal").onclick = () => {
+    if (!doc.pick) { $("pz-msg").textContent = "Choose who you think has the greater power output first."; return; }
+    if (!(doc.why || "").trim()) { $("pz-msg").textContent = "Write why you think so first, then lock in your answer."; $("p-why").focus(); return; }
+    $("pz-msg").textContent = ""; doc.revealed = true; renderPuzzle(); renderCalc(); changed();
+  };
   $("work").classList.toggle("hidden", !doc.revealed);
   $("b-reveal").classList.toggle("hidden", !!doc.revealed);
   if (!doc.revealed) return;
@@ -377,11 +385,12 @@ function renderVerdict() {
     `<p class="hint">${same ? "The same power output." : `<b>${hi[0]}</b> has the greater power output, by about ${fmt(diff)}%: ${why}.`}</p>`;
 }
 function renderCalc() {
-  doc.a = doc.a || { ...PRESETS[0].a }; doc.b = doc.b || { ...PRESETS[0].b };
+  // start on the bar muscle-up and glide kip example: the pull-up puzzle only appears here once it is answered
+  doc.a = doc.a || { ...PRESETS[1].a }; doc.b = doc.b || { ...PRESETS[1].b };
   $("cmp").innerHTML = `<div class="side" id="side-a"></div><div class="side" id="side-b"></div>`;
   renderSide("a", "#E0555A"); renderSide("b", "#6AA9F0"); renderVerdict();
   $("presets").innerHTML = "";
-  for (const p of [...PRESETS, { t: "Start blank", a: BLANK, b: BLANK }]) {
+  for (const p of [...(doc.revealed ? PRESETS : PRESETS.slice(1)), { t: "Start blank", a: BLANK, b: BLANK }]) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = p.t;
     b.onclick = () => { doc.a = { ...p.a }; doc.b = { ...p.b }; renderCalc(); changed(); };
     $("presets").appendChild(b);
