@@ -4,7 +4,7 @@
 <script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>My 6-week gymnastics block — BirdBox Learn</title>
+<title>My gymnastics block — BirdBox Learn</title>
 <meta name="robots" content="noindex, nofollow">
 <style>
   :root { --paper:#14100F; --panel:#1C1719; --panel2:#2B2628; --ink:#F2EFEF; --muted:#B7B1B3;
@@ -46,6 +46,7 @@
   label.chk{display:flex;gap:8px;align-items:center;margin:14px 0 0;font-size:15px;cursor:pointer}
   label.chk input{accent-color:var(--accent);width:18px;height:18px}
   .hint{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14.5px;line-height:1.5}
+  .hint.amber{border-left-color:var(--amber)}
   .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
   .rule{background:var(--panel2);border:1px solid var(--line);padding:12px 14px;font-size:14px;line-height:1.5}
   .rule b{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
@@ -69,6 +70,23 @@
   .checks label{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45;border:1px solid var(--line);padding:10px 12px;background:var(--paper);cursor:pointer}
   .checks input{accent-color:var(--accent);margin-top:3px}
   .hist{font-size:14px;color:var(--muted);padding:4px 0}
+  .routes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .routes button{font:inherit;text-align:left;background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:14px 16px;cursor:pointer}
+  .routes button b{display:block;font-size:15px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+  .routes button span{display:block;font-size:14px;color:var(--muted);line-height:1.5}
+  .routes button.on{border-color:var(--accent);background:#2a1517}
+  .routes button.on b{color:var(--accent)}
+  table.ph{width:100%;border-collapse:collapse;font-size:14.5px}
+  table.ph th,table.ph td{border-top:1px solid var(--line);padding:9px 6px;text-align:left;vertical-align:middle}
+  table.ph th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  table.ph td.big{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+  table.ph td small{display:block;color:var(--muted);font-size:12.5px;font-weight:600}
+  table.ph input{width:64px;padding:7px 8px;font-size:15px}
+  table.ph .ch{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  .wkd{display:flex;gap:4px;flex-wrap:wrap}
+  .wkd button{font:inherit;font-size:12px;font-weight:700;padding:6px 9px;background:var(--paper);color:var(--muted);border:1px solid var(--line);cursor:pointer}
+  .wkd button.on{background:#173322;border-color:var(--good);color:var(--good)}
+  @media(max-width:700px){.routes{grid-template-columns:1fr}table.ph{font-size:13px}table.ph input{width:52px}}
   @media(max-width:560px){.ses{grid-template-columns:1fr;gap:4px}.mk{justify-content:flex-start}.g2{grid-template-columns:1fr}}
   @media print{body{background:#fff;color:#000}.bar,.noprint{display:none!important}.panel,.rule,.tally,.checks label{border:1px solid #ccc;background:none;color:#000}textarea,select,input{border:1px solid #ccc;background:#fff;color:#000}}
 </style>
@@ -89,7 +107,7 @@
   <section id="login" class="hidden">
     <p class="kicker">BirdBox Learn</p>
     <h1>My TGC portfolio</h1>
-    <p class="lede">Log in with the email address you bought your course with, and your 6-week gymnastics block opens here.</p>
+    <p class="lede">Log in with the email address you bought your course with, and your gymnastics block opens here.</p>
     <form class="card" id="login-form">
       <label for="l-email">Email</label>
       <input id="l-email" type="email" autocomplete="email" required>
@@ -110,8 +128,16 @@
 
   <section id="eye" class="hidden">
     <p class="kicker"><a href="index.html">← My portfolio</a> · The Gymnastics Course · Lesson 17 · Programming</p>
-    <h1>My 6-week gymnastics block</h1>
-    <p class="lede">Programming your gym can be that simple: test, apply a linear progression, retest. Write a 6-week block for one athlete and one movement, coach it, and record each session.</p>
+    <h1>My gymnastics block</h1>
+    <p class="lede">Programming your gym can be that simple: test, progress, retest. Choose a route, write a block for one athlete and one movement, coach it, and record it as you go.</p>
+
+    <div class="panel">
+      <h2>Choose your route</h2>
+      <div class="routes" id="routes">
+        <button type="button" data-r="linear"><b>Linear progression</b><span>Add one rep to the front each session the athlete achieves. Three sessions a week for five weeks, retest in week 6.</span></button>
+        <button type="button" data-r="ind"><b>Individualised approach</b><span>Change one variable at a time, intensity, then volume, then frequency, set for your athlete. Retest after week 8.</span></button>
+      </div>
+    </div>
 
     <div class="panel">
       <h2>1. Test</h2>
@@ -130,9 +156,9 @@
 
     <div class="panel">
       <h2>2. The block</h2>
-      <p class="sub">Three sessions a week for five weeks, then retest in week 6. Before the main element of the session (gymnastics first).</p>
+      <p class="sub" id="block-sub"></p>
       <div class="rules" id="rules"></div>
-      <p class="sub" style="margin-top:14px">After each session, mark it. <b>Achieved</b>: the next session adds one rep to the front (5-4-4, then 5-5-4, then 5-5-5). <b>Not yet</b>: repeat the same session next time.</p>
+      <p class="sub" style="margin-top:14px" id="mark-sub"></p>
       <div id="block"></div>
       <div class="tally" id="tally"></div>
     </div>
@@ -146,7 +172,7 @@
     <div class="panel">
       <h2>4. Retest and the next block</h2>
       <div class="g2">
-        <div><label class="f" for="p-retest">Week 6 retest: max reps with mastery</label><input type="number" min="0" step="1" id="p-retest" placeholder="e.g. 12"></div>
+        <div><label class="f" for="p-retest" id="retest-label">Retest: max reps with mastery</label><input type="number" min="0" step="1" id="p-retest" placeholder="e.g. 12"></div>
         <div><label class="f">&nbsp;</label><button class="btn ghost small" type="button" id="b-next" style="width:100%">Start the next block from the retest</button></div>
       </div>
       <p class="hint" id="retest-hint" hidden></p>
@@ -275,11 +301,56 @@ function setText(s) {
   return s.kind === "reps" ? s.sets.join(" - ") + ` <small>${sum(s.sets)} reps</small>`
     : s.sets.map((x) => `${x}·${x}`).join("  ") + ` <small>jump, hold ${s.sets[0]} s, lower ${s.sets[0]} s …</small>`;
 }
+// Route 2, the individualised approach (Programming aspects lecture): change one variable at a time from the
+// athlete's own max: intensity (% of max), then volume (sets), then frequency (sessions a week), two weeks each.
+const PHASES = [
+  { weeks: [1, 2], ch: "Start", pct: 40, sets: 3, freq: 2 },
+  { weeks: [3, 4], ch: "Intensity up", pct: 50, sets: 3, freq: 2 },
+  { weeks: [5, 6], ch: "Volume up", pct: 40, sets: 4, freq: 2 },
+  { weeks: [7, 8], ch: "Frequency up", pct: 40, sets: 3, freq: 3 },
+];
+function renderInd() {
+  const box = $("block"), m = n(doc.max);
+  doc.phases = doc.phases || PHASES.map((p) => ({ pct: p.pct, sets: p.sets, freq: p.freq }));
+  doc.wk = doc.wk || [];
+  if (doc.zero) { box.innerHTML = `<p class="hint amber">The individualised approach works from a max. With no reps yet, use the linear progression route first: its no-reps start builds to the first strict rep, then come back here with the retest.</p>`; $("tally").innerHTML = ""; return; }
+  if (!m) { box.innerHTML = `<p class="sub">Enter the max in step 1, and the block is written here.</p>`; $("tally").innerHTML = ""; return; }
+  const rows = PHASES.map((P, i) => {
+    const ph = doc.phases[i], reps = Math.max(1, Math.round(m * n(ph.pct) / 100)), wkVol = reps * n(ph.sets) * n(ph.freq);
+    const weeks = P.weeks.map((w) => `<button type="button" data-w="${w}" class="${doc.wk[w] ? "on" : ""}">Week ${w}${doc.wk[w] ? " ✓" : ""}</button>`).join("");
+    return `<tr><td><span class="ch">${P.ch}</span><small>Weeks ${P.weeks.join("–")}</small></td>
+      <td><input type="number" min="1" max="100" step="5" data-i="${i}" data-k="pct" value="${ph.pct}"> %</td>
+      <td><input type="number" min="1" max="10" step="1" data-i="${i}" data-k="sets" value="${ph.sets}"></td>
+      <td><input type="number" min="1" max="7" step="1" data-i="${i}" data-k="freq" value="${ph.freq}"></td>
+      <td class="big">${Array(Math.max(1, n(ph.sets))).fill(reps).join("-")}<small>${wkVol} reps a week</small></td>
+      <td><div class="wkd">${weeks}</div></td></tr>`;
+  }).join("");
+  box.innerHTML = `<table class="ph"><tr><th>Change</th><th>Intensity</th><th>Sets</th><th>Sessions a week</th><th>Each session</th><th>Done</th></tr>${rows}
+    <tr><td><span class="ch">Retest</span><small>Week 9</small></td><td colspan="5">Max reps with mastery (step 4)</td></tr></table>`;
+  box.querySelectorAll("input[data-i]").forEach((inp) => inp.addEventListener("change", () => { doc.phases[+inp.dataset.i][inp.dataset.k] = inp.value; changed(); renderInd(); }));
+  box.querySelectorAll("button[data-w]").forEach((b) => b.onclick = () => { const w = +b.dataset.w; doc.wk[w] = !doc.wk[w]; changed(); renderInd(); });
+  const vols = PHASES.map((P, i) => { const ph = doc.phases[i]; return Math.max(1, Math.round(m * n(ph.pct) / 100)) * n(ph.sets) * n(ph.freq); });
+  const done = doc.wk.filter(Boolean).length;
+  $("tally").innerHTML = `<b>${done}</b> of 8 weeks done. Weekly volume: ${vols.map((v, i) => `${v}`).join(" → ")} reps. One variable changes at a time, so you can see what the athlete responds to.`;
+}
 function renderBlock() {
-  const p = plan(), box = $("block"); box.innerHTML = "";
-  $("start-hint").hidden = !p.ready;
+  const ind = doc.route === "ind";
+  $("block-sub").textContent = ind ? "Two weeks at each step, changing one variable at a time from the athlete's own max. Set the numbers for your athlete. Before the main element of the session (gymnastics first)."
+    : "Three sessions a week for five weeks, then retest in week 6. Before the main element of the session (gymnastics first).";
+  $("mark-sub").innerHTML = ind ? "Tick each week when it is done. Change the intensity, sets or sessions to suit your athlete; keep the tempo and the rest."
+    : "After each session, mark it. <b>Achieved</b>: the next session adds one rep to the front (5-4-4, then 5-5-4, then 5-5-5). <b>Not yet</b>: repeat the same session next time.";
+  $("retest-label").textContent = (ind ? "Week 9" : "Week 6") + " retest: max reps with mastery";
+  if (ind) { startHint(); return renderInd(); }
+  return renderLinear();
+}
+function startHint() {
+  $("start-hint").hidden = !(doc.zero || n(doc.max) > 0);
   if (doc.zero) $("start-hint").innerHTML = "No reps yet: every set is a jump to chin above the bar, a hold and a slow lowering. <b>3·3</b> means hold 3 seconds, lower 3 seconds. Each session, have one try at a strict rep.";
   else if (n(doc.max) > 0) $("start-hint").innerHTML = `Max ${n(doc.max)} reps, so 40% is <b>${Math.max(1, Math.round(n(doc.max) * 0.4))}</b> reps. The block starts at <b>3 sets of ${Math.max(1, Math.round(n(doc.max) * 0.4))}</b>.`;
+}
+function renderLinear() {
+  const p = plan(), box = $("block"); box.innerHTML = "";
+  startHint();
   if (!p.ready) { box.innerHTML = `<p class="sub">Enter the max in step 1 (or tick "No reps yet"), and the block is written here.</p>`; $("tally").innerHTML = ""; return; }
   const res = doc.res = doc.res || [];
   let lastMarked = -1; res.forEach((v, i) => { if (v) lastMarked = i; });
@@ -322,15 +393,15 @@ function renderRetest() {
   $("b-next").disabled = !r;
   const hb = $("history"); hb.innerHTML = "";
   if ((doc.history || []).length) {
-    hb.innerHTML = `<label class="f">Earlier blocks</label>` + doc.history.map((b, i) => `<div class="hist">Block ${i + 1}: ${b.move || "movement"}${b.who ? " · " + b.who : ""}: ${b.zero ? "no reps" : b.max + " reps"} → <b>${b.retest} reps</b></div>`).join("");
+    hb.innerHTML = `<label class="f">Earlier blocks</label>` + doc.history.map((b, i) => `<div class="hist">Block ${i + 1}: ${b.move || "movement"}${b.who ? " · " + b.who : ""}: ${b.route === "ind" ? "individualised" : "linear"}, ${b.zero ? "no reps" : b.max + " reps"} → <b>${b.retest} reps</b></div>`).join("");
   }
 }
 $("b-next").onclick = () => {
   if (!n(doc.retest)) return;
   if (!confirm("Start the next block? This block is kept under Earlier blocks, and the new one starts from the retest.")) return;
   doc.history = doc.history || [];
-  doc.history.push({ who: doc.who || "", move: doc.move || "", max: n(doc.max), zero: !!doc.zero, retest: n(doc.retest), res: doc.res || [] });
-  doc.max = String(n(doc.retest)); doc.zero = false; doc.res = []; doc.retest = ""; doc.date = "";
+  doc.history.push({ route: doc.route, who: doc.who || "", move: doc.move || "", max: n(doc.max), zero: !!doc.zero, retest: n(doc.retest), res: doc.res || [], wk: doc.wk || [], phases: doc.phases || null });
+  doc.max = String(n(doc.retest)); doc.zero = false; doc.res = []; doc.wk = []; doc.retest = ""; doc.date = "";
   render(); changed(); window.scrollTo(0, 0);
 };
 function render() {
@@ -344,6 +415,8 @@ function render() {
   doc.checks = doc.checks || {};
   $("checks").innerHTML = "";
   for (const [k, t] of CHECKS) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!doc.checks[k]; c.onchange = () => { doc.checks[k] = c.checked; changed(); }; l.append(c, t); $("checks").appendChild(l); }
+  doc.route = doc.route || "linear";
+  $("routes").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", doc.route === b.dataset.r); b.onclick = () => { doc.route = b.dataset.r; render(); changed(); }; });
   renderBlock(); renderRetest();
 }
 
