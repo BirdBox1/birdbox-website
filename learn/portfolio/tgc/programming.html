@@ -71,7 +71,12 @@
   .checks input{accent-color:var(--accent);margin-top:3px}
   .hist{font-size:14px;color:var(--muted);padding:4px 0}
   .eccs{color:var(--muted);font-size:14px}
-  .seg{display:flex;gap:4px;flex-wrap:wrap}
+  .tempo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .tempo label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.02em}
+  .tempo input{font-size:20px;font-weight:800;text-align:center;padding:8px}
+  @media(max-width:560px){.tempo{grid-template-columns:1fr 1fr}}
+  .seg{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+  .seg span{font-size:13px;color:var(--muted);margin-right:4px}
   .seg button{font:inherit;font-size:13px;font-weight:700;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
   .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .ecc{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:8px}
@@ -170,8 +175,14 @@
       <p class="sub" id="block-sub"></p>
       <div class="rules" id="rules"></div>
       <p class="sub" style="margin-top:14px" id="mark-sub"></p>
-      <label class="f">Tempo: seconds for each part of the rep (hold, up, hold, down)</label>
-      <div class="seg" id="tempo"></div>
+      <label class="f">Tempo: seconds for each part of the rep</label>
+      <div class="tempo" id="tempo-in">
+        <label>Hang / hold at the start<input type="number" min="0" max="10" step="1" data-t="0"></label>
+        <label>Up (concentric)<input type="number" min="0" max="10" step="1" data-t="1"></label>
+        <label>Hold at the top<input type="number" min="0" max="10" step="1" data-t="2"></label>
+        <label>Down (eccentric)<input type="number" min="0" max="10" step="1" data-t="3"></label>
+      </div>
+      <div class="seg noprint" id="tempo" style="margin-top:8px"></div>
       <label class="chk noprint"><input type="checkbox" id="p-ecc"> Track eccentric loading <span class="eccs" id="ecc-set">· the lowering time × the reps, against the 125 s limit in a session</span></label>
       <div id="block"></div>
       <div class="tally" id="tally"></div>
@@ -285,7 +296,7 @@ const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; }
 const front = (a) => { const b = a.slice(); for (let k = 1; k < b.length; k++) if (b[k] < b[k - 1]) { b[k]++; return b; } b[0]++; return b; };
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const RULES = [
-  ["Tempo", "Every rep: {t} s hold, {t} s up, {t} s hold, {t} s down. The overload comes from time under tension and tempo, not a higher percentage."],
+  ["Tempo", "Every rep: {tempo}. The overload comes from time under tension and tempo, not a higher percentage."],
   ["Rest", "About 3 minutes between sets. This is strength: an every-minute-on-the-minute gives 40 to 45 seconds, which is not enough to recover."],
   ["Mastery", "A rep only counts if the position holds. If it breaks, the set ends there."],
 ];
@@ -352,7 +363,22 @@ function renderInd() {
 // Tracking (Nathan, 11 Dec): frequency, intensity, volume and movement exposure, week by week, for the one
 // movement in the block; eccentric loading can be switched on (lowering seconds × reps, against the 125 s limit).
 const ECC_LIMIT = 125;
-const eccOn = () => !!doc.ecc, eccSec = () => Math.max(1, Math.round(n(doc.eccs)) || 3);
+// Tempo (Nathan, 11 Dec): the coach sets each part, e.g. 2:2:3:4 = 2 s hang, 2 s up, 3 s hold, 4 s down.
+const tempo = () => { const t = Array.isArray(doc.tempo) ? doc.tempo : [3, 3, 3, n(doc.eccs) || 3]; return t.map((x) => Math.max(0, Math.round(n(x)))); };
+const tempoText = () => { const [a, b, c, d] = tempo(); return `${a} s hang or hold at the start, ${b} s up, ${c} s hold at the top, ${d} s down (${a}:${b}:${c}:${d})`; };
+const eccOn = () => !!doc.ecc, eccSec = () => tempo()[3];
+const TEMPO_PRESETS = [[3, 3, 3, 3], [2, 2, 2, 2], [2, 2, 3, 4], [1, 1, 4, 3]];
+function renderTempo() {
+  $("rules").innerHTML = RULES.map(([k, t]) => `<div class="rule"><b>${k}</b><span>${t.replace("{tempo}", tempoText())}</span></div>`).join("");
+  const cur = tempo().join(":");
+  $("tempo-in").querySelectorAll("input").forEach((inp) => { inp.value = tempo()[+inp.dataset.t];
+    inp.oninput = () => { const t = tempo(); t[+inp.dataset.t] = inp.value === "" ? 0 : Math.max(0, Math.round(n(inp.value))); doc.tempo = t;
+      $("rules").innerHTML = RULES.map(([k, x]) => `<div class="rule"><b>${k}</b><span>${x.replace("{tempo}", tempoText())}</span></div>`).join("");
+      $("tempo").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.p === tempo().join(":")));
+      renderBlock(); changed(); }; });
+  $("tempo").innerHTML = "<span>Quick picks:</span>" + TEMPO_PRESETS.map((p) => `<button type="button" data-p="${p.join(":")}" class="${p.join(":") === cur ? "on" : ""}">${p.join(":")}</button>`).join("");
+  $("tempo").querySelectorAll("button").forEach((b) => b.onclick = () => { doc.tempo = b.dataset.p.split(":").map(Number); renderTempo(); renderBlock(); changed(); });
+}
 function weeksLinear() {
   const p = plan(), m = n(doc.max), out = [];
   for (let w = 0; w < WEEKS; w++) {
@@ -380,7 +406,7 @@ function renderTrack() {
   const rows = ind ? weeksInd() : weeksLinear(), move = doc.move || "the movement";
   box.innerHTML = `<table class="tr"><tr><th>Week</th><th>Frequency</th><th>Intensity</th><th>Volume</th>${eccOn() ? "<th>Eccentric, most in a session</th>" : ""}</tr>` +
     rows.map((r) => `<tr><td>${r.w}</td><td>${r.freq} sessions</td><td>${r.pct}</td><td>${r.vol}</td>${eccOn() ? `<td class="${r.ecc > ECC_LIMIT ? "over" : ""}">${r.ecc} s${r.ecc > ECC_LIMIT ? " · over 125 s" : ""}</td>` : ""}</tr>`).join("") +
-    `</table><p class="dnote">Movement exposure: ${esc(move)}, ${rows.reduce((a, r) => a + r.freq, 0)} sessions over ${rows.length} weeks. Intensity is the % of the athlete's max.${eccOn() ? " Eccentric: reps × " + eccSec() + " s down; " + ECC_LIMIT + " s in a session is the top end for a GPP member with no underlying issues or risk factors." : ""}</p>`;
+    `</table><p class="dnote">Movement exposure: ${esc(move)}, ${rows.reduce((a, r) => a + r.freq, 0)} sessions over ${rows.length} weeks. Intensity is the % of the athlete's max.${eccOn() ? " Eccentric: reps × " + eccSec() + " s down (tempo " + tempo().join(":") + "); " + ECC_LIMIT + " s in a session is the top end for a GPP member with no underlying issues or risk factors." : ""}</p>`;
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function renderBlock() {
@@ -463,9 +489,7 @@ function render() {
   const z = $("p-zero"); z.checked = !!doc.zero;
   z.onchange = () => { if ((doc.res || []).some(Boolean) && !confirm("This clears the sessions marked so far. Carry on?")) { z.checked = !z.checked; return; } doc.zero = z.checked; doc.res = []; mx.disabled = z.checked; renderBlock(); changed(); };
   const rt = $("p-retest"); rt.value = doc.retest || ""; rt.oninput = () => { doc.retest = rt.value; renderRetest(); changed(); };
-  $("rules").innerHTML = RULES.map(([k, t]) => `<div class="rule"><b>${k}</b><span>${t.replace(/\{t\}/g, eccSec())}</span></div>`).join("");
-  $("tempo").innerHTML = [3, 2, 1, 4].map((x) => `<button type="button" data-t="${x}" class="${eccSec() === x ? "on" : ""}">${x}-${x}-${x}-${x}</button>`).join("");
-  $("tempo").querySelectorAll("button").forEach((b) => b.onclick = () => { doc.eccs = +b.dataset.t; render(); changed(); });
+  renderTempo();
   doc.checks = doc.checks || {};
   $("checks").innerHTML = "";
   for (const [k, t] of CHECKS) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!doc.checks[k]; c.onchange = () => { doc.checks[k] = c.checked; changed(); }; l.append(c, t); $("checks").appendChild(l); }
