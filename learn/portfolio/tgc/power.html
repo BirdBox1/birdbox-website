@@ -108,6 +108,7 @@
   .mctl button{font:inherit;font-size:12px;padding:6px 10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);cursor:pointer}
   .mctl input{width:80px;padding:6px 8px;font-size:14px}
   .mres{font-size:14px;line-height:1.6;margin-top:8px}
+  .scrub{display:block;width:100%;margin:6px 0 8px;accent-color:var(--accent)}
   @media(max-width:560px){.fx .op{width:100%;justify-content:center;font-size:20px}}
   @media print{
     body{background:#fff;color:#000} .bar,.noprint{display:none!important}
@@ -462,8 +463,10 @@ function measure(key, box, col) {
     <div class="row"><input type="text" data-y placeholder="https://youtu.be/…" style="flex:1;min-width:200px"><button class="btn ghost small" type="button" data-yl>Load</button></div>
     <p class="dnote" style="margin-top:4px">An uploaded video stays on your device; it is not sent anywhere or saved. Only the distance and time go into the calculator.</p>
     <div class="mstage hidden"><video playsinline muted preload="auto"></video><div class="yt hidden"></div><canvas></canvas></div>
+    <input type="range" class="scrub hidden" min="0" max="1000" step="1" value="0" data-sc aria-label="Scrub through the video">
     <div class="mctl hidden" data-c><button type="button" data-step="-1">◀ frame</button><button type="button" data-play>Play / pause</button><button type="button" data-step="1">frame ▶</button>
-      <span data-t></span><span style="margin-left:auto">Plate size (cm)</span><input type="number" min="1" step="0.5" value="45" data-k></div>
+      <span data-t></span></div>
+    <div class="mctl hidden" data-kk style="margin-top:6px"><span>The scale: how wide the thing you click for the scale really is. A bumper plate is 45 cm across.</span><input type="number" min="1" step="0.5" value="45" data-k aria-label="Real size in cm"><span>cm</span></div>
     <div class="msteps hidden" data-s></div>
     <p class="dnote" data-h></p>
     <div class="mres" data-r></div>`;
@@ -475,7 +478,7 @@ function measure(key, box, col) {
     paused: () => !yt || yt.getPlayerState() !== 1, dur: () => (yt && yt.getDuration ? yt.getDuration() : 0) };
   function start() {
     st.pts = {}; st.times = {}; st.mode = "s1";
-    ["[data-c]", "[data-s]"].forEach((x) => q(x).classList.remove("hidden")); stage.classList.remove("hidden");
+    ["[data-c]", "[data-s]", "[data-sc]", "[data-kk]"].forEach((x) => q(x).classList.remove("hidden")); stage.classList.remove("hidden");
   }
   q("[data-v]").onchange = (e) => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
@@ -506,7 +509,10 @@ function measure(key, box, col) {
   q("[data-k]").oninput = (e) => { st.known = n(e.target.value); result(); };
   const ms = (t) => Math.round(t * 1000).toLocaleString("en-GB") + " ms";
   // the clock shows the video time and, once point A is set, the time since A
-  const clock = () => { if (!M) return; const t = M.time(); q("[data-t]").textContent = ms(t) + (st.times.A !== undefined ? " · " + (t >= st.times.A ? "" : "−") + ms(Math.abs(t - st.times.A)) + " from A" : ""); };
+  const sc = q("[data-sc]"); let scrubbing = false;
+  sc.oninput = () => { if (!M || !M.dur()) return; scrubbing = true; M.pause(); M.seek(sc.value / 1000 * M.dur()); };
+  sc.onchange = () => { scrubbing = false; setTimeout(clock, 200); };
+  const clock = () => { if (!M) return; const t = M.time(); if (!scrubbing && M.dur()) sc.value = Math.round(t / M.dur() * 1000); q("[data-t]").textContent = ms(t) + (st.times.A !== undefined ? " · " + (t >= st.times.A ? "" : "−") + ms(Math.abs(t - st.times.A)) + " from A" : ""); };
   vid.ontimeupdate = clock;
   // play from point A to point B and stop there
   function playAB() {
@@ -523,7 +529,7 @@ function measure(key, box, col) {
   }
   function hint() {
     steps();
-    q("[data-h]").textContent = { s1: "Click one edge of the plate.", s2: "Click the opposite edge of the plate, straight across it.",
+    q("[data-h]").textContent = { s1: "Set the scale: click one edge of the plate. This tells the tool how many centimetres are in the picture.", s2: "Click the opposite edge of the plate, straight across it.",
       A: "Find point A, where the athlete starts to push down on the bar to go up. Pause there and click the head.",
       B: "Find point B, the catch on the bar before any dip. Pause there and click the head." }[st.mode] || "Done. Click any step to redo it.";
   }
