@@ -99,6 +99,7 @@
   .mstage{position:relative;background:#000;margin:6px 0}
   .mstage video{display:block;width:100%;max-height:60vh;object-fit:contain}
   .mstage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+  .mstage .yt{position:absolute;inset:0}.mstage .yt iframe{width:100%;height:100%;display:block}
   .msteps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
   .msteps button{font:inherit;font-size:12px;font-weight:800;padding:8px 10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);cursor:pointer}
   .msteps button.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -439,46 +440,86 @@ function renderCalc() {
 // distance and time it gives go into the calculator. Scale from something of known size in the same plane
 // as the athlete (a 45 cm bumper plate stood upright), then the head at point A and the head at point B (Nathan, 11 Dec: measure the head, not the hip).
 const MSTEPS = [["s1", "Scale: one edge"], ["s2", "Scale: other edge"], ["A", "Point A: head"], ["B", "Point B: head"]];
+// YouTube links play in YouTube's own player under a clear layer that takes the clicks; we can read the
+// player's time but not its pixels, so the points are kept in the layer's own coordinates.
+let ytReady = null;
+function loadYT() {
+  if (ytReady) return ytReady;
+  ytReady = new Promise((res) => {
+    if (window.YT && window.YT.Player) return res();
+    const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { if (prev) prev(); res(); };
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+  });
+  return ytReady;
+}
+const ytId = (u) => { const m = String(u || "").trim().match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(String(u).trim()) ? String(u).trim() : null); };
 function measure(key, box, col) {
   const st = { pts: {}, times: {}, mode: null, known: 45 };
-  box.innerHTML = `<p class="dnote" style="margin-top:0">Film from the side with a 45 cm bumper plate stood upright in line with the athlete. Set the scale on the plate, then the start (point A) and the finish (point B) on the head. The tool times A to B to the millisecond, so you only need the athlete’s body mass. The video stays on your device; it is not uploaded.</p>
+  box.innerHTML = `<p class="dnote" style="margin-top:0">Film from the side with a 45 cm bumper plate stood upright in line with the athlete. Set the scale on the plate, then the start (point A) and the finish (point B) on the head. The tool times A to B to the millisecond, so you only need the athlete’s body mass.</p>
+    <label class="f" style="margin-top:4px">Upload a video from your device</label>
     <input type="file" accept="video/*" data-v>
-    <div class="mstage hidden"><video playsinline muted preload="auto"></video><canvas></canvas></div>
+    <label class="f">Or paste a YouTube link</label>
+    <div class="row"><input type="text" data-y placeholder="https://youtu.be/…" style="flex:1;min-width:200px"><button class="btn ghost small" type="button" data-yl>Load</button></div>
+    <p class="dnote" style="margin-top:4px">An uploaded video stays on your device; it is not sent anywhere or saved. Only the distance and time go into the calculator.</p>
+    <div class="mstage hidden"><video playsinline muted preload="auto"></video><div class="yt hidden"></div><canvas></canvas></div>
     <div class="mctl hidden" data-c><button type="button" data-step="-1">◀ frame</button><button type="button" data-play>Play / pause</button><button type="button" data-step="1">frame ▶</button>
       <span data-t></span><span style="margin-left:auto">Plate size (cm)</span><input type="number" min="1" step="0.5" value="45" data-k></div>
     <div class="msteps hidden" data-s></div>
     <p class="dnote" data-h></p>
     <div class="mres" data-r></div>`;
-  const q = (sel) => box.querySelector(sel), vid = q("video"), cv = q("canvas"), ctx = cv.getContext("2d");
+  const q = (sel) => box.querySelector(sel), vid = q("video"), cv = q("canvas"), ctx = cv.getContext("2d"), stage = q(".mstage"), ytBox = q(".yt");
+  let M = null, yt = null, poll = null;
+  // one set of controls for both kinds of video
+  const fileM = { time: () => vid.currentTime, seek: (t) => { vid.currentTime = t; }, play: () => vid.play(), pause: () => vid.pause(), paused: () => vid.paused, dur: () => vid.duration || 0 };
+  const ytM = { time: () => (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0), seek: (t) => { yt.seekTo(t, true); if ([-1, 5].includes(yt.getPlayerState())) { yt.playVideo(); setTimeout(() => yt.pauseVideo(), 250); } }, play: () => yt.playVideo(), pause: () => yt.pauseVideo(),
+    paused: () => !yt || yt.getPlayerState() !== 1, dur: () => (yt && yt.getDuration ? yt.getDuration() : 0) };
+  function start() {
+    st.pts = {}; st.times = {}; st.mode = "s1";
+    ["[data-c]", "[data-s]"].forEach((x) => q(x).classList.remove("hidden")); stage.classList.remove("hidden");
+  }
   q("[data-v]").onchange = (e) => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
-    vid.src = URL.createObjectURL(f); st.pts = {}; st.times = {}; st.mode = "s1";
-    ["[data-c]", "[data-s]"].forEach((x) => q(x).classList.remove("hidden")); q(".mstage").classList.remove("hidden");
+    if (yt) { yt.destroy(); yt = null; } clearInterval(poll); ytBox.classList.add("hidden"); vid.classList.remove("hidden"); stage.style.aspectRatio = "";
+    M = fileM; vid.src = URL.createObjectURL(f); start();
     vid.onloadedmetadata = () => { cv.width = vid.videoWidth; cv.height = vid.videoHeight; draw(); hint(); };
+  };
+  q("[data-yl]").onclick = async () => {
+    const id = ytId(q("[data-y]").value);
+    if (!id) { q("[data-h]").textContent = "That does not look like a YouTube link. Copy the link from the Share button on YouTube."; return; }
+    q("[data-v]").value = ""; vid.removeAttribute("src"); vid.classList.add("hidden"); ytBox.classList.remove("hidden"); stage.style.aspectRatio = "16 / 9";
+    start(); M = ytM; await loadYT();
+    if (yt) yt.destroy();
+    ytBox.innerHTML = "<div></div>";
+    yt = new YT.Player(ytBox.firstChild, { videoId: id, width: "100%", height: "100%",
+      playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, fs: 0, iv_load_policy: 3 },
+      events: { onReady: () => { yt.mute(); yt.playVideo(); setTimeout(() => yt.pauseVideo(), 400); } } });
+    // the layer takes the clicks, so its size is the coordinate space for the points
+    const r = stage.getBoundingClientRect(); cv.width = Math.round(r.width); cv.height = Math.round(r.height);
+    clearInterval(poll); poll = setInterval(clock, 100); draw(); hint();
   };
   const fps = 30;
   q("[data-c]").onclick = (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.play !== undefined) { vid.paused ? vid.play() : vid.pause(); return; }
-    vid.pause(); vid.currentTime = Math.max(0, Math.min(vid.duration || 0, vid.currentTime + Number(b.dataset.step) / fps));
+    const b = e.target.closest("button"); if (!b || !M) return;
+    if (b.dataset.play !== undefined) { M.paused() ? M.play() : M.pause(); return; }
+    M.pause(); M.seek(Math.max(0, Math.min(M.dur(), M.time() + Number(b.dataset.step) / fps))); setTimeout(clock, 150);
   };
   q("[data-k]").oninput = (e) => { st.known = n(e.target.value); result(); };
   const ms = (t) => Math.round(t * 1000).toLocaleString("en-GB") + " ms";
   // the clock shows the video time and, once point A is set, the time since A
-  const clock = () => { q("[data-t]").textContent = ms(vid.currentTime) + (st.times.A !== undefined ? " · " + (vid.currentTime >= st.times.A ? "" : "−") + ms(Math.abs(vid.currentTime - st.times.A)) + " from A" : ""); };
+  const clock = () => { if (!M) return; const t = M.time(); q("[data-t]").textContent = ms(t) + (st.times.A !== undefined ? " · " + (t >= st.times.A ? "" : "−") + ms(Math.abs(t - st.times.A)) + " from A" : ""); };
   vid.ontimeupdate = clock;
-  // play from point A to point B and stop there, with a live millisecond count
+  // play from point A to point B and stop there
   function playAB() {
-    const a = st.times.A, b = st.times.B; if (a === undefined || b === undefined) return;
-    const [t0, t1] = a < b ? [a, b] : [b, a]; vid.currentTime = t0;
-    vid.onseeked = () => { vid.onseeked = null; vid.play(); (function tick() {
-      if (vid.currentTime >= t1 || vid.paused) { vid.pause(); vid.currentTime = t1; return; }
-      clock(); requestAnimationFrame(tick); })(); };
+    const a = st.times.A, b = st.times.B; if (a === undefined || b === undefined || !M) return;
+    const [t0, t1] = a < b ? [a, b] : [b, a]; M.pause(); M.seek(t0);
+    setTimeout(() => { M.play(); (function tick() {
+      if (M.time() >= t1 - 0.01) { M.pause(); M.seek(t1); setTimeout(clock, 150); return; }
+      clock(); requestAnimationFrame(tick); })(); }, 400);
   }
   function steps() {
     const box2 = q("[data-s]"); box2.innerHTML = "";
     for (const [k, t] of MSTEPS) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.classList.toggle("on", st.mode === k); b.classList.toggle("done", !!st.pts[k]);
-      b.onclick = () => { st.mode = k; vid.pause(); steps(); hint(); }; box2.appendChild(b); }
+      b.onclick = () => { st.mode = k; if (M) M.pause(); steps(); hint(); }; box2.appendChild(b); }
   }
   function hint() {
     steps();
@@ -487,22 +528,22 @@ function measure(key, box, col) {
       B: "Find point B, the catch on the bar before any dip. Pause there and click the head." }[st.mode] || "Done. Click any step to redo it.";
   }
   cv.onclick = (e) => {
-    if (!st.mode) return; const r = cv.getBoundingClientRect();
-    // the video is letterboxed inside the stage: map the click to video pixels
+    if (!st.mode || !M) return; const r = cv.getBoundingClientRect();
+    // an uploaded video is letterboxed inside the stage: map the click to video pixels
     const sc = Math.min(r.width / cv.width, r.height / cv.height), ox = (r.width - cv.width * sc) / 2, oy = (r.height - cv.height * sc) / 2;
     const x = (e.clientX - r.left - ox) / sc, y = (e.clientY - r.top - oy) / sc;
     if (x < 0 || y < 0 || x > cv.width || y > cv.height) return;
-    vid.pause(); st.pts[st.mode] = [x, y]; if (st.mode === "A" || st.mode === "B") st.times[st.mode] = vid.currentTime;
+    M.pause(); st.pts[st.mode] = [x, y]; if (st.mode === "A" || st.mode === "B") st.times[st.mode] = M.time();
     const order = MSTEPS.map((m) => m[0]); st.mode = order.find((k) => !st.pts[k]) || null;
-    draw(); hint(); result();
+    draw(); hint(); result(); clock();
   };
   function draw() {
-    ctx.clearRect(0, 0, cv.width, cv.height); const R = Math.max(6, cv.width / 140);
+    ctx.clearRect(0, 0, cv.width, cv.height); const R = Math.max(5, cv.width / 140);
     const dot = (p, c, lab) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p[0], p[1], R, 0, 7); ctx.fill(); ctx.font = `bold ${R * 2.4}px -apple-system,Arial`; ctx.fillText(lab, p[0] + R * 1.6, p[1] - R); };
     const P = st.pts;
     if (P.s1 && P.s2) { ctx.strokeStyle = "#F2B24C"; ctx.lineWidth = R / 2; ctx.beginPath(); ctx.moveTo(...P.s1); ctx.lineTo(...P.s2); ctx.stroke(); }
     if (P.s1) dot(P.s1, "#F2B24C", ""); if (P.s2) dot(P.s2, "#F2B24C", "");
-    if (P.A && P.B) { ctx.setLineDash([R, R]); ctx.strokeStyle = "#fff"; ctx.lineWidth = R / 3; ctx.beginPath(); ctx.moveTo(P.A[0], P.A[1]); ctx.lineTo(P.A[0], P.B[1]); ctx.lineTo(P.B[0], P.B[1]); ctx.stroke(); ctx.setLineDash([]); }
+    if (P.A && P.B) { ctx.setLineDash([R, R]); ctx.strokeStyle = "#888"; ctx.lineWidth = R / 3; ctx.beginPath(); ctx.moveTo(P.A[0], P.A[1]); ctx.lineTo(P.A[0], P.B[1]); ctx.lineTo(P.B[0], P.B[1]); ctx.stroke(); ctx.setLineDash([]); }
     if (P.A) dot(P.A, col, "A"); if (P.B) dot(P.B, col, "B");
   }
   function result() {
