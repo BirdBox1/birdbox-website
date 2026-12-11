@@ -174,7 +174,7 @@
 
     <div class="panel">
       <h2>3. Work it out for your athletes</h2>
-      <p class="sub">Pick a movement, enter the athlete and the workout, and see the power output. Use the two sides to compare two athletes, or the same athlete in two movements.</p>
+      <p class="sub">Pick a movement, enter the athlete and the workout, and see the power output. Strict or kipping, the distance from point A to point B is the same; only the time changes. Use the two sides to compare two athletes, or the same athlete in two movements.</p>
       <div class="chips noprint" id="presets"></div>
       <div class="cmp" id="cmp" style="margin-top:12px"></div>
       <div class="verdict" id="verdict"></div>
@@ -218,17 +218,19 @@ const G = 9.81;
 // d: how far the head rises from point A to point B, as a share of the athlete's height (an estimate;
 // the learner can type a measured distance instead). f: the share of body weight being lifted.
 const MOVES = [
-  { k: "pullup", name: "Strict pull-up", d: 0.33, f: 1, ab: "Full hang to chin over the bar" },
-  { k: "c2b", name: "Chest to bar pull-up", d: 0.38, f: 1, ab: "Full hang to chest on the bar" },
+  { k: "pullup", name: "Pull-up", d: 0.33, f: 1, ab: "Full hang to chin over the bar" },
+  { k: "c2b", name: "Chest to bar", d: 0.38, f: 1, ab: "Full hang to chest on the bar" },
   // bar muscle-up and glide kip (Nathan, 11 Dec): from the push down on the bar to the catch on the bar, not the Rx lockout.
   // No guess from height here: the start and the catch vary too much, so the distance must be measured.
   { k: "bmu", name: "Bar muscle-up", d: 0, f: 1, ab: "From the push down on the bar to the catch on the bar", fin: true },
   { k: "glide", name: "Glide kip", d: 0, f: 1, ab: "From the push down on the bar to the catch on the bar", fin: true },
   { k: "dip", name: "Ring dip", d: 0.20, f: 1, ab: "Bottom of the dip to lockout" },
-  { k: "hspu", name: "Strict handstand push-up", d: 0.22, f: 1, ab: "Head on the floor to lockout" },
+  { k: "hspu", name: "Handstand push-up", d: 0.22, f: 1, ab: "Head on the floor to lockout" },
   { k: "pushup", name: "Push-up", d: 0.17, f: 0.65, ab: "Chest to the floor to lockout (about 65% of body weight is on the hands)" },
   { k: "pistol", name: "Pistol", d: 0.28, f: 1, ab: "Bottom of the pistol to standing" },
 ];
+// The movement, not the style: strict or kipping, the distance from point A to point B is the same (Nathan, 11 Dec);
+// only the time changes.
 const mv = (k) => MOVES.find((m) => m.k === k) || MOVES[0];
 const PRESETS = [
   { t: "The pull-up puzzle", a: { m: "pullup", kg: 79, cm: 171, dcm: 56, reps: 50, min: 0, sec: 59 }, b: { m: "pullup", kg: 90, cm: 190, dcm: 63, reps: 50, min: 1, sec: 22 } },
