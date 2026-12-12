@@ -8,7 +8,8 @@
 // starting by itself once the second person joins. The mentee's Join button
 // in BirdBox Learn waits until then (learn-mentorship.mjs).
 // If the language was wrong, Start call again with another language makes a
-// new room (allowed in the first minutes); the mentee's button follows it.
+// new room (allowed in the first minutes) and closes the old one; the mentee's
+// Learn page checks every 15 seconds and its Join button follows it.
 //
 // POST { booking_id, language } -> { host_url }      the booking's mentor, or an admin
 // GET  ?booking=<id>            -> { booking, usual_language }
@@ -82,6 +83,9 @@ const __watched = async (req) => {
     if (!KEY) return json({ error: "The video calls aren't connected yet (Whereby key missing). Tell Nathan." }, 503);
 
     const room = await makeRoom({ endsAt: b.ends_at, language, transcribe: !!b.transcribe });
+    // the room in the old language is closed, so nobody can end up in it
+    if (b.meeting_id) await fetch(`https://api.whereby.dev/v1/meetings/${encodeURIComponent(b.meeting_id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${KEY}` } })
+      .catch((err) => console.error("mentor-call delete old room", err.message));
     const patch = { room_url: room.roomUrl, host_url: room.hostRoomUrl || room.roomUrl, meeting_id: room.meetingId || null,
       call_language: language, room_opened_at: new Date(now).toISOString() };
     const { error } = await db.from("mentor_bookings").update(patch).eq("id", b.id);

@@ -203,8 +203,12 @@ export async function bookDiscoveryCall(app, startsAt) {
   const slot = slots.find((s) => s.starts_at === new Date(startsAt).toISOString());
   if (!slot) return { error: "That time has just gone. Please pick another." };
 
-  // a time already held for this person (a payment they didn't finish) is let go first
-  if (app.booking_id) await releaseHold(app);
+  // a time already held for this person (a payment they didn't finish) is let go first,
+  // and its invoice voided so it can't be paid as well
+  if (app.booking_id) {
+    const r = await releaseHold(app);
+    if (r?.paid) return { error: "Your earlier payment has just gone through, so your call is booked. Refresh the page to see it." };
+  }
 
   const startsMs = Date.parse(slot.starts_at), endsMs = Date.parse(slot.ends_at);
   const { data: near } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status").eq("mentor_id", app.mentor_id).eq("status", "booked")
@@ -216,6 +220,7 @@ export async function bookDiscoveryCall(app, startsAt) {
   }).select("*").single();
   if (ins.error) { if (ins.error.code === "23505") return { error: "That time has just gone. Please pick another." }; throw ins.error; }
   const booking = ins.data;
+  if (await lostRace(booking, settings.buffer_minutes)) return { error: "That time has just gone. Please pick another." };
   await db.from("mentor_applications").update({ booking_id: booking.id, updated_at: new Date().toISOString() }).eq("id", app.id);
 
   const mentor = await mentorById(app.mentor_id);
@@ -256,20 +261,29 @@ export async function bookDiscoveryCall(app, startsAt) {
     let paid;
     try { paid = await stripe.invoices.pay(fin.id, { payment_method: app.payment_method_id }); }
     catch (err) {
-      // The bank wants them to confirm (3D Secure), or the card was declined.
-      const again = await stripe.invoices.retrieve(fin.id);
-      if (again.status === "open" && again.hosted_invoice_url) {
+      // The bank wants them to confirm (3D Secure): they finish on Stripe's page.
+      // A plain decline: void the invoice and say so.
+      const again = await stripe.invoices.retrieve(fin.id, { expand: ["payment_intent"] });
+      const needsAction = again.payment_intent?.status === "requires_action" || err?.code === "invoice_payment_intent_requires_action" || err?.raw?.code === "authentication_required";
+      if (again.status === "open" && again.hosted_invoice_url && needsAction) {
         await db.from("mentor_bookings").update({ note: "BirdBox Mentorship discovery call (waiting for the card to be confirmed)" }).eq("id", booking.id);
         return { pending: true, payUrl: again.hosted_invoice_url };
       }
-      throw err;
+      if (again.status === "paid") paid = again;
+      else { if (again.status === "open") await stripe.invoices.voidInvoice(fin.id).catch(() => {}); throw err; }
     }
     if (paid.status !== "paid") return { pending: true, payUrl: paid.hosted_invoice_url };
-    const done = await confirmBooked(paid);
-    return { ok: true, booking: done?.booking || booking };
+    // charged: from here nothing lets the time go
+    try { const done = await confirmBooked(paid); return { ok: true, booking: done?.booking || booking }; }
+    catch (err) {
+      console.error("mentorship confirm after pay", err.message);
+      await sendMail({ to: OFFICE, subject: `Check: discovery call paid, confirmation failed`, text: `${nameOf(app)} (${app.email}) paid €150 for their call on ${when(slot.starts_at, "Europe/Dublin")}, but the booking emails failed (${err.message}). The call is held in the mentor's diary. Check the board and email them.` }).catch(() => {});
+      return { ok: true, booking };
+    }
   } catch (err) {
     console.error("mentorship book", err.message);
-    await releaseHold({ ...app, booking_id: booking.id });
+    const r = await releaseHold({ ...app, booking_id: booking.id }).catch((e) => { console.error("mentorship release", e.message); return null; });
+    if (r?.paid) return { ok: true, booking };
     return { error: err?.raw?.message ? `Your card couldn't be charged: ${err.raw.message}` : "Your card couldn't be charged. Please try again, or reply to your email and we'll help." };
   }
 }
@@ -277,9 +291,36 @@ export async function bookDiscoveryCall(app, startsAt) {
 // Let go of a held time whose payment wasn't finished.
 export async function releaseHold(app) {
   if (!app.booking_id) return;
+  for (const inv of await callInvoices(app, app.booking_id)) {
+    // paid after all (the webhook may not have landed): book it, never let it go
+    if (inv.status === "paid") { await confirmBooked(inv); return { paid: true }; }
+    if (inv.status === "open") {
+      try { await stripe.invoices.voidInvoice(inv.id); }
+      catch (err) { const now = await stripe.invoices.retrieve(inv.id); if (now.status === "paid") { await confirmBooked(now); return { paid: true }; } throw err; }
+    }
+  }
   await db.from("mentor_bookings").update({ status: "cancelled", cancel_reason: "Payment not finished", cancelled_at: new Date().toISOString() })
     .eq("id", app.booking_id).eq("status", "booked");
   await db.from("mentor_applications").update({ booking_id: null, updated_at: new Date().toISOString() }).eq("id", app.id).eq("status", "call_offered");
+}
+
+// The €150 invoices for one held call (newest first). Listed by customer, not
+// searched, so a just-made invoice is always found.
+export async function callInvoices(app, bookingId) {
+  if (!app?.stripe_customer_id || !bookingId) return [];
+  const list = await stripe.invoices.list({ customer: app.stripe_customer_id, limit: 20, created: { gte: Math.floor(Date.now() / 1000) - 30 * 86400 } });
+  return (list.data || []).filter((i) => i.metadata?.kind === CALL_KIND && i.metadata?.booking_id === bookingId);
+}
+
+// Two people inserting overlapping times at the same moment: the later one gives way.
+async function lostRace(booking, bufferMin) {
+  const s = Date.parse(booking.starts_at), e = Date.parse(booking.ends_at);
+  const { data: near } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status, created_at").eq("mentor_id", booking.mentor_id).eq("status", "booked").neq("id", booking.id)
+    .gte("starts_at", new Date(s - 4 * 3600000).toISOString()).lte("starts_at", new Date(e + 4 * 3600000).toISOString());
+  const earlier = (near || []).filter((x) => x.created_at <= booking.created_at);
+  if (!clashes({ startsMs: s, endsMs: e, bookings: earlier, bufferMin })) return false;
+  await db.from("mentor_bookings").update({ status: "cancelled", cancel_reason: "Time taken at the same moment", cancelled_at: new Date().toISOString() }).eq("id", booking.id);
+  return true;
 }
 
 // The €150 invoice is paid (straight away, or later via the webhook).
@@ -293,13 +334,32 @@ export async function confirmBooked(invoice) {
     .update({ status: "call_booked", booking_id: bookingId, payment_intent_id: pi, updated_at: new Date().toISOString() })
     .eq("id", id).eq("status", "call_offered").select("*").maybeSingle();
   const { data: booking } = await db.from("mentor_bookings").select("*").eq("id", bookingId).maybeSingle();
-  if (!moved) return { booking };
+  if (!moved) {
+    // Paid, but this person isn't waiting on this call any more (already booked another, or taken off the board).
+    const { data: now } = await db.from("mentor_applications").select("*").eq("id", id).maybeSingle();
+    if (now && now.booking_id !== bookingId && !/refunded|to approve/.test(booking?.cancel_reason || "")) {
+      if (booking) await db.from("mentor_bookings").update({ status: "cancelled", cancelled_at: booking.cancelled_at || new Date().toISOString(), cancel_reason: `Paid after the hold ended · refund ${eur(CALL_FEE_CENTS)} ${TO_APPROVE}` }).eq("id", bookingId);
+      await sendMail({ to: OFFICE, subject: `Check: €150 paid for a call that isn't booked`, text: `${nameOf(now)} (${now.email}) paid €150 for a discovery call that was no longer held for them (status: ${now.status}). The full refund is waiting for approval on the mentor portal board.`, onceKey: `ma-orphan-${bookingId}` });
+    }
+    return { booking };
+  }
   if (booking && booking.status !== "booked") {
-    // The hold was let go before the payment came through: hold it again if the time is still free.
-    const back = await db.from("mentor_bookings").update({ status: "booked", cancel_reason: null, cancelled_at: null }).eq("id", bookingId);
-    await sendMail({ to: OFFICE, subject: `Check: late payment for a discovery call`, text: back.error
-      ? `${nameOf(moved)} (${moved.email}) paid €150 after their held time was released, and someone else has since booked that time. Agree a new time with them and move the call in the mentor's calendar.`
-      : `${nameOf(moved)} (${moved.email}) paid €150 after their held time was released. The call has been put back in the mentor's diary.` });
+    // The hold was let go before the payment came through: hold it again only if the time is still free.
+    const mentorSet = await settingsFor(moved.mentor_id);
+    const s = Date.parse(booking.starts_at), e = Date.parse(booking.ends_at);
+    const { data: near } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status").eq("mentor_id", moved.mentor_id).eq("status", "booked").neq("id", bookingId)
+      .gte("starts_at", new Date(s - 4 * 3600000).toISOString()).lte("starts_at", new Date(e + 4 * 3600000).toISOString());
+    const free = s > Date.now() && !clashes({ startsMs: s, endsMs: e, bookings: near || [], bufferMin: mentorSet.buffer_minutes });
+    const back = free ? await db.from("mentor_bookings").update({ status: "booked", cancel_reason: null, cancelled_at: null }).eq("id", bookingId) : { error: true };
+    if (back.error) {
+      // the time has gone: they pick again (not charged again), and the €150 goes back once the office approves
+      await db.from("mentor_bookings").update({ status: "cancelled", cancel_reason: `Paid after the hold ended, time taken · refund ${eur(CALL_FEE_CENTS)} ${TO_APPROVE}` }).eq("id", bookingId);
+      await db.from("mentor_applications").update({ status: "call_offered", booking_id: null, payment_intent_id: null, updated_at: new Date().toISOString() }).eq("id", id);
+      await sendMail({ to: OFFICE, subject: `Check: late payment, time already taken`, text: `${nameOf(moved)} (${moved.email}) paid €150 after their held time was released, and that time has gone. They've been asked to pick another time. Approve the €150 refund on the mentor portal board.`, onceKey: `ma-late-${bookingId}` });
+      await sendMail({ to: moved.email, subject: "Please pick another time for your discovery call", ...plain([`Hi ${first(moved.first_name)},`, `Your payment came through after the time you chose had been released, and someone else has since booked it. Sorry about that. Your €150 will be refunded to your card.`, `Please pick another time in your BirdBox account, under Mentorship: ${learnStartLink(moved.email, 30)}`, `BirdBox Coaching`]), onceKey: `ma-late-mentee-${bookingId}` });
+      return { booking: null, app: moved };
+    }
+    await sendMail({ to: OFFICE, subject: `Check: late payment for a discovery call`, text: `${nameOf(moved)} (${moved.email}) paid €150 after their held time was released. The call has been put back in the mentor's diary.`, onceKey: `ma-late-${bookingId}` });
   }
   await db.from("mentor_bookings").update({ note: "BirdBox Mentorship discovery call (paid)" }).eq("id", bookingId);
   const mentor = await mentorById(moved.mentor_id);
@@ -318,15 +378,21 @@ export async function fetchTranscript(bookingId, timeoutMs = 8000) {
   if (!KEY) throw new Error("WHEREBY_API_KEY missing");
   const { data: b } = await db.from("mentor_bookings").select("*").eq("id", bookingId).maybeSingle();
   if (!b || !b.transcription_id || b.transcript) return false;
+  // One id per transcription: a dropped call that restarts makes a second one, joined on in order.
+  const ids = String(b.transcription_id).split(/\s+/).filter(Boolean);
   const signal = AbortSignal.timeout(timeoutMs);
-  const res = await fetch(`https://api.whereby.dev/v1/transcriptions/${b.transcription_id}/access-link?validForSeconds=600`, { headers: { Authorization: `Bearer ${KEY}` }, signal });
-  if (!res.ok) throw new Error(`Whereby access-link ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const link = await res.json();
-  const url = link.accessLink || link.url || link.downloadLink;
-  if (!url) throw new Error("no transcript link");
-  const file = await fetch(url, { signal });
-  if (!file.ok) throw new Error(`transcript download ${file.status}`);
-  const text = (await file.text()).slice(0, 500000);
+  const parts = [];
+  for (const tid of ids) {
+    const res = await fetch(`https://api.whereby.dev/v1/transcriptions/${encodeURIComponent(tid)}/access-link?validForSeconds=600`, { headers: { Authorization: `Bearer ${KEY}` }, signal });
+    if (!res.ok) throw new Error(`Whereby access-link ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const link = await res.json();
+    const url = link.accessLink || link.url || link.downloadLink;
+    if (!url) throw new Error("no transcript link");
+    const file = await fetch(url, { signal });
+    if (!file.ok) throw new Error(`transcript download ${file.status}`);
+    parts.push((await file.text()).trim());
+  }
+  const text = parts.join("\n\n(The call reconnected here.)\n\n").slice(0, 500000);
   const { data: saved } = await db.from("mentor_bookings").update({ transcript: text, transcript_ready_at: new Date().toISOString() })
     .eq("id", b.id).is("transcript", null).select("id").maybeSingle();
   if (!saved) return false;
@@ -376,6 +442,15 @@ export async function moveByMentee(app, startsAt) {
     note: `${b.note || "BirdBox Mentorship discovery call"} (${MOVED_MARK} from ${b.starts_at})`,
     room_url: null, host_url: null, meeting_id: null, call_language: null, room_opened_at: null }).eq("id", b.id).eq("status", "booked").select("*").maybeSingle();
   if (upd.error) { if (upd.error.code === "23505") return { error: "That time has just gone. Please pick another." }; throw upd.error; }
+  if (!upd.data) return { error: "There's no booked call to move." };
+  // someone booked an overlapping time at the same moment: put it back
+  const set = await settingsFor(b.mentor_id), s = Date.parse(slot.starts_at), e = Date.parse(slot.ends_at);
+  const { data: near } = await db.from("mentor_bookings").select("id, starts_at, ends_at, status").eq("mentor_id", b.mentor_id).eq("status", "booked").neq("id", b.id)
+    .gte("starts_at", new Date(s - 4 * 3600000).toISOString()).lte("starts_at", new Date(e + 4 * 3600000).toISOString());
+  if (clashes({ startsMs: s, endsMs: e, bookings: near || [], bufferMin: set.buffer_minutes })) {
+    await db.from("mentor_bookings").update({ starts_at: b.starts_at, ends_at: b.ends_at, note: b.note }).eq("id", b.id);
+    return { error: "That time has just gone. Please pick another." };
+  }
   const nb = upd.data, mentor = await mentorById(b.mentor_id);
   const mentee = { name: nameOf(app), email: app.email };
   const invite = inviteFor({ booking: nb, mentor, mentee });
@@ -516,6 +591,14 @@ export const MENTORSHIP_START = "2027-01-04";
 // Stripe Checkout for the subscription: their mentor's weekly price × 4, every 4 weeks.
 export async function subscriptionCheckout(app, origin) {
   if (app.status !== "accepted" || app.stripe_subscription_id) return { error: app.stripe_subscription_id ? "You're already enrolled." : "There's no offer to confirm." };
+  // Already confirmed on Stripe (the webhook hasn't landed yet), or a Checkout page still open: never a second subscription.
+  if (!app.stripe_customer_id) return { error: "We couldn't find your saved details. Please reply to any of our emails and we'll sort it." };
+  const subs = await stripe.subscriptions.list({ customer: app.stripe_customer_id, status: "all", limit: 20 });
+  const live = (subs.data || []).find((x) => x.metadata?.kind === SUB_KIND && x.metadata?.application_id === app.id && ["trialing", "active", "past_due", "incomplete"].includes(x.status));
+  if (live) return { error: "You're already enrolled. It can take a minute to show here: refresh the page." };
+  const open = await stripe.checkout.sessions.list({ customer: app.stripe_customer_id, status: "open", limit: 20 });
+  const mine = (open.data || []).find((x) => x.metadata?.kind === SUB_KIND && x.metadata?.application_id === app.id && x.url);
+  if (mine) return { url: mine.url };
   const { MENTOR_TEAM, priceOf } = await import("../../portal/mentor/mentor-team.js");
   const team = MENTOR_TEAM.find((m) => m.id === app.mentor_id);
   const weekly = priceOf(team || {}), gross = weekly * 4 * 100;
@@ -561,7 +644,16 @@ export async function onSubscriptionConfirmed(session) {
   const sub = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
   const { data: app } = await db.from("mentor_applications").update({ stripe_subscription_id: sub, enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq("id", id).is("stripe_subscription_id", null).select("*").maybeSingle();
-  if (!app) return;
+  if (!app) {
+    // A second subscription for someone already enrolled: cancel it before it ever charges, and tell the office.
+    const { data: had } = await db.from("mentor_applications").select("first_name, last_name, email, stripe_subscription_id").eq("id", id).maybeSingle();
+    if (sub && had?.stripe_subscription_id && had.stripe_subscription_id !== sub) {
+      let cancelled = false;
+      try { await stripe.subscriptions.cancel(sub); cancelled = true; } catch (err) { console.error("mentorship second sub cancel", err.message); }
+      await sendMail({ to: OFFICE, subject: `Check: second mentorship subscription for ${nameOf(had)}`, text: `${nameOf(had)} (${had.email}) confirmed their mentorship twice. The first subscription (${had.stripe_subscription_id}) is kept. The second (${sub}) ${cancelled ? "has been cancelled. Check in Stripe that nothing was charged on it." : "could NOT be cancelled: cancel it in Stripe now."}`, onceKey: `ma-sub2-${sub}` });
+    }
+    return;
+  }
   const mentor = await mentorById(app.mentor_id);
   await sendMail({ to: app.email, subject: "You're enrolled: BirdBox Mentorship starts 4 January", ...plain([`Hi ${first(app.first_name)},`,
     `You're enrolled in BirdBox Mentorship with ${mentor.name}, starting Monday 4 January 2027. Your first payment is taken then, and every 4 weeks after. You can manage or cancel your mentorship in your BirdBox account, under Mentorship.`,

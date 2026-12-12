@@ -3064,7 +3064,7 @@ async function mentorshipApplication() {
   if (!r.ok) throw new Error("learn-mentorship " + r.status);
   return (await r.json()).application;
 }
-let mtAppP = null;
+let mtAppP = null, mtJoinTimer = null;
 async function loadMentorship() {
   // their own only (staff can read every mentorship)
   const { data: { session } } = await db.auth.getSession();
@@ -3112,12 +3112,23 @@ async function loadMentorship() {
       ${step(3, "Discovery call", callText)}
       ${step(4, "You're enrolled", "After your call you get your Discovery Report, and your mentorship programme is set up here, ready for 4 January.")}
     </ol>
-    <div id="mt-book"></div>
+    <div id="mt-pending"></div><div id="mt-book"></div>
     <p class="sub" style="font-size:14px;color:var(--muted);margin:0">Questions? Reply to any of our emails or write to info@birdboxcoaching.com.</p>`;
-  if (app.status === "call_offered") mtBookPicker($("mt-book"), app, tz, first, callWhen);
+  clearTimeout(mtJoinTimer);
+  if (app.status === "call_offered") {
+    mtBookPicker($("mt-book"), app, tz, first, callWhen);
+    // a time held while their bank confirms the payment: finish it, or pick again (the old one is then let go)
+    const pp = app.pending_payment;
+    if (pp?.pay_url) $("mt-pending").innerHTML = (`<div class="card" style="padding:16px;margin:0 0 16px;max-width:620px;border-color:#2f7fd0"><b>Finish your payment</b><p class="sub" style="margin:6px 0 12px">We're holding <b style="color:var(--ink)">${mtEsc(callWhen(pp.starts_at))}</b> for you while your bank confirms the €150. If it isn't confirmed within 2 hours, the time is let go and nothing is charged.</p><div class="btns"><a class="btn main" href="${mtEsc(pp.pay_url)}">Confirm the payment →</a></div><p class="sub" style="margin:10px 0 0;font-size:13px;color:var(--muted)">Or pick a different time below: the held time is let go and that payment is cancelled.</p></div>`);
+  }
   if (app.report) { mtReportBox($("mt-book"), app, first); return; }
   if (app.booking?.join_window) mtJoinBox($("mt-book"), app, first);
-  else if (app.status === "call_booked" && app.booking) mtChangeBox($("mt-book"), app, tz, first, callWhen);
+  else if (app.status === "call_booked" && app.booking && Date.parse(app.booking.starts_at) > Date.now()) {
+    mtChangeBox($("mt-book"), app, tz, first, callWhen);
+    // the Join box appears by itself 15 minutes before, if the page is still open
+    const wait = Date.parse(app.booking.starts_at) - 15 * 60000 - Date.now();
+    if (wait < 24 * 3600000) mtJoinTimer = setTimeout(() => { mtAppP = null; loadMentorship(); }, Math.max(wait, 0) + 2000);
+  }
 }
 
 // The Discovery Report in their mentorship portfolio, and the offer with it
@@ -3149,7 +3160,14 @@ function mtReportBox(el, app, mentorFirst) {
       location.href = out.url;
     } catch (err) { btn.disabled = false; msg.className = "msg err"; msg.textContent = err.message; }
   };
-  const sb = el.querySelector("#mt-sub"); if (sb) sb.onclick = () => go("subscribe", sb);
+  const sb = el.querySelector("#mt-sub");
+  if (sb && /mentorship=enrolled/.test(location.search)) {
+    // back from Stripe: the enrolment lands in a few seconds
+    sb.disabled = true; sb.textContent = "Confirming your mentorship…";
+    if ((mtReportBox.tries = (mtReportBox.tries || 0) + 1) <= 12) { clearTimeout(mtJoinTimer); mtJoinTimer = setTimeout(() => { mtAppP = null; loadMentorship(); }, 5000); }
+    else { sb.disabled = false; sb.textContent = "Confirm my mentorship →"; el.querySelector("#mt-sub-msg").textContent = "If you've just confirmed, it can take a minute to show. Refresh the page before trying again."; }
+  }
+  if (sb) sb.onclick = () => go("subscribe", sb);
   const mb = el.querySelector("#mt-manage"); if (mb) mb.onclick = () => go("manage", mb);
 }
 
@@ -3182,14 +3200,14 @@ function mtChangeBox(el, app, tz, mentorFirst, callWhen) {
 // Joining the discovery call (Nathan, 3 Dec 2026): from 15 minutes before.
 // The room only exists once the mentor presses Start call and picks the
 // language, so until then this waits and checks every 15 seconds.
-let mtJoinTimer = null;
 function mtJoinBox(el, app, mentorFirst) {
   clearTimeout(mtJoinTimer);
   const url = app.booking.room_url;
   el.innerHTML = url
     ? `<div class="card" style="padding:16px;margin:0 0 16px;max-width:620px;border-color:#2f7fd0"><b>Your call is open.</b><p class="sub" style="margin:6px 0 12px">${mtEsc(mentorFirst)} is ready for you. Allow your camera and microphone when your browser asks.</p><div class="btns"><a class="btn main" href="${mtEsc(url)}" target="_blank" rel="noopener">Join my discovery call →</a></div></div>`
     : `<div class="card" style="padding:16px;margin:0 0 16px;max-width:620px"><b>Your call starts soon.</b><p class="sub" style="margin:6px 0 0">${mtEsc(mentorFirst)} will open the call in a moment. This page will show a Join button as soon as they do; there's no need to refresh.</p></div>`;
-  if (!url) mtJoinTimer = setTimeout(() => { mtAppP = null; loadMentorship(); }, 15000);
+  // keeps checking: the Join button appears when the mentor opens the call, and follows them if they restart it in another language
+  mtJoinTimer = setTimeout(() => { mtAppP = null; loadMentorship(); }, 15000);
 }
 
 // Picking a discovery-call time (Nathan, 2 Dec 2026): the mentor's open
