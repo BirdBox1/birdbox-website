@@ -159,6 +159,9 @@ const TASKS = {
   "tgc-kip": { page: "kip-eye.html", title: "Kipping coaches eye",
     text: "Film kipping toes to bar or kipping pull-ups from the side, mark the links on the start, and see which reps are virtuous, bend and kick, or push away, and where the swing and the pull break.",
     count: (row) => { const n = ((row && row.data && row.data.obs) || []).length; return n ? n + (n === 1 ? " observation" : " observations") : null; } },
+  "tgc-inv-rp": { page: "reflect.html?t=tgc-inv-rp", title: "Reflection — coaching inversion",
+    text: "A reflective practice cycle on how you coach headstands, handstands, handstand push-ups and handstand walks: think, plan and coach, then reflect.",
+    count: (row) => { const a = (row && row.data && row.data.a) || {}; if (!Object.values(a).some((v) => String(v || "").trim())) return null; return row.data.coached ? "Step 3 · after coaching" : "In progress"; } },
   "tgc-pull": { page: "pull-eye.html", title: "Pull-up and beat swing coaches eye",
     text: "Film a strict pull-up or a beat swing from the side, mark the links on the start hang, and see where the hollow and arch shapes break.",
     count: (row) => { const n = ((row && row.data && row.data.obs) || []).length; return n ? n + (n === 1 ? " observation" : " observations") : null; } },
@@ -196,10 +199,11 @@ const UNITS = [
   { n: 12, name: "Butterfly Pull-Ups and Bar Muscle-Ups", tools: ["tgc-headpath", "tgc-bmu-rp"] },
   { n: 13, name: "Pistols", tools: ["tgc-valgus", "tgc-pistol-rp"] },
   { n: 14, name: "Push-Ups and Low Rings", tools: ["tgc-push", "tgc-push-rp"] },
+  { n: 16, name: "Inversion", tools: ["tgc-inv-rp"] },
   { n: 17, name: "Programming", tools: ["tgc-power", "tgc-cases"] },
 ];
 // The lesson buttons link here with ?tool=<short name>; send them on to the task.
-const SHORT = { start: "tgc-start", headpath: "tgc-headpath", movement: "tgc-movement", methodology: "tgc-methodology", warmupeye: "tgc-warmup-eye", warmupplan: "tgc-warmup-plan", pelvis: "tgc-pelvis", hollow: "tgc-hollow", arch: "tgc-arch", archrp: "tgc-arch-rp", rocksrp: "tgc-rocks-rp", lsitwod: "tgc-lsit-wod", lsitrp: "tgc-lsit-rp", hang: "tgc-hang", hangrp: "tgc-hang-rp", pull: "tgc-pull", pullrp: "tgc-pull-rp", kip: "tgc-kip", kiprp: "tgc-kip-rp", bmurp: "tgc-bmu-rp", valgus: "tgc-valgus", pistolrp: "tgc-pistol-rp", push: "tgc-push", pushrp: "tgc-push-rp", programming: "tgc-cases", power: "tgc-power" };
+const SHORT = { start: "tgc-start", headpath: "tgc-headpath", movement: "tgc-movement", methodology: "tgc-methodology", warmupeye: "tgc-warmup-eye", warmupplan: "tgc-warmup-plan", pelvis: "tgc-pelvis", hollow: "tgc-hollow", arch: "tgc-arch", archrp: "tgc-arch-rp", rocksrp: "tgc-rocks-rp", lsitwod: "tgc-lsit-wod", lsitrp: "tgc-lsit-rp", hang: "tgc-hang", hangrp: "tgc-hang-rp", pull: "tgc-pull", pullrp: "tgc-pull-rp", kip: "tgc-kip", kiprp: "tgc-kip-rp", bmurp: "tgc-bmu-rp", valgus: "tgc-valgus", pistolrp: "tgc-pistol-rp", push: "tgc-push", pushrp: "tgc-push-rp", invrp: "tgc-inv-rp",programming: "tgc-cases", power: "tgc-power" };
 const withParam = (page, kv) => page + (page.includes("?") ? "&" : "?") + kv;
 
 let session = null;
