@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/error-report.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Handstand push-up workout planner — BirdBox Learn</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { --paper:#14100F; --panel:#1C1719; --panel2:#2B2628; --ink:#F2EFEF; --muted:#B7B1B3;
+          --line:#342F31; --accent:#E0555A; --bad:#F0797D; --good:#5CC48A; --amber:#F2B24C; }
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);min-height:100vh;
+    font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .bar{display:flex;align-items:center;gap:14px;padding:12px 20px;padding-top:max(12px,env(safe-area-inset-top));
+    border-bottom:1px solid var(--line);background:#0d0b0b}
+  .bar img{height:34px;width:auto;display:block}
+  .bar .name{font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .bar .nav{margin-left:auto;display:flex;gap:8px}
+  .btn{display:inline-block;font:inherit;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    padding:12px 20px;background:var(--accent);color:#fff;border:1px solid var(--accent);cursor:pointer;text-decoration:none;text-align:center}
+  .btn:hover{background:transparent;color:var(--accent)}
+  .btn.ghost{background:none;color:var(--ink);border-color:#6A6466}
+  .btn.small{font-size:11px;padding:7px 12px}
+  .wrap{max-width:900px;margin:0 auto;padding:36px 20px 64px}
+  .kicker{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+  .kicker a{color:inherit;text-decoration:none}
+  h1{font-size:clamp(26px,4vw,38px);line-height:1.05;font-weight:800;text-transform:uppercase;margin:0 0 10px}
+  h2{font-size:15px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 12px}
+  .lede{color:var(--muted);font-size:16px;line-height:1.6;margin:0 0 24px;max-width:70ch}
+  .sub{color:var(--muted);font-size:14.5px;line-height:1.55;margin:0 0 14px}
+  .hidden{display:none!important}
+  .panel{background:var(--panel);border:1px solid var(--line);padding:22px;margin-bottom:18px}
+  .card{background:var(--panel);border:1px solid var(--line);padding:22px;max-width:440px}
+  .card label{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
+  .card input{width:100%;font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line);margin-bottom:6px}
+  .msg{font-size:14px;line-height:1.5;margin:12px 0 0;min-height:1em}
+  .msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
+  label.f{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+  textarea,select,input[type=text],input[type=number]{width:100%;font:inherit;font-size:15px;padding:10px 11px;background:var(--paper);color:var(--ink);border:1px solid var(--line);line-height:1.5}
+  textarea{min-height:70px;resize:vertical}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .state{font-size:13px;color:var(--muted)}
+  .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips label{display:flex;gap:6px;align-items:center;font-size:14px;border:1px solid var(--line);padding:7px 10px;cursor:pointer;background:var(--paper)}
+  .chips input{accent-color:var(--accent)}
+  .seg3{display:flex;flex-wrap:wrap;gap:4px}
+  .seg3 button{font:inherit;font-size:13px;padding:8px 12px;background:var(--paper);color:var(--muted);border:1px solid var(--line);cursor:pointer}
+  .seg3 button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .hint{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--good);background:var(--panel2);font-size:14px;line-height:1.5}
+  .q{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0}
+  .q > span{min-width:130px;font-size:14px;color:var(--muted)}
+  /* the scale grid: rounds across, parts down, totals behind the line */
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px 0 0}
+  table.sc{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+  table.sc th{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;padding:6px 4px;border-bottom:1px solid var(--line)}
+  table.sc th.l{text-align:left}
+  table.sc td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle;text-align:center}
+  table.sc td.l{text-align:left}
+  table.sc td.tot,table.sc th.tot{border-left:3px solid var(--ink);font-weight:800;white-space:nowrap;padding-left:10px}
+  table.sc tr.as td{color:var(--muted);font-style:italic}
+  table.sc tr.as td.tot{font-style:normal}
+  table.sc select{font-size:13px;padding:7px 6px;min-width:110px}
+  table.sc input[type=text]{font-size:14px;padding:7px 8px;min-width:150px}
+  table.sc input[type=number]{font-size:14px;padding:7px 4px;width:58px;text-align:center}
+  table.sc .u{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+  .ix{display:flex;gap:4px;justify-content:flex-end}
+  .ix button{background:none;border:1px solid var(--line);color:var(--muted);font-size:15px;width:32px;height:32px;cursor:pointer}
+  .ptype{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  details.ex{margin:0 0 18px;border:1px solid var(--line);background:var(--panel)}
+  details.ex summary{cursor:pointer;padding:14px 18px;font-weight:800;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  details.ex .exb{padding:0 18px 8px}
+  details.ex .st{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.5}
+  details.ex .num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
+  details.ex .st > div{flex:1;min-width:0}
+  details.ex .k{margin:2px 0 8px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  details.ex p{margin:0}
+  details.ex .board{font-weight:700;background:var(--paper);border:1px solid var(--line);padding:10px 12px;display:inline-block}
+  details.ex .small{color:var(--muted);font-size:14px;margin-top:8px}
+  details.ex table.sc{min-width:420px}
+  @media print{
+    body{background:#fff;color:#000} .bar,.noprint{display:none!important}
+    .panel{border:1px solid #ccc;background:none} textarea,select,input{border:1px solid #ccc;background:#fff;color:#000}
+    .seg3 button{background:#fff;color:#000} .seg3 button.on{background:#85151A;color:#fff}
+    table.sc td.tot,table.sc th.tot{border-left-color:#000} .scroll{overflow:visible}
+  }
+</style>
+<link rel="icon" href="/favicon-tgc.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon-tgc.png">
+</head>
+<body>
+<div class="bar">
+  <a href="/learn/"><img src="/brand/birdBox.png" alt="BirdBox"></a>
+  <span class="name">My TGC portfolio</span>
+  <div class="nav"><a class="btn ghost small" href="index.html">My TGC portfolio</a> <a class="btn ghost small" href="/learn/" id="b-course">← Back to my course</a></div>
+</div>
+
+<main class="wrap">
+  <p id="loading" class="lede">Loading…</p>
+
+  <section id="login" class="hidden">
+    <p class="kicker">BirdBox Learn</p>
+    <h1>My TGC portfolio</h1>
+    <p class="lede">Log in with the email address you bought your course with, and your handstand push-up workout planner opens here.</p>
+    <form class="card" id="login-form">
+      <label for="l-email">Email</label>
+      <input id="l-email" type="email" autocomplete="email" required>
+      <label for="l-pass">Password</label>
+      <input id="l-pass" type="password" autocomplete="current-password">
+      <button class="btn" type="submit">Log in</button>
+      <button class="btn ghost" id="l-link" type="button" style="margin-top:10px">Email me a login link</button>
+      <div id="l-msg" class="msg"></div>
+    </form>
+  </section>
+
+  <section id="soon" class="hidden">
+    <p class="kicker">The Gymnastics Course</p>
+    <h1>Coming soon</h1>
+    <p class="lede">The TGC portfolio is still being built. It will open here once it is ready.</p>
+    <a class="btn" href="/learn/">← My courses</a>
+  </section>
+
+  <section id="eye" class="hidden">
+    <p class="kicker"><a href="index.html">← My portfolio</a> · The Gymnastics Course · Lesson 16 · Inversion</p>
+    <h1>My handstand push-up workout of the day</h1>
+    <p class="lede">Plan a workout with handstand push-ups, then build a scale for an athlete who is still developing them. Use isometric, eccentric and concentric contractions and skill work in any combination. Think about the athlete's level, the intended stimulus, and the total volume and intensity across the whole workout.</p>
+    <details class="ex noprint">
+      <summary>See a worked example</summary>
+      <div class="exb">
+        <div class="st"><span class="num">1</span><div><p class="k">My workout</p><p class="board">Diane<br>21-15-9 deadlifts and handstand push-ups</p></div></div>
+        <div class="st"><span class="num">2</span><div><p class="k">My athlete</p><p>Can hold a handstand against the wall and control the lowering, but cannot press a strict handstand push-up yet.</p></div></div>
+        <div class="st"><span class="num">3</span><div><p class="k">The intended stimulus</p><p>High intensity. The scale should let them finish at the same time as an athlete doing it as written.</p></div></div>
+        <div class="st"><span class="num">4</span><div><p class="k">My scale</p>
+          <div class="scroll"><table class="sc">
+            <tr><th class="l">Part</th><th>21</th><th>15</th><th>9</th><th class="tot">Total</th></tr>
+            <tr><td class="l"><span class="ptype">Isometric</span><br>Handstand hold</td><td>5s</td><td>4s</td><td>3s</td><td class="tot">12s</td></tr>
+            <tr><td class="l"><span class="ptype">Eccentric</span><br>Lower from handstand</td><td>5s</td><td>4s</td><td>3s</td><td class="tot">12s</td></tr>
+            <tr><td class="l"><span class="ptype">Concentric</span><br>Push-ups</td><td>15</td><td>10</td><td>5</td><td class="tot">30 reps</td></tr>
+          </table></div>
+          <p class="small">Every round: kick up and hold, lower under control, feet to the floor, then the push-ups.</p></div></div>
+        <div class="st"><span class="num">5</span><div><p class="k">Why this scale</p><p>They learn what it is like to be upside down under fatigue, they control the eccentric without loading the neck on a press they cannot do yet, and the concentric reps bring the intensity back.</p></div></div>
+        <div class="st"><span class="num">6</span><div><p class="k">After the session</p><p>Finished with the athletes doing it as written, and kept the shape on every hold.</p></div></div>
+      </div>
+    </details>
+
+    <div class="panel">
+      <h2>1. My workout</h2>
+      <p class="sub">Write the workout as you would put it on the board.</p>
+      <textarea id="p-workout" style="min-height:80px" placeholder="e.g. Diane: 21-15-9 deadlifts and handstand push-ups"></textarea>
+      <div class="g2">
+        <div><label class="f" for="p-rounds">Handstand push-ups per round, as written</label>
+          <input type="text" id="p-rounds" placeholder="e.g. 21-15-9"></div>
+        <div><label class="f" for="p-time">How long it should take</label>
+          <input type="text" id="p-time" placeholder="e.g. Under 5 minutes"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>2. My athlete</h2>
+      <p class="sub">The athlete, or group, you are building this scale for.</p>
+      <label class="f" for="p-who">Athlete or group</label>
+      <input type="text" id="p-who" placeholder="e.g. Jeremy">
+      <label class="f" for="p-now">Where they are now</label>
+      <textarea id="p-now" placeholder="e.g. Holds a handstand against the wall for 20 seconds and lowers to a headstand with control. Cannot press a strict handstand push-up yet."></textarea>
+      <label class="f" for="p-towards">What they are developing towards</label>
+      <textarea id="p-towards" placeholder="e.g. A strict handstand push-up, then kipping handstand push-ups in a workout."></textarea>
+      <div class="q"><span>Commitment</span><div class="seg3" id="s-commit"></div></div>
+      <div class="q"><span>Experience</span><div class="seg3" id="s-exp"></div></div>
+      <p class="hint" id="style-hint" hidden></p>
+    </div>
+
+    <div class="panel">
+      <h2>3. The intended stimulus</h2>
+      <p class="sub">What is this workout for, and what should it feel like?</p>
+      <div class="chips" id="stim"></div>
+      <label class="f" for="p-stim">Explain the stimulus as you would to the class</label>
+      <textarea id="p-stim" placeholder="e.g. Fast and heavy breathing. Diane is a sprint: if you are going over 5 minutes, the scale is wrong for today."></textarea>
+    </div>
+
+    <div class="panel">
+      <h2>4. My scale</h2>
+      <p class="sub">Build the scale from isometric, eccentric and concentric contractions and skill work, in any combination and in the order the athlete does them. Put seconds or reps in each round. The totals behind the line show the volume across the whole workout.</p>
+      <div class="scroll"><table class="sc" id="grid"></table></div>
+      <div class="row noprint" style="margin-top:10px" id="adds"></div>
+    </div>
+
+    <div class="panel">
+      <h2>5. Why this scale</h2>
+      <label class="f" for="w-level" style="margin-top:0">How it fits the athlete's level, and what it develops</label>
+      <textarea id="w-level" placeholder="e.g. The holds and the eccentric build the strength and the position upside down that the press needs."></textarea>
+      <label class="f" for="w-stim">How it keeps the intended stimulus</label>
+      <textarea id="w-stim" placeholder="e.g. They finish in the same time as the athletes doing it as written, so the intensity is the same."></textarea>
+      <label class="f" for="w-vol">The total volume and intensity across the workout</label>
+      <textarea id="w-vol" placeholder="e.g. 24 seconds upside down and 30 push-ups in total. The seconds come down each round as fatigue builds, so the shape holds."></textarea>
+    </div>
+
+    <div class="panel">
+      <h2>6. After the session</h2>
+      <p class="sub">Did the scale work for this athlete?</p>
+      <div class="g2">
+        <div><label class="f" for="a-time">Their time</label><input type="text" id="a-time" placeholder="e.g. 4:40"></div>
+        <div><label class="f" for="a-written">Time of an athlete doing it as written</label><input type="text" id="a-written" placeholder="e.g. 4:30"></div>
+      </div>
+      <div class="q"><span>Hit the stimulus</span><div class="seg3" id="s-hit"></div></div>
+      <div class="q"><span>Kept the shape</span><div class="seg3" id="s-shape"></div></div>
+      <div class="q"><span>Next time</span><div class="seg3" id="s-next"></div></div>
+      <label class="f" for="a-notes">What you noticed, and what you will change</label>
+      <textarea id="a-notes" style="min-height:100px" placeholder="e.g. The holds were solid but the eccentric sped up in the round of 9. Next time keep 3 seconds and add one more round of holds."></textarea>
+    </div>
+
+    <div class="row noprint">
+      <button class="btn" id="b-save" type="button">Save</button>
+      <button class="btn ghost" id="b-pdf" type="button">Download PDF</button>
+      <span class="state" id="state"></span>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm";
+
+const db = createClient("https://yvdmazpxtpuvidlcifnq.supabase.co", "sb_publishable_GOrQSPEuHhbKLQMgqsATvg_rKpro7uZ");
+const $ = (id) => document.getElementById(id);
+const show = (id) => ["loading", "login", "soon", "eye"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
+
+// While the TGC portfolio is built and tested, only these logins can open it; everyone else sees
+// "coming soon". Keep this list the same in every page in learn/portfolio/tgc/.
+// To launch: set TGC_LIVE to true in all of them, and add tgc1 to PORTFOLIOS in /learn/index.html.
+const TGC_LIVE = false, TGC_TESTERS = ["nathan@birdboxcoaching.com"];
+const canOpen = (s) => TGC_LIVE || TGC_TESTERS.includes(String((s && s.user && s.user.email) || "").toLowerCase());
+
+const TOOL = "tgc-hspu-wod";
+// Lesson 16 · Inversion. The Diane example and the coaching styles come from the TGC lecture
+// "WOD coaching timeline": isometric, eccentric and concentric work so a developing athlete
+// finishes in the same time as an athlete doing the workout as written.
+const STIM = [["intensity", "Intensity"], ["volume", "Volume"], ["tut", "Time under tension"], ["skill", "Skill and position"]];
+const PARTS = [["iso", "Isometric", "s"], ["ecc", "Eccentric", "s"], ["con", "Concentric", "reps"], ["skill", "Skill", "reps"]];
+const UNITS = [["s", "seconds"], ["reps", "reps"]];
+const HL = [["high", "High"], ["low", "Low"]];
+// the four-way complex: commitment × experience → coaching style
+const STYLE = {
+  "high-high": "High commitment, high experience: delegate. Give them the task and trust them with it, while you still cue them as you pass.",
+  "low-low": "Low commitment, low experience: tell. Tell them what to do and when to do it, and keep them moving.",
+  "low-high": "Low commitment, high experience: sell. Explain why this scale will develop them towards what they want.",
+  "high-low": "High commitment, low experience: coach. They will take on what you say, so give them a smart, progressive scale.",
+};
+const HIT = [["yes", "Yes"], ["partly", "Partly"], ["notyet", "Not yet"]];
+const NEXT = [["down", "Make it easier"], ["stay", "Keep it"], ["up", "Progress it"]];
+
+let session = null, doc = null, timer = null;
+$("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
+  if (error) { $("l-msg").className = "msg err"; $("l-msg").textContent = "That email and password did not match. Try again, or use the login link."; return; }
+  boot();
+});
+$("l-link").addEventListener("click", async () => {
+  const email = $("l-email").value.trim().toLowerCase();
+  if (!email.includes("@")) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Type your email first."; return; }
+  const sent = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, next: location.pathname + location.search }) }).then((r) => r.ok).catch(() => false);
+  if (!sent) { $("l-msg").className = "msg err"; $("l-msg").textContent = "Something went wrong sending the link. Try again, or write to info@birdboxcoaching.com."; return; }
+  $("l-msg").className = "msg ok"; $("l-msg").textContent = "If that email has a course, a login link is on its way. Tap it and you come straight back here.";
+});
+// The lesson opens this page in a new tab, so "back" saves, closes it, and the lesson is still underneath.
+$("b-course").onclick = async (e) => {
+  e.preventDefault();
+  if (doc) await save();
+  window.close(); setTimeout(() => { location.href = "/learn/"; }, 300);
+};
+async function unlock() {
+  try {
+    const { data } = await db.from("learn_portfolio").select("data").eq("user_id", session.user.id).eq("tool", "_unlocked").maybeSingle();
+    const list = (data && data.data && data.data.tools) || [];
+    if (!list.includes(TOOL)) await db.from("learn_portfolio").upsert({ user_id: session.user.id, tool: "_unlocked", data: { tools: [...list, TOOL] } }, { onConflict: "user_id,tool" });
+  } catch (e) { /* never block the task */ }
+}
+function changed() { $("state").textContent = "Unsaved changes"; clearTimeout(timer); timer = setTimeout(save, 1500); }
+async function save() {
+  clearTimeout(timer);
+  const row = { user_id: session.user.id, tool: TOOL, data: doc, updated_at: new Date().toISOString() };
+  const { error } = await db.from("learn_portfolio").upsert(row, { onConflict: "user_id,tool" });
+  if (error) { $("state").textContent = "Not saved — " + error.message; return false; }
+  $("state").textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return true;
+}
+$("b-save").onclick = async () => { if (await save()) $("state").textContent = "Saved ✓"; };
+$("b-pdf").onclick = async () => { await save(); window.print(); };
+async function boot() {
+  ({ data: { session } } = await db.auth.getSession());
+  if (!session) { show("login"); return; }
+  if (!canOpen(session)) { show("soon"); return; }
+  if (new URLSearchParams(location.search).get("tool")) unlock();
+  const { data } = await db.from("learn_portfolio").select("data").eq("user_id", session.user.id).eq("tool", TOOL).maybeSingle();
+  doc = (data && data.data) || {};
+  doc.athlete = doc.athlete || {}; doc.why = doc.why || {}; doc.after = doc.after || {}; doc.parts = doc.parts || [];
+  render(); show("eye");
+}
+
+// a text box bound to doc[obj][key] (or doc[key])
+function bind(id, obj, key, after) {
+  const el = $(id), o = obj ? doc[obj] : doc; el.value = o[key] || "";
+  el.oninput = () => { o[key] = el.value; if (after) after(); changed(); };
+}
+// a row of buttons where one (or none) is chosen
+function seg(id, list, o, key, after) {
+  const box = $(id); box.innerHTML = "";
+  for (const [k, t] of list) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+    b.classList.toggle("on", o[key] === k); b.setAttribute("aria-pressed", o[key] === k);
+    b.onclick = () => { o[key] = o[key] === k ? "" : k; seg(id, list, o, key, after); if (after) after(); changed(); };
+    box.appendChild(b);
+  }
+}
+function styleHint() {
+  const a = doc.athlete, t = a.commit && a.exp ? STYLE[a.commit + "-" + a.exp] : "";
+  $("style-hint").textContent = t ? "Coaching style: " + t : ""; $("style-hint").hidden = !t;
+}
+// the rounds as written, e.g. "21-15-9" → [21, 15, 9]; up to 10 rounds, 3 empty ones if not filled in yet
+const rounds = () => { const n = (String(doc.rounds || "").match(/\d+/g) || []).slice(0, 10).map(Number); return n; };
+const fmt = (n, u) => (u === "s" ? n + "s" : n + (n === 1 ? " rep" : " reps"));
+
+function renderGrid() {
+  const r = rounds(), cols = r.length || 3, t = $("grid"); t.innerHTML = "";
+  const head = document.createElement("tr");
+  head.innerHTML = `<th class="l">Part</th><th class="l">What they do</th><th>Unit</th>` +
+    Array.from({ length: cols }, (_, i) => `<th>${r.length ? r[i] : "Round " + (i + 1)}</th>`).join("") + `<th class="tot">Total</th><th class="noprint"></th>`;
+  t.appendChild(head);
+  if (r.length) {
+    const as = document.createElement("tr"); as.className = "as";
+    as.innerHTML = `<td class="l" colspan="2">Handstand push-ups, as written</td><td>reps</td>` + r.map((n) => `<td>${n}</td>`).join("") +
+      `<td class="tot">${fmt(r.reduce((a, b) => a + b, 0), "reps")}</td><td class="noprint"></td>`;
+    t.appendChild(as);
+  }
+  doc.parts.forEach((p, i) => {
+    const tr = document.createElement("tr");
+    const c = () => { const td = document.createElement("td"); tr.appendChild(td); return td; };
+    const ty = document.createElement("select"); ty.innerHTML = PARTS.map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); ty.value = p.type || "iso";
+    ty.onchange = () => { const def = (PARTS.find((x) => x[0] === ty.value) || [])[2]; p.type = ty.value; if (!p.unitSet && def) p.unit = def; renderGrid(); changed(); };
+    const td1 = c(); td1.className = "l"; td1.appendChild(ty);
+    const wt = document.createElement("input"); wt.type = "text"; wt.value = p.what || ""; wt.placeholder = PH[p.type] || "";
+    wt.oninput = () => { p.what = wt.value; changed(); };
+    const td2 = c(); td2.className = "l"; td2.appendChild(wt);
+    const un = document.createElement("select"); un.innerHTML = UNITS.map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); un.value = p.unit || "s";
+    un.onchange = () => { p.unit = un.value; p.unitSet = true; renderGrid(); changed(); };
+    c().appendChild(un);
+    p.v = p.v || [];
+    const totTd = document.createElement("td"); totTd.className = "tot";
+    const total = () => { totTd.textContent = fmt(p.v.slice(0, cols).reduce((a, b) => a + (Number(b) || 0), 0), p.unit || "s"); };
+    for (let k = 0; k < cols; k++) {
+      const n = document.createElement("input"); n.type = "number"; n.min = "0"; n.inputMode = "numeric"; n.value = p.v[k] ?? "";
+      n.setAttribute("aria-label", (PARTS.find((x) => x[0] === p.type) || [, "Part"])[1] + ", round " + (k + 1));
+      n.oninput = () => { p.v[k] = n.value === "" ? "" : Math.max(0, Number(n.value)); total(); changed(); };
+      c().appendChild(n);
+    }
+    total(); tr.appendChild(totTd);
+    const ix = document.createElement("div"); ix.className = "ix";
+    const up = document.createElement("button"); up.type = "button"; up.textContent = "↑"; up.title = "Move up"; up.setAttribute("aria-label", "Move this part up"); up.disabled = i === 0;
+    up.onclick = () => { doc.parts.splice(i - 1, 0, doc.parts.splice(i, 1)[0]); renderGrid(); changed(); };
+    const del = document.createElement("button"); del.type = "button"; del.textContent = "×"; del.title = "Remove"; del.setAttribute("aria-label", "Remove this part");
+    del.onclick = () => { if ((p.what || p.v.some((x) => x !== "" && x != null)) && !confirm("Remove this part from the scale?")) return; doc.parts.splice(i, 1); renderGrid(); changed(); };
+    ix.append(up, del); const tdx = c(); tdx.className = "noprint"; tdx.appendChild(ix);
+    t.appendChild(tr);
+  });
+  if (!doc.parts.length) {
+    const tr = document.createElement("tr"); tr.innerHTML = `<td class="l" colspan="${cols + 5}" style="color:var(--muted)">Add the parts of your scale with the buttons below.</td>`; t.appendChild(tr);
+  }
+}
+const PH = { iso: "e.g. Handstand hold against the wall", ecc: "e.g. Lower from handstand to headstand", con: "e.g. Push-ups", skill: "e.g. Kick-up to handstand" };
+function renderAdds() {
+  const box = $("adds"); box.innerHTML = "";
+  for (const [k, n, u] of PARTS) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = "+ " + n;
+    b.onclick = () => { doc.parts.push({ type: k, what: "", unit: u, v: [] }); renderGrid(); changed(); const ins = $("grid").querySelectorAll("input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); };
+    box.appendChild(b);
+  }
+}
+function render() {
+  bind("p-workout", null, "workout");
+  bind("p-rounds", null, "rounds", renderGrid);
+  bind("p-time", null, "time");
+  bind("p-who", "athlete", "who");
+  bind("p-now", "athlete", "now");
+  bind("p-towards", "athlete", "towards");
+  seg("s-commit", HL, doc.athlete, "commit", styleHint);
+  seg("s-exp", HL, doc.athlete, "exp", styleHint);
+  styleHint();
+  $("stim").innerHTML = "";
+  for (const [k, t] of STIM) { const l = document.createElement("label"), r = document.createElement("input"); r.type = "radio"; r.name = "stim"; r.checked = doc.stim === k; r.onchange = () => { doc.stim = k; changed(); }; l.append(r, t); $("stim").appendChild(l); }
+  bind("p-stim", null, "stimText");
+  renderGrid(); renderAdds();
+  bind("w-level", "why", "level");
+  bind("w-stim", "why", "stim");
+  bind("w-vol", "why", "vol");
+  bind("a-time", "after", "time");
+  bind("a-written", "after", "written");
+  seg("s-hit", HIT, doc.after, "hit");
+  seg("s-shape", HIT, doc.after, "shape");
+  seg("s-next", NEXT, doc.after, "next");
+  bind("a-notes", "after", "notes");
+}
+
+boot();
+</script>
+</body>
+</html>
