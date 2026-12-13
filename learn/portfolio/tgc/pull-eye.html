@@ -7,7 +7,7 @@
 <title>Pull-up and beat swing coaches eye — BirdBox Learn</title>
 <meta name="robots" content="noindex, nofollow">
 <style>
-  :root { --paper:#14100F; --panel:#1C1719; --panel2:#2B2628; --ink:#F2EFEF; --muted:#B7B1B3;
+  :root { --paper:#14100F; --panel:#1C1719; --panel2:#2B2628; --ink:#F2F2F2; --muted:#B8B8B8;
           --line:#342F31; --accent:#E0555A; --bad:#F0797D; --good:#5CC48A; --amber:#F2B24C; }
   *,*::before,*::after{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);min-height:100vh;
@@ -1090,7 +1090,7 @@ vcv.addEventListener("pointerup", vend); vcv.addEventListener("pointercancel", v
 const SERIES = [["hip", "Hip", "#E0555A"], ["sh", "Shoulder", "#F2B24C"], ["el", "Elbow", "#5CC48A"], ["knee", "Knee", "#6AA9F0"], ["toes", "Toes pointed", "#C78BEA"]];
 // the head (hip to shoulder to ear): optional, dashed, as the tracker reads the head least well (Nathan, 16 Oct: 'yes add head to see')
 let showHead = false;
-const HEAD = ["hmv", "Head movement", "#9A9496"];
+const HEAD = ["hmv", "Head movement", "#999999"];
 const legendHtml = () => SERIES.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("") + `<label class="hd"><input type="checkbox" class="hd-on"${showHead ? " checked" : ""}> Show the head (strip below) <i style="background:repeating-linear-gradient(90deg,${HEAD[2]} 0 4px,transparent 4px 7px)"></i></label>`;
 function legends() { for (const id of ["legend", "c-legend"]) { $(id).innerHTML = legendHtml(); $(id).querySelector(".hd-on").onchange = (e) => { showHead = e.target.checked; legends(); sizeCharts(); chartDraw(); cmp.forEach(cDraw); }; } }
 function sizeCharts() { $("chart").style.height = showHead ? "300px" : ""; document.querySelectorAll(".cchart").forEach((c) => (c.style.height = showHead ? "170px" : "")); $("head-note").classList.toggle("hidden", !showHead); }
@@ -1107,7 +1107,7 @@ function goodRef() {
   const lines = isPull() ? [["#C78BEA", () => 160], ["#6AA9F0", () => 177], ["#E0555A", () => 172], ["#5CC48A", (f) => dip(f, 176, 60)], ["#F2B24C", (f) => dip(f, 170, 40)]]
     : [["#C78BEA", () => 160], ["#6AA9F0", () => 177], ["#5CC48A", () => 179], ["#F2B24C", (f) => wave(f, 168, -10)], ["#E0555A", (f) => wave(f, 188, 22)]];
   for (const [col, fn] of lines) { g.strokeStyle = col; g.lineWidth = 2.4 * k; g.beginPath(); for (let i = 0; i <= 80; i++) { const f = i / 80; i ? g.lineTo(X(f), Y(fn(f))) : g.moveTo(X(f), Y(fn(f))); } g.stroke(); }
-  g.fillStyle = "#B7B1B3"; g.font = `700 ${10 * k}px -apple-system,Helvetica,Arial`; g.textAlign = "center"; g.fillText(isPull() ? "a good pull-up: hips, knees, toes flat" : "a good beat swing: an even beat", X(0.5), c.height - 4 * k);
+  g.fillStyle = "#B8B8B8"; g.font = `700 ${10 * k}px -apple-system,Helvetica,Arial`; g.textAlign = "center"; g.fillText(isPull() ? "a good pull-up: hips, knees, toes flat" : "a good beat swing: an even beat", X(0.5), c.height - 4 * k);
   $("goodref-text").innerHTML = isPull()
     ? '<b>Points of performance:</b> start in the hang in hollow (as for strict toes to bar): toes pointed, knees locked out, hips open in a posterior pelvic tilt, rib cage down with the abs contracted, elbows pointing forward and not flaring out, the distance between the shoulder and the scapula kept, head neutral and looking forward.<br><br><b>What a good strict pull-up looks like here</b> (left): the <b style="color:#E0555A">hip</b>, <b style="color:#6AA9F0">knee</b> and <b style="color:#C78BEA">toe</b> lines stay flat the whole way up and down, as the hang in hollow is held; the <b style="color:#5CC48A">elbow</b> and <b style="color:#F2B24C">shoulder</b> lines do the work., a dip as the athlete pulls to the top through lat compression and the hollow, and the same shape back. One smooth, fluid movement up and the same shape back down is mastery; speed itself is not the point. A dip or a jump in the hip, knee or toe line is where the shape breaks: look on the video.'
     : '<b>The hollow, at the back of the swing</b> (Nathan): knuckles over the bar, elbows locked out, the ear hidden by the line of the arm, the shoulders engaged but not pushing the bar away (the shoulder moves only from lat engagement), thoracic compression engaging the scapulae, rib cage down, hips open, knees locked out, ankles and toes pointed.<br><br><b>The arch, at the front of the swing</b> (Nathan): knuckles over the bar, elbows locked out, the arm hiding the ear, the shoulders open with the armpits forward, thoracic extension, the rib cage open but still tight (not flaring upwards), hips open in full extension, knees locked out, ankles fully open and toes pointed.<br><br><b>What a good beat swing looks like here</b> (left): the <b style="color:#E0555A">hip</b> line swings above 180° (the arch, at the back) and below it (the hollow, at the front), with an even beat, each swing the same time and size, like a metronome; the <b style="color:#F2B24C">shoulder</b> line moves a little with it; the <b style="color:#5CC48A">elbow</b>, <b style="color:#6AA9F0">knee</b> and <b style="color:#C78BEA">toe</b> lines stay flat. A hip line that goes very high is an over-extended arch; one that dips well below 150° is a pike instead of a hollow.';
@@ -1123,7 +1123,7 @@ function plotChart(c, tr, S, t, small = false) {
   const g = c.getContext("2d"), N = Math.max(1, S.length - 1), fs = small ? 9 : 11;
   const bh = showHead ? (small ? 40 : 64) * k : 0, gp = showHead ? 10 * k : 0;
   const L = (small ? 28 : 40) * k, Rt = 10 * k, T = 10 * k, B = 24 * k + bh + gp, X = (i) => L + (c.width - L - Rt) * i / N, Y = (v) => T + (c.height - T - B) * (1 - v / 240);
-  g.clearRect(0, 0, c.width, c.height); g.font = `${fs * k}px -apple-system,Helvetica,Arial`; g.fillStyle = "#B7B1B3"; g.strokeStyle = "#342F31"; g.lineWidth = k;
+  g.clearRect(0, 0, c.width, c.height); g.font = `${fs * k}px -apple-system,Helvetica,Arial`; g.fillStyle = "#B8B8B8"; g.strokeStyle = "#342F31"; g.lineWidth = k;
   for (const v of small ? [0, 90, 180] : [0, 45, 90, 135, 180, 225]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(c.width - Rt, Y(v)); g.stroke(); g.textAlign = "right"; g.textBaseline = "middle"; g.fillText(v + "°", L - 6 * k, Y(v)); }
   const bot = c.height - 24 * k;   // the bottom of the plot (above the seconds)
   g.textAlign = "center"; g.textBaseline = "top"; const secs = N / tr.fps; for (let s = 0; s <= secs + 0.001; s += secs > 8 ? 2 : 1) g.fillText(s + " s", X(s * tr.fps), bot + 6 * k);
@@ -1135,7 +1135,7 @@ function plotChart(c, tr, S, t, small = false) {
     const top0 = bot - bh, HY = (v) => bot - bh * Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
     if (faceMode) { g.strokeStyle = "rgba(255,255,255,.25)"; g.setLineDash([2 * k, 3 * k]); g.beginPath(); g.moveTo(L, HY(0)); g.lineTo(c.width - Rt, HY(0)); g.stroke(); g.setLineDash([]); }
     g.strokeStyle = "#342F31"; g.lineWidth = k; g.strokeRect(L, top0, c.width - L - Rt, bh);
-    g.fillStyle = "#B7B1B3"; g.textAlign = "right"; g.textBaseline = "middle";
+    g.fillStyle = "#B8B8B8"; g.textAlign = "right"; g.textBaseline = "middle";
     if (faceMode) { g.fillText("down", L - 4 * k, bot - 4 * k); g.fillText("level", L - 4 * k, HY(0)); if (!small) g.fillText("up", L - 4 * k, top0 + 6 * k); }
     else { g.fillText("in line", L - 4 * k, bot - 4 * k); if (!small) g.fillText("40%", L - 4 * k, top0 + 6 * k); }
     g.textAlign = "left"; g.textBaseline = "top"; g.fillText(small ? "head" : faceMode ? "Where the face points" : "Head behind the arms (looking up)", L + 6 * k, top0 + 4 * k);
