@@ -810,6 +810,10 @@ async function changePlan(user, email, subId, tier) {
   if (!e || e.tier > 3) return json({ error: "That plan could not be found." }, 404);
   if (e.paused_for_purchase) return json({ error: "Your blog is paused while you do your block. You can change your plan once it is back." }, 400);
   if (e.tier === tier) return json({ error: "You're on that plan already." }, 400);
+  // one TGC blog plan (Nathan, 13 Dec 2026): Tier 2 is no longer for sale,
+  // and Tier 1 and Tier 2 are the same plan
+  if (tier === 2) return json({ error: "That plan is not on sale." }, 400);
+  if (e.tier <= 2 && tier <= 2) return json({ error: "You're on that plan already." }, 400);
   const { data: price } = await train().from("stripe_prices").select("price_id")
     .eq("tier", tier).eq("active", true).like("price_id", "price_%").limit(1).maybeSingle();
   if (!price?.price_id) return json({ error: "That plan is not on sale." }, 400);
