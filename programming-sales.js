@@ -113,7 +113,8 @@ function joinBox(card, label, what, fill) {
 function tierCard(t, { pop, note, apply }) {
   const c = el("div", "l1-tier" + (apply ? " l1-tier--bespoke" : ""));
   // one-to-one has no list price: it is quoted after the call (Nathan, 1 Dec 2026)
-  c.appendChild(el("p", "l1-tier__name", t.quoted ? "By application" : "Tier " + t.tier));
+  // one blog plan (13 Dec 2026): no "Tier 1 / Tier 3" gap on the cards
+  c.appendChild(el("p", "l1-tier__name", t.quoted ? "By application" : t.tier === 3 ? "With your own coach" : "Monthly plan"));
   if (pop) c.appendChild(el("span", "ps-pop", pop));
   c.appendChild(el("h3", "l1-tier__what", t.name));
   // and where its prices start, in their currency (Nathan, 3 Dec 2026)
@@ -142,8 +143,10 @@ function tierCard(t, { pop, note, apply }) {
   return c;
 }
 
-const NAMES = { 1: "Gymnastics", 2: "Gymnastics + Community", 3: "Gymnastics + 1:1 Feedback" };
+// one blog plan (Nathan, 13 Dec 2026): Tier 1 is Gymnastics + Community
+const NAMES = { 1: "Gymnastics + Community", 2: "Gymnastics + Community", 3: "Gymnastics + 1:1 Feedback" };
 const NOTES = {
+  1: "Post your videos in the premium community and join the weekly group call.",
   2: "Post your videos in the premium community and join the weekly group call.",
   3: "Your coach is confirmed within 24 hours of joining.",
 };
@@ -248,7 +251,7 @@ async function load() {
   plans.innerHTML = "";
   for (const t of co.plans) {
     plans.appendChild(tierCard({ ...t, name: NAMES[t.tier] || t.name },
-      { pop: t.tier === 2 ? "Recommended" : null, note: NOTES[t.tier] }));
+      { pop: t.tier === 1 ? "Recommended" : null, note: NOTES[t.tier] }));
   }
   if (!co.plans.length) plans.appendChild(el("p", "ps-empty", "Monthly plans are coming soon."));
   const low = co.plans.filter((t) => t.amount != null).sort((a, b) => a.amount - b.amount)[0];

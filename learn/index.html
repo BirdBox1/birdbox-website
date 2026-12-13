@@ -2391,20 +2391,23 @@ function courseView(co, mine, preview, trialOk, waiting) {
         ["Two weeks of " + info.name + " in the app", "Coaching demonstrations every session", "No payment details asked for"],
         button("Start my free trial →", startTrial)));
     }
+    // one TGC blog plan (Nathan, 13 Dec 2026): Tier 1 and Tier 2 are the
+    // same plan, so someone on Tier 2 sees the Tier 1 card as theirs
+    const same = (a, b) => a === b || (co.brand === "tgc" && a <= 2 && b <= 2);
     for (const t of co.plans) {
       const price = t.amount != null ? money(t.amount, t.currency) : "";
       let btn = null, note = null, yours = false;
       if (oneToOne) note = "Talk to your coach about changing your plan.";
-      else if (blog && blog.tier === t.tier) yours = true;
+      else if (blog && same(blog.tier, t.tier)) yours = true;
       else if (blog && !blog.subscription) note = "Your plan is given by BirdBox. Talk to us about changing it.";
       else if (blog && blog.paused_until) note = "You can change your plan once your blog is back from your block.";
-      else if (blog && blog.pending && blog.pending.tier === t.tier) note = "Your plan changes to this on " + day(blog.pending.on) + ".";
+      else if (blog && blog.pending && same(blog.pending.tier, t.tier)) note = "Your plan changes to this on " + day(blog.pending.on) + ".";
       else if (blog) btn = button("Change to this plan →", (b, m) => changeTo(blog.subscription, t.tier, b, m, { ...blog, toName: t.name }));
       else btn = button("Join →", (b, m) => join({ tier: t.tier }, b, m));
       // their own plan at what they actually pay (a CoachRx mover's €35,
       // not the list price), with the list price beside it (Nathan, 7 Nov 2026)
       const own = yours && blog.amount != null && t.amount != null && blog.amount !== t.amount;
-      const c = card("Tier " + t.tier, t.name, own ? money(blog.amount, blog.currency || t.currency) : price,
+      const c = card(co.brand === "tgc" ? (t.tier === 3 ? "With your own coach" : "Monthly plan") : "Tier " + t.tier, t.name, own ? money(blog.amount, blog.currency || t.currency) : price,
         own ? "per month, VAT included: your price (normally " + price + ")" : "per month, VAT included", t.includes, btn, note);
       if (yours) { c.classList.add("yours"); c.insertBefore(el("span", "badge", "Your plan"), c.firstChild); }
       grid.appendChild(c);
@@ -2632,8 +2635,8 @@ function comebackCard(m) {
     el("h3", null, months ? (m.first_name ? m.first_name + ", k" : "K") + "eep going after your free months"
       : trial ? (m.first_name ? m.first_name + ", k" : "K") + "eep going after your trial"
       : (m.first_name ? m.first_name + ", w" : "W") + "elcome back"));
-  c.appendChild(el("p", "sub", "Gymnastics + Community is normally " + money(m.normal_cents, "eur") + " a month. " + (trial || months ? "For you, it is " : "As a past member, it is yours for ")
-    + money(m.cents, "eur") + " a month, VAT included, the price of Gymnastics on its own, for as long as you keep your plan."));
+  // one blog plan at €35 (Nathan, 13 Dec 2026): no "normally" price any more
+  c.appendChild(el("p", "sub", "Gymnastics + Community is " + money(m.cents, "eur") + " a month, VAT included, for as long as you keep your plan."));
   c.appendChild(el("p", "sub", (months ? (m.first_charge
       ? "Your free months carry on to " + day(m.free_until) + ". Add your card now and nothing is taken until " + day(m.first_charge)
         + ", so your training carries on with no gap. Cancel before then in BirdBox Learn and you pay nothing."

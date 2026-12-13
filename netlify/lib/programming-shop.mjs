@@ -23,8 +23,11 @@ export function currencyFor(country) {
   return "usd";
 }
 // what each plan includes, as on the TGC programming page
+// One TGC blog plan (Nathan, 13 Dec 2026): Tier 1 has everything Tier 2
+// had, at €35, and Tier 2 is no longer for sale (its price stays in
+// stripe_prices, active, for the people already on it).
 const INCLUDES = {
-  1: ["{programming}"],
+  1: ["{programming}", "Premium community", "Group call", "Feedback via the community"],
   2: ["{programming}", "Premium community", "Group call", "Feedback via the community"],
   3: ["{programming}", "Premium community", "Group call", "Written and video feedback from your coach"],
   4: ["Bespoke programme", "Premium community", "1:1 coach call", "Written and video feedback in the app"],
@@ -35,6 +38,7 @@ const INCLUDES = {
 const PROGRAMMING = { tgc: "Gymnastics programming", tec: "Endurance programming", twc: "Weightlifting programming" };
 // the names on the TGC programming page; Tiers 4 and 5 are by application
 const NAMES = { 4: "Bespoke 1:1, Skill", 5: "Full CF Programme, 1:1" };
+const TGC_ONE_PLAN = "Gymnastics + Community";
 // One tab per course (Nathan, 1 Nov 2026): TGC has the trial, the blog
 // plans (tiers 1 to 3), one-to-one (4 and 5) and its blocks; TCC has
 // one-to-one only; TEC and TWC say Coming soon until something is on sale.
@@ -82,7 +86,10 @@ export async function shopFor(context, a, chosen) {
   for (const p of prices || []) {
     if (p.tier <= 3) {
       const b = String(p.tracks?.brand || "tgc").toLowerCase();
-      at(b)?.plans.push(plan(p, b));
+      if (b === "tgc" && p.tier === 2) continue;   // one blog plan: Tier 2 not for sale
+      const one = plan(p, b);
+      if (b === "tgc" && p.tier === 1) one.name = TGC_ONE_PLAN;
+      at(b)?.plans.push(one);
     }
   }
   // One-to-one is one application with a price quoted after the call
