@@ -67,7 +67,7 @@
   table.sc .u{font-size:12px;color:var(--muted);display:block;margin-top:2px}
   .ix{display:flex;gap:4px;justify-content:flex-end}
   .ix button{background:none;border:1px solid var(--line);color:var(--muted);font-size:15px;width:32px;height:32px;cursor:pointer}
-  .mvrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 36px;gap:8px;margin:6px 0;align-items:center}
+  .mvrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,130px) minmax(0,1fr) 36px;gap:8px;margin:6px 0;align-items:center}
   .mvrow.mvh span{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:14px}
   .mvrow .x{background:none;border:1px solid var(--line);color:var(--muted);font-size:18px;width:36px;height:36px;cursor:pointer}
   .scb{border-top:1px solid var(--line);padding:16px 0 6px}
@@ -155,7 +155,7 @@
       <h2>1. My workout</h2>
       <p class="sub">Write the workout as you would put it on the board.</p>
       <textarea id="p-workout" style="min-height:80px" placeholder="e.g. Diane: 21-15-9 deadlifts and handstand push-ups"></textarea>
-      <div class="mvrow mvh"><span>Movement you are scaling</span><span>Reps per round, as written</span><span></span></div>
+      <div class="mvrow mvh"><span>Movement you are scaling</span><span>Type</span><span>Reps per round, as written</span><span></span></div>
       <div id="moves"></div>
       <button class="btn ghost small noprint" id="b-move" type="button" style="margin-top:4px">+ Add a movement</button>
       <label class="f" for="p-time">How long it should take</label>
@@ -237,8 +237,12 @@ const TOOL = "tgc-hspu-wod";
 // "WOD coaching timeline": isometric, eccentric and concentric work so a developing athlete
 // finishes in the same time as an athlete doing the workout as written.
 const STIM = [["intensity", "Intensity"], ["volume", "Volume"], ["tut", "Time under tension"], ["skill", "Skill and position"]];
-const PARTS = [["iso", "Isometric", "s"], ["ecc", "Eccentric", "s"], ["con", "Concentric", "reps"], ["skill", "Skill", "reps"]];
-const UNITS = [["s", "seconds"], ["reps", "reps"]];
+const PARTS = [["iso", "Isometric", "s"], ["ecc", "Eccentric", "s"], ["con", "Concentric", "reps"], ["skill", "Skill", "reps"],
+  ["load", "Reduce the load", "kg"], ["replace", "Replace the movement", "reps"], ["segment", "Segment it", "reps"]];
+// which ways of scaling each type of movement offers
+const KINDS = [["gym", "Gymnastics", ["iso", "ecc", "con", "skill"]], ["bar", "Barbell", ["load", "replace", "segment"]]];
+const kindParts = (m) => (KINDS.find((x) => x[0] === (m.kind || "gym")) || KINDS[0])[2];
+const UNITS = [["s", "seconds"], ["reps", "reps"], ["kg", "kg"]];
 const HIT = [["yes", "Yes"], ["partly", "Partly"], ["notyet", "Not yet"]];
 const NEXT = [["down", "Make it easier"], ["stay", "Keep it"], ["up", "Progress it"]];
 
@@ -310,9 +314,10 @@ function seg(id, list, o, key, after) {
 }
 // the reps as written, e.g. "21-15-9" → [21, 15, 9]; up to 10 rounds, 3 empty ones if not filled in yet
 const reps = (m) => (String(m.reps || "").match(/\d+/g) || []).slice(0, 10).map(Number);
-const fmt = (n, u) => (u === "s" ? n + "s" : n + (n === 1 ? " rep" : " reps"));
+const fmt = (n, u) => (u === "kg" ? "" : u === "s" ? n + "s" : n + (n === 1 ? " rep" : " reps")); // a load per round does not add up
 const mname = (m, i) => (m.name || "").trim() || "Movement " + (i + 1);
-const PH = { iso: "e.g. Handstand hold against the wall", ecc: "e.g. Lower from handstand to headstand", con: "e.g. Push-ups", skill: "e.g. Kick-up to handstand" };
+const PH = { iso: "e.g. Handstand hold against the wall", ecc: "e.g. Lower from handstand to headstand", con: "e.g. Push-ups", skill: "e.g. Kick-up to handstand",
+  load: "e.g. 30 kg instead of 43 kg", replace: "e.g. Dumbbell thrusters", segment: "e.g. Sets of 7 with a short rest" };
 
 // step 1: one row per movement being scaled
 function renderMoves() {
@@ -328,7 +333,10 @@ function renderMoves() {
     const del = document.createElement("button"); del.type = "button"; del.className = "x noprint"; del.textContent = "×"; del.title = "Remove this movement"; del.setAttribute("aria-label", "Remove this movement");
     del.hidden = doc.moves.length < 2;
     del.onclick = () => { if (((m.name || "").trim() || (m.parts || []).length) && !confirm("Remove " + mname(m, i) + " and its scale?")) return; doc.moves.splice(i, 1); renderMoves(); renderScales(); changed(); };
-    row.append(nm, rp, del); box.appendChild(row);
+    const kd = document.createElement("select"); kd.innerHTML = KINDS.map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); kd.value = m.kind || "gym";
+    kd.setAttribute("aria-label", "Type of movement " + (i + 1));
+    kd.onchange = () => { m.kind = kd.value; renderScales(); changed(); };
+    row.append(nm, kd, rp, del); box.appendChild(row);
   });
 }
 $("b-move").onclick = () => { doc.moves.push({ name: "", reps: "", parts: [] }); renderMoves(); renderScales(); changed(); const ins = $("moves").querySelectorAll("input"); ins[ins.length - 2].focus(); };
@@ -341,7 +349,7 @@ function renderScales() {
     if (doc.moves.length > 1) { const h = document.createElement("h3"); h.textContent = mname(m, i); blk.appendChild(h); }
     const sc = document.createElement("div"); sc.className = "scroll"; const t = document.createElement("table"); t.className = "sc"; sc.appendChild(t);
     const adds = document.createElement("div"); adds.className = "row noprint"; adds.style.marginTop = "10px";
-    for (const [k, n, u] of PARTS) {
+    for (const [k, n, u] of PARTS.filter(([k]) => kindParts(m).includes(k))) {
       const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = "+ " + n;
       b.onclick = () => { m.parts.push({ type: k, what: "", unit: u, v: [] }); renderScales(); changed(); const ins = $("scales").querySelectorAll(".scb")[i].querySelectorAll("input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); };
       adds.appendChild(b);
@@ -367,7 +375,7 @@ function renderGrid(m, mi, t) {
   m.parts.forEach((p, i) => {
     const tr = document.createElement("tr");
     const c = () => { const td = document.createElement("td"); tr.appendChild(td); return td; };
-    const ty = document.createElement("select"); ty.innerHTML = PARTS.map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); ty.value = p.type || "iso";
+    const ty = document.createElement("select"); ty.innerHTML = PARTS.filter(([k]) => kindParts(m).includes(k) || k === p.type).map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); ty.value = p.type || "iso";
     ty.onchange = () => { const def = (PARTS.find((x) => x[0] === ty.value) || [])[2]; p.type = ty.value; if (!p.unitSet && def) p.unit = def; renderScales(); changed(); };
     const td1 = c(); td1.className = "l"; td1.appendChild(ty);
     const wt = document.createElement("input"); wt.type = "text"; wt.value = p.what || ""; wt.placeholder = PH[p.type] || "";
