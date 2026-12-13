@@ -538,6 +538,9 @@
     border: 1px solid var(--line); padding: 6px 10px; font: inherit; }
   .ps-plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .ps-plans--two { grid-template-columns: repeat(2, 1fr); max-width: 760px; }
+  /* the monthly plans fill the row however many there are (two since the
+     one blog plan, Nathan 13 Dec 2026), so no gap is left on the right */
+  .ps-plans[data-plans] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .l1-tier__btn { color: #ffffff; }
   .l1-tier__btn--fill { background: var(--tcc); }
   .l1-tier__btn--fill:hover { background: transparent; }
@@ -593,6 +596,7 @@
   .ps-loading { font-size: 14px; color: #DCD7D8; }
   @media (max-width: 1000px) {
     .ps-plans, .ps-steps { grid-template-columns: 1fr; }
+    .ps-plans[data-plans] { grid-auto-flow: row; }
     .ps-blocks, .ps-trial { grid-template-columns: 1fr; }
   }
   @media (max-width: 620px) { .ps-plans--two { grid-template-columns: 1fr; } }
