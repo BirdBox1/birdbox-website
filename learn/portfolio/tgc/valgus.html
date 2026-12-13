@@ -7,7 +7,7 @@
 <title>Valgus knee check — BirdBox Learn</title>
 <meta name="robots" content="noindex, nofollow">
 <style>
-  :root { --paper:#14100F; --panel:#1C1719; --panel2:#2B2628; --ink:#F2EFEF; --muted:#B7B1B3;
+  :root { --paper:#14100F; --panel:#1C1719; --panel2:#2B2628; --ink:#F2F2F2; --muted:#B8B8B8;
           --line:#342F31; --accent:#E0555A; --bad:#F0797D; --good:#5CC48A; --amber:#F2B24C; }
   *,*::before,*::after{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);min-height:100vh;
@@ -528,14 +528,14 @@ function chart() {
   const X = (i) => L + (c.width - L - R) * i / N, Y = (v) => T + (c.height - T - B) * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo));
   g.clearRect(0, 0, c.width, c.height); g.font = `${11 * k}px -apple-system,Helvetica,Arial`;
   g.fillStyle = "rgba(255,255,255,.06)"; S.forEach((_, i) => { if (res.zones[i]) g.fillRect(X(i) - (c.width - L - R) / N / 2, T, (c.width - L - R) / N + 1, c.height - T - B); });
-  g.strokeStyle = "#342F31"; g.lineWidth = k; g.fillStyle = "#B7B1B3"; g.textAlign = "right"; g.textBaseline = "middle";
+  g.strokeStyle = "#342F31"; g.lineWidth = k; g.fillStyle = "#B8B8B8"; g.textAlign = "right"; g.textBaseline = "middle";
   for (const v of [-10, 0, 10, 20, 30]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(c.width - R, Y(v)); g.stroke(); g.fillText(v + "%", L - 6 * k, Y(v)); }
   g.textAlign = "left"; g.fillText("knee inside the hip-to-ankle line ↑", L + 6 * k, T + 8 * k); g.fillText("outside ↓", L + 6 * k, c.height - B - 8 * k);
   // the limit through the rep: the Q angle limit on the way down and up (drawn at about a third of it, as % of the leg: 29° in
   // came to about 10% on 09.14.19), 15% at the bottom
   g.strokeStyle = "#F0797D"; g.setLineDash([6 * k, 4 * k]); g.lineWidth = 1.6 * k; g.beginPath(); let pen = false;
   res.lims.forEach((v, i) => { if (v == null) { pen = false; return; } pen ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); pen = true; }); g.stroke(); g.setLineDash([]);
-  g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = "#B7B1B3"; const secs = N / tr.fps; for (let s = 0; s <= secs + 0.001; s += 1) g.fillText(s + " s", X(s * tr.fps), c.height - B + 6 * k);
+  g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = "#B8B8B8"; const secs = N / tr.fps; for (let s = 0; s <= secs + 0.001; s += 1) g.fillText(s + " s", X(s * tr.fps), c.height - B + 6 * k);
   g.lineWidth = 2.4 * k; for (let i = 1; i < S.length; i++) { g.strokeStyle = res.bad[i] ? "#F0797D" : "#5CC48A"; g.beginPath(); g.moveTo(X(i - 1), Y(S[i - 1])); g.lineTo(X(i), Y(S[i])); g.stroke(); }
   if (vid.currentSrc) { const i = (vid.currentTime - tr.t0) * tr.fps; if (i >= 0 && i <= N) { g.strokeStyle = "#fff"; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(X(i), T); g.lineTo(X(i), c.height - B); g.stroke(); } }
 }
