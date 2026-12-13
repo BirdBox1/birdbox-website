@@ -166,9 +166,6 @@
       <textarea id="p-now" placeholder="e.g. Holds a handstand against the wall for 20 seconds and lowers to a headstand with control. Cannot press a strict handstand push-up yet."></textarea>
       <label class="f" for="p-towards">What they are developing towards</label>
       <textarea id="p-towards" placeholder="e.g. A strict handstand push-up, then kipping handstand push-ups in a workout."></textarea>
-      <div class="q"><span>Commitment</span><div class="seg3" id="s-commit"></div></div>
-      <div class="q"><span>Experience</span><div class="seg3" id="s-exp"></div></div>
-      <p class="hint" id="style-hint" hidden></p>
     </div>
 
     <div class="panel">
@@ -232,20 +229,12 @@ const TGC_LIVE = false, TGC_TESTERS = ["nathan@birdboxcoaching.com"];
 const canOpen = (s) => TGC_LIVE || TGC_TESTERS.includes(String((s && s.user && s.user.email) || "").toLowerCase());
 
 const TOOL = "tgc-hspu-wod";
-// Lesson 16 · Inversion. The Diane example and the coaching styles come from the TGC lecture
+// Lesson 16 · Inversion. The Diane example comes from the TGC lecture
 // "WOD coaching timeline": isometric, eccentric and concentric work so a developing athlete
 // finishes in the same time as an athlete doing the workout as written.
 const STIM = [["intensity", "Intensity"], ["volume", "Volume"], ["tut", "Time under tension"], ["skill", "Skill and position"]];
 const PARTS = [["iso", "Isometric", "s"], ["ecc", "Eccentric", "s"], ["con", "Concentric", "reps"], ["skill", "Skill", "reps"]];
 const UNITS = [["s", "seconds"], ["reps", "reps"]];
-const HL = [["high", "High"], ["low", "Low"]];
-// the four-way complex: commitment × experience → coaching style
-const STYLE = {
-  "high-high": "High commitment, high experience: delegate. Give them the task and trust them with it, while you still cue them as you pass.",
-  "low-low": "Low commitment, low experience: tell. Tell them what to do and when to do it, and keep them moving.",
-  "low-high": "Low commitment, high experience: sell. Explain why this scale will develop them towards what they want.",
-  "high-low": "High commitment, low experience: coach. They will take on what you say, so give them a smart, progressive scale.",
-};
 const HIT = [["yes", "Yes"], ["partly", "Partly"], ["notyet", "Not yet"]];
 const NEXT = [["down", "Make it easier"], ["stay", "Keep it"], ["up", "Progress it"]];
 
@@ -314,10 +303,6 @@ function seg(id, list, o, key, after) {
     box.appendChild(b);
   }
 }
-function styleHint() {
-  const a = doc.athlete, t = a.commit && a.exp ? STYLE[a.commit + "-" + a.exp] : "";
-  $("style-hint").textContent = t ? "Coaching style: " + t : ""; $("style-hint").hidden = !t;
-}
 // the rounds as written, e.g. "21-15-9" → [21, 15, 9]; up to 10 rounds, 3 empty ones if not filled in yet
 const rounds = () => { const n = (String(doc.rounds || "").match(/\d+/g) || []).slice(0, 10).map(Number); return n; };
 const fmt = (n, u) => (u === "s" ? n + "s" : n + (n === 1 ? " rep" : " reps"));
@@ -384,9 +369,6 @@ function render() {
   bind("p-who", "athlete", "who");
   bind("p-now", "athlete", "now");
   bind("p-towards", "athlete", "towards");
-  seg("s-commit", HL, doc.athlete, "commit", styleHint);
-  seg("s-exp", HL, doc.athlete, "exp", styleHint);
-  styleHint();
   $("stim").innerHTML = "";
   for (const [k, t] of STIM) { const l = document.createElement("label"), r = document.createElement("input"); r.type = "radio"; r.name = "stim"; r.checked = doc.stim === k; r.onchange = () => { doc.stim = k; changed(); }; l.append(r, t); $("stim").appendChild(l); }
   bind("p-stim", null, "stimText");
