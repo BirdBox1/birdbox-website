@@ -482,6 +482,10 @@ const { data: { session } } = await db.auth.getSession();
 if (!session) {
   $("sched").innerHTML =
     '<div class="empty">Open the portal, sign in, then come back to this page.</div>';
+  // nothing to choose or open while signed out: the controls and the map
+  // used to send broken requests to the database (13 Dec 2026)
+  document.querySelector(".controls")?.classList.add("hidden");
+  $("mapBtn")?.classList.add("hidden");
 } else {
   const { data: staffRow } = await db.from("staff")
     .select("id, full_name, role").eq("id", session.user.id).maybeSingle();
@@ -524,6 +528,8 @@ function buildFromPicker() {
 
 async function loadAll() {
   const year = parseInt($("year").value, 10);
+  // signed out, or the year list not built yet: nothing to fetch
+  if (!session || !Number.isFinite(year)) return;
   // The fetch window has to cover every weekend the grid actually draws,
   // not just the calendar year. A Jul start with a twelve-month span runs
   // to the following June, so a fixed year-based window silently dropped
@@ -1289,6 +1295,7 @@ async function ensureLeaflet() {
 
 async function loadMapPoints() {
   if (mapPoints) return mapPoints;
+  if (!session) throw new Error("Sign in to see the map");
   const { data, error } = await db.from("v_map_points").select("*");
   if (error) throw new Error(error.message);
   mapPoints = (data || []).filter((p) =>
