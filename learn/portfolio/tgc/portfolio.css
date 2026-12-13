@@ -1,0 +1,71 @@
+/* Shared look for every TGC portfolio page (13 Dec 2026).
+   Loaded after each page's own <style>, so these rules win.
+   Same dark brand theme, but: bigger text, plain bold labels, lighter grey text,
+   warm light-grey writing boxes with dark text, and (with portfolio-steps.js)
+   a numbered path down the page that shows where you are. */
+
+:root { --muted:#D6D1D3; --line:#4A4446; --field:#D6CFCC; --fieldInk:#14100F; --fieldHint:#6B6466; }
+
+body { font-size:17px; }
+.lede, .sub { font-size:17px; color:#DDD8DA; }
+h2 { font-size:19px; letter-spacing:.06em; }
+
+/* labels: plain bold words, not small grey capitals */
+label.f, .card label, .mvrow.mvh span {
+  font-size:14px; letter-spacing:.02em; text-transform:none; font-weight:700; color:#F2EFEF;
+}
+
+/* the boxes learners write in */
+textarea, select,
+input[type=text], input[type=number], input[type=date], input[type=email], input[type=password], input[type=url] {
+  background:var(--field) !important; border:1px solid var(--field) !important; color:var(--fieldInk) !important; font-size:16px;
+}
+textarea:focus, select:focus, input:focus { outline:3px solid var(--accent); outline-offset:0; }
+::placeholder { color:var(--fieldHint) !important; font-style:italic; opacity:1; }
+
+/* buttons and choices */
+.btn.small { font-size:13px; padding:10px 14px; }
+.btn.ghost { border-color:#9A9496; }
+.chips label, .tags label { font-size:15px; color:#F2EFEF; border-color:#6A6466; background:#2F2A2C; }
+.seg button, .seg3 button, .scale10 button { font-size:15px; color:#F2EFEF; border-color:#6A6466; background:#2F2A2C; }
+.seg button.on, .seg3 button.on, .scale10 button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+
+.panel { background:#211C1E; border-color:#3A3436; padding:26px; }
+
+/* ---- the path down the page (portfolio-steps.js adds .path to <body>) ---- */
+body.path .panel.step { position:relative; margin-left:56px; transition:opacity .25s, border-color .25s; }
+body.path .panel.step::before { content:""; position:absolute; left:-37px; top:0; bottom:-20px; width:3px; background:#3A3436; }
+body.path .panel.step.last::before { display:none; }
+body.path .panel.step > .stepn {
+  position:absolute; left:-56px; top:20px; width:42px; height:42px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px;
+  background:#2B2628; color:#B7B1B3; border:3px solid #3A3436; z-index:1;
+}
+body.path .panel.step.done > .stepn { background:var(--good); border-color:var(--good); color:#0d0b0b; font-size:0; }
+body.path .panel.step.done > .stepn::after { content:"✓"; font-size:20px; }
+body.path .panel.step.done::before { background:var(--good); }
+body.path .panel.step.now { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), 0 10px 40px rgba(224,85,90,.15); }
+body.path .panel.step.now > .stepn { background:var(--accent); border-color:var(--accent); color:#fff; box-shadow:0 0 0 6px rgba(224,85,90,.25); }
+body.path .panel.step.later { opacity:.55; }
+body.path .panel.step.later:hover, body.path .panel.step.later:focus-within { opacity:1; }
+body.path .panel.step .here {
+  display:inline-block; margin-left:10px; font-size:12px; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
+  background:var(--accent); color:#fff; padding:3px 8px; vertical-align:middle;
+}
+body.path .panel.step.now textarea:placeholder-shown,
+body.path .panel.step.now input[type=text]:placeholder-shown { box-shadow:inset 4px 0 0 var(--accent); }
+@media (max-width:560px) {
+  body.path .panel.step { margin-left:40px; }
+  body.path .panel.step > .stepn { left:-44px; width:34px; height:34px; font-size:15px; }
+  body.path .panel.step::before { left:-29px; }
+}
+@media print {
+  textarea, select, input { background:#fff !important; border:1px solid #ccc !important; color:#000 !important; }
+  body.path .panel.step { margin-left:0; opacity:1 !important; box-shadow:none; }
+  body.path .panel.step::before, body.path .panel.step > .stepn, body.path .panel.step .here { display:none; }
+}
+
+/* portfolio home: locked lessons stay readable (not faded); the lock line says why they are closed */
+.pf-unit.locked summary { opacity:1; }
+.pf-unit.locked summary .pf-count { color:#B7B1B3; }
+a.tool.locked { opacity:.8; }
