@@ -67,6 +67,12 @@
   table.sc .u{font-size:12px;color:var(--muted);display:block;margin-top:2px}
   .ix{display:flex;gap:4px;justify-content:flex-end}
   .ix button{background:none;border:1px solid var(--line);color:var(--muted);font-size:15px;width:32px;height:32px;cursor:pointer}
+  .mvrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 36px;gap:8px;margin:6px 0;align-items:center}
+  .mvrow.mvh span{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:14px}
+  .mvrow .x{background:none;border:1px solid var(--line);color:var(--muted);font-size:18px;width:36px;height:36px;cursor:pointer}
+  .scb{border-top:1px solid var(--line);padding:16px 0 6px}
+  .scb:first-child{border-top:none;padding-top:0}
+  .scb h3{margin:0 0 4px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
   .ptype{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
   details.ex{margin:0 0 18px;border:1px solid var(--line);background:var(--panel)}
   details.ex summary{cursor:pointer;padding:14px 18px;font-weight:800;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
@@ -149,14 +155,11 @@
       <h2>1. My workout</h2>
       <p class="sub">Write the workout as you would put it on the board.</p>
       <textarea id="p-workout" style="min-height:80px" placeholder="e.g. Diane: 21-15-9 deadlifts and handstand push-ups"></textarea>
-      <div class="g2">
-        <div><label class="f" for="p-move">The movement you are scaling</label>
-          <input type="text" id="p-move" placeholder="e.g. Handstand push-ups"></div>
-        <div><label class="f" for="p-rounds">Reps per round, as written</label>
-          <input type="text" id="p-rounds" placeholder="e.g. 21-15-9"></div>
-        <div><label class="f" for="p-time">How long it should take</label>
-          <input type="text" id="p-time" placeholder="e.g. Under 5 minutes"></div>
-      </div>
+      <div class="mvrow mvh"><span>Movement you are scaling</span><span>Reps per round, as written</span><span></span></div>
+      <div id="moves"></div>
+      <button class="btn ghost small noprint" id="b-move" type="button" style="margin-top:4px">+ Add a movement</button>
+      <label class="f" for="p-time">How long it should take</label>
+      <input type="text" id="p-time" placeholder="e.g. Under 5 minutes" style="max-width:420px">
     </div>
 
     <div class="panel">
@@ -181,8 +184,7 @@
     <div class="panel">
       <h2>4. My scale</h2>
       <p class="sub">Build the scale from isometric, eccentric and concentric contractions and skill work, in any combination and in the order the athlete does them. Put seconds or reps in each round. The totals behind the line show the volume across the whole workout.</p>
-      <div class="scroll"><table class="sc" id="grid"></table></div>
-      <div class="row noprint" style="margin-top:10px" id="adds"></div>
+      <div id="scales"></div>
     </div>
 
     <div class="panel">
@@ -286,7 +288,8 @@ async function boot() {
   if (new URLSearchParams(location.search).get("tool")) unlock();
   const { data } = await db.from("learn_portfolio").select("data").eq("user_id", session.user.id).eq("tool", TOOL).maybeSingle();
   doc = (data && data.data) || {};
-  doc.athlete = doc.athlete || {}; doc.why = doc.why || {}; doc.after = doc.after || {}; doc.parts = doc.parts || [];
+  doc.athlete = doc.athlete || {}; doc.why = doc.why || {}; doc.after = doc.after || {};
+  if (!doc.moves) { doc.moves = [{ name: doc.move || "", reps: doc.rounds || "", parts: doc.parts || [] }]; delete doc.move; delete doc.rounds; delete doc.parts; }
   render(); show("eye");
 }
 
@@ -305,12 +308,51 @@ function seg(id, list, o, key, after) {
     box.appendChild(b);
   }
 }
-// the rounds as written, e.g. "21-15-9" → [21, 15, 9]; up to 10 rounds, 3 empty ones if not filled in yet
-const rounds = () => { const n = (String(doc.rounds || "").match(/\d+/g) || []).slice(0, 10).map(Number); return n; };
+// the reps as written, e.g. "21-15-9" → [21, 15, 9]; up to 10 rounds, 3 empty ones if not filled in yet
+const reps = (m) => (String(m.reps || "").match(/\d+/g) || []).slice(0, 10).map(Number);
 const fmt = (n, u) => (u === "s" ? n + "s" : n + (n === 1 ? " rep" : " reps"));
+const mname = (m, i) => (m.name || "").trim() || "Movement " + (i + 1);
+const PH = { iso: "e.g. Handstand hold against the wall", ecc: "e.g. Lower from handstand to headstand", con: "e.g. Push-ups", skill: "e.g. Kick-up to handstand" };
 
-function renderGrid() {
-  const r = rounds(), cols = r.length || 3, t = $("grid"); t.innerHTML = "";
+// step 1: one row per movement being scaled
+function renderMoves() {
+  const box = $("moves"); box.innerHTML = "";
+  doc.moves.forEach((m, i) => {
+    const row = document.createElement("div"); row.className = "mvrow";
+    const nm = document.createElement("input"); nm.type = "text"; nm.value = m.name || ""; nm.placeholder = i ? "e.g. Toes to bar" : "e.g. Handstand push-ups";
+    nm.setAttribute("aria-label", "Movement " + (i + 1));
+    nm.oninput = () => { m.name = nm.value; renderScales(); changed(); };
+    const rp = document.createElement("input"); rp.type = "text"; rp.value = m.reps || ""; rp.placeholder = "e.g. 21-15-9";
+    rp.setAttribute("aria-label", "Reps per round for movement " + (i + 1));
+    rp.oninput = () => { m.reps = rp.value; renderScales(); changed(); };
+    const del = document.createElement("button"); del.type = "button"; del.className = "x noprint"; del.textContent = "×"; del.title = "Remove this movement"; del.setAttribute("aria-label", "Remove this movement");
+    del.hidden = doc.moves.length < 2;
+    del.onclick = () => { if (((m.name || "").trim() || (m.parts || []).length) && !confirm("Remove " + mname(m, i) + " and its scale?")) return; doc.moves.splice(i, 1); renderMoves(); renderScales(); changed(); };
+    row.append(nm, rp, del); box.appendChild(row);
+  });
+}
+$("b-move").onclick = () => { doc.moves.push({ name: "", reps: "", parts: [] }); renderMoves(); renderScales(); changed(); const ins = $("moves").querySelectorAll("input"); ins[ins.length - 2].focus(); };
+
+// step 4: a scale for each movement, rounds across, parts down, totals behind the line
+function renderScales() {
+  const box = $("scales"); box.innerHTML = "";
+  doc.moves.forEach((m, i) => {
+    const blk = document.createElement("div"); blk.className = "scb";
+    if (doc.moves.length > 1) { const h = document.createElement("h3"); h.textContent = mname(m, i); blk.appendChild(h); }
+    const sc = document.createElement("div"); sc.className = "scroll"; const t = document.createElement("table"); t.className = "sc"; sc.appendChild(t);
+    const adds = document.createElement("div"); adds.className = "row noprint"; adds.style.marginTop = "10px";
+    for (const [k, n, u] of PARTS) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = "+ " + n;
+      b.onclick = () => { m.parts.push({ type: k, what: "", unit: u, v: [] }); renderScales(); changed(); const ins = $("scales").querySelectorAll(".scb")[i].querySelectorAll("input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); };
+      adds.appendChild(b);
+    }
+    blk.append(sc, adds); box.appendChild(blk);
+    renderGrid(m, i, t);
+  });
+}
+function renderGrid(m, mi, t) {
+  const r = reps(m), cols = r.length || 3;
+  m.parts = m.parts || [];
   const head = document.createElement("tr");
   head.innerHTML = `<th class="l">Part</th><th class="l">What they do</th><th>Unit</th>` +
     Array.from({ length: cols }, (_, i) => `<th>${r.length ? r[i] : "Round " + (i + 1)}</th>`).join("") + `<th class="tot">Total</th><th class="noprint"></th>`;
@@ -319,20 +361,20 @@ function renderGrid() {
     const as = document.createElement("tr"); as.className = "as";
     as.innerHTML = `<td class="l" colspan="2"></td><td>reps</td>` + r.map((n) => `<td>${n}</td>`).join("") +
       `<td class="tot">${fmt(r.reduce((a, b) => a + b, 0), "reps")}</td><td class="noprint"></td>`;
-    as.firstChild.textContent = ((doc.move || "").trim() || "The movement") + ", as written";
+    as.firstChild.textContent = ((m.name || "").trim() || "The movement") + ", as written";
     t.appendChild(as);
   }
-  doc.parts.forEach((p, i) => {
+  m.parts.forEach((p, i) => {
     const tr = document.createElement("tr");
     const c = () => { const td = document.createElement("td"); tr.appendChild(td); return td; };
     const ty = document.createElement("select"); ty.innerHTML = PARTS.map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); ty.value = p.type || "iso";
-    ty.onchange = () => { const def = (PARTS.find((x) => x[0] === ty.value) || [])[2]; p.type = ty.value; if (!p.unitSet && def) p.unit = def; renderGrid(); changed(); };
+    ty.onchange = () => { const def = (PARTS.find((x) => x[0] === ty.value) || [])[2]; p.type = ty.value; if (!p.unitSet && def) p.unit = def; renderScales(); changed(); };
     const td1 = c(); td1.className = "l"; td1.appendChild(ty);
     const wt = document.createElement("input"); wt.type = "text"; wt.value = p.what || ""; wt.placeholder = PH[p.type] || "";
     wt.oninput = () => { p.what = wt.value; changed(); };
     const td2 = c(); td2.className = "l"; td2.appendChild(wt);
     const un = document.createElement("select"); un.innerHTML = UNITS.map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); un.value = p.unit || "s";
-    un.onchange = () => { p.unit = un.value; p.unitSet = true; renderGrid(); changed(); };
+    un.onchange = () => { p.unit = un.value; p.unitSet = true; renderScales(); changed(); };
     c().appendChild(un);
     p.v = p.v || [];
     const totTd = document.createElement("td"); totTd.className = "tot";
@@ -346,29 +388,19 @@ function renderGrid() {
     total(); tr.appendChild(totTd);
     const ix = document.createElement("div"); ix.className = "ix";
     const up = document.createElement("button"); up.type = "button"; up.textContent = "↑"; up.title = "Move up"; up.setAttribute("aria-label", "Move this part up"); up.disabled = i === 0;
-    up.onclick = () => { doc.parts.splice(i - 1, 0, doc.parts.splice(i, 1)[0]); renderGrid(); changed(); };
+    up.onclick = () => { m.parts.splice(i - 1, 0, m.parts.splice(i, 1)[0]); renderScales(); changed(); };
     const del = document.createElement("button"); del.type = "button"; del.textContent = "×"; del.title = "Remove"; del.setAttribute("aria-label", "Remove this part");
-    del.onclick = () => { if ((p.what || p.v.some((x) => x !== "" && x != null)) && !confirm("Remove this part from the scale?")) return; doc.parts.splice(i, 1); renderGrid(); changed(); };
+    del.onclick = () => { if ((p.what || p.v.some((x) => x !== "" && x != null)) && !confirm("Remove this part from the scale?")) return; m.parts.splice(i, 1); renderScales(); changed(); };
     ix.append(up, del); const tdx = c(); tdx.className = "noprint"; tdx.appendChild(ix);
     t.appendChild(tr);
   });
-  if (!doc.parts.length) {
+  if (!m.parts.length) {
     const tr = document.createElement("tr"); tr.innerHTML = `<td class="l" colspan="${cols + 5}" style="color:var(--muted)">Add the parts of your scale with the buttons below.</td>`; t.appendChild(tr);
-  }
-}
-const PH = { iso: "e.g. Handstand hold against the wall", ecc: "e.g. Lower from handstand to headstand", con: "e.g. Push-ups", skill: "e.g. Kick-up to handstand" };
-function renderAdds() {
-  const box = $("adds"); box.innerHTML = "";
-  for (const [k, n, u] of PARTS) {
-    const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = "+ " + n;
-    b.onclick = () => { doc.parts.push({ type: k, what: "", unit: u, v: [] }); renderGrid(); changed(); const ins = $("grid").querySelectorAll("input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); };
-    box.appendChild(b);
   }
 }
 function render() {
   bind("p-workout", null, "workout");
-  bind("p-move", null, "move", renderGrid);
-  bind("p-rounds", null, "rounds", renderGrid);
+  renderMoves();
   bind("p-time", null, "time");
   bind("p-who", "athlete", "who");
   bind("p-now", "athlete", "now");
@@ -376,7 +408,7 @@ function render() {
   $("stim").innerHTML = "";
   for (const [k, t] of STIM) { const l = document.createElement("label"), r = document.createElement("input"); r.type = "radio"; r.name = "stim"; r.checked = doc.stim === k; r.onchange = () => { doc.stim = k; changed(); }; l.append(r, t); $("stim").appendChild(l); }
   bind("p-stim", null, "stimText");
-  renderGrid(); renderAdds();
+  renderScales();
   bind("w-level", "why", "level");
   bind("w-stim", "why", "stim");
   bind("w-vol", "why", "vol");

@@ -161,7 +161,7 @@ const TASKS = {
     count: (row) => { const n = ((row && row.data && row.data.obs) || []).length; return n ? n + (n === 1 ? " observation" : " observations") : null; } },
   "tgc-hspu-wod": { page: "hspu-wod.html", title: "My workout of the day scale",
     text: "Pick a workout and the gymnastics movement to scale, then build the scale from isometric, eccentric and concentric work and skill for an athlete who is still developing it.",
-    count: (row) => { const d = (row && row.data) || {}; if (!(d.workout || "").trim() && !(d.parts || []).length) return null; const a = d.after || {}; return ((a.notes || "").trim() || a.next || a.hit) ? "Coached and reviewed" : "In progress"; } },
+    count: (row) => { const d = (row && row.data) || {}; if (!(d.workout || "").trim() && !(d.moves || []).some((m) => (m.parts || []).length)) return null; const a = d.after || {}; return ((a.notes || "").trim() || a.next || a.hit) ? "Coached and reviewed" : "In progress"; } },
   "tgc-inv-rp": { page: "reflect.html?t=tgc-inv-rp", title: "Reflection — coaching inversion",
     text: "A reflective practice cycle on how you coach headstands, handstands, handstand push-ups and handstand walks: think, plan and coach, then reflect.",
     count: (row) => { const a = (row && row.data && row.data.a) || {}; if (!Object.values(a).some((v) => String(v || "").trim())) return null; return row.data.coached ? "Step 3 · after coaching" : "In progress"; } },
