@@ -51,7 +51,9 @@ const __watched = async (req, context) => {
     brand,
     country,
     source: `newsletter ${page}`.trim(),
-    lang: "en", // the box is on English pages; Brevo emails use this
+    // the language of the page they signed up on (the Spanish site sends
+    // "es", 14 Dec 2026); Brevo uses it to pick which emails they get
+    lang: ["es"].includes(body.lang) ? body.lang : "en",
   });
   if (error && error.code !== "23505") {
     console.error("newsletter-signup save:", error.message);

@@ -48,8 +48,12 @@ export default async (request, context) => {
   let meta = null;
   let missing = false;
   try {
-    if (parts[0] === "c" && parts[1]) { meta = await seminar(parts[1]); missing = !meta; }
-    else if (parts[0] === "blog" && parts[1] && parts[1] !== "index.html") meta = await post(parts[1]);
+    // asked for by the Spanish site's edge function (lang.js): the preview
+    // in that language (14 Dec 2026)
+    const asked = request.headers.get("x-bb-lang") || url.searchParams.get("bb_lang");
+    const lang = asked === "es" ? "es" : "en";
+    if (parts[0] === "c" && parts[1]) { meta = await seminar(parts[1], lang); missing = !meta; }
+    else if (parts[0] === "blog" && parts[1] && parts[1] !== "index.html") meta = await post(parts[1], lang);
     else if (parts[0] === "trainer-directory" && parts[1] === "coach" && parts[2]) meta = await coach(parts[2], url.origin);
     else if (parts[0] === "manuals" && parts[1]) meta = await manual(parts[1]);
   } catch (err) {
@@ -125,14 +129,17 @@ async function rest(path) {
 // A seminar or workshop: its title, dates and place. The picture is the
 // course's own "Live seminar" image: courses.image_url is the host gym's
 // logo, too small and plain for a link preview.
-async function seminar(slug) {
+async function seminar(slug, lang = "en") {
   const c = await rest(`courses?slug=eq.${encodeURIComponent(slug)}&select=brand,type,title,summary,venue_name,address,city,country,starts_at,ends_at,timezone,status,archived,cancelled_at,price_cents,currency,language,on_sale_on,created_at&limit=1`);
   if (!c) return null;
-  const when = dates(c.starts_at, c.ends_at, c.timezone);
-  const where = [c.city, countryName(c.country)].filter(Boolean).join(", ");
+  const when = dates(c.starts_at, c.ends_at, c.timezone, lang);
+  const where = [c.city, countryName(c.country, lang)].filter(Boolean).join(", ");
   const first = [when, where].filter(Boolean).join(" · ");
   const brand = BRAND[c.brand] || "BirdBox Coaching";
-  const description = [first, c.summary || (c.type === "workshop" ? `${brand} workshop.` : `${brand} live seminar.`)].filter(Boolean).join(". ");
+  const kind = lang === "es"
+    ? (c.type === "workshop" ? `Taller de ${brand}.` : `Seminario presencial de ${brand}.`)
+    : (c.type === "workshop" ? `${brand} workshop.` : `${brand} live seminar.`);
+  const description = [first, (lang === "en" && c.summary) || kind].filter(Boolean).join(". ");
   const image = `${SITE}/share/${c.brand === "tgc" || c.brand === "tcc" ? "seminar-" + c.brand : "seminar-birdbox"}.jpg`;
   // Only a course that is on sale (or full) is described as an event.
   const listed = !c.archived && ["published", "full"].includes(c.status) && c.starts_at;
@@ -178,9 +185,14 @@ async function seminar(slug) {
   };
 }
 
-async function post(slug) {
-  const p = await rest(`blog_posts?slug=eq.${encodeURIComponent(slug)}&status=eq.published&select=title,excerpt,hero_path,published_at,updated_at&limit=1`);
+async function post(slug, lang = "en") {
+  const p = await rest(`blog_posts?slug=eq.${encodeURIComponent(slug)}&status=eq.published&select=id,title,excerpt,hero_path,published_at,updated_at&limit=1`);
   if (!p) return null;
+  // the automatic translation, when the Spanish site asks and there is one
+  if (lang !== "en") {
+    const t = await rest(`blog_post_translations?post_id=eq.${p.id}&lang=eq.${lang}&select=title,excerpt&limit=1`);
+    if (t) { p.title = t.title || p.title; p.excerpt = t.excerpt || p.excerpt; }
+  }
   const image = p.hero_path
     ? `${SUPABASE_URL}/storage/v1/object/public/blog/${p.hero_path.split("/").map(encodeURIComponent).join("/")}`
     : `${SITE}/share/blog.jpg`;
@@ -220,9 +232,9 @@ async function coach(slug, origin) {
 }
 
 // "10–11 Oct 2026", "30 Oct – 1 Nov 2026" or "10 Oct 2026", in the venue's time zone.
-function dates(start, end, tz) {
+function dates(start, end, tz, lang = "en") {
   if (!start) return "";
-  const f = (d, o) => new Date(d).toLocaleDateString("en-GB", { timeZone: tz || "UTC", ...o });
+  const f = (d, o) => new Date(d).toLocaleDateString(lang === "es" ? "es" : "en-GB", { timeZone: tz || "UTC", ...o });
   const s = { d: f(start, { day: "numeric" }), m: f(start, { month: "short" }), y: f(start, { year: "numeric" }) };
   if (!end) return `${s.d} ${s.m} ${s.y}`;
   const e = { d: f(end, { day: "numeric" }), m: f(end, { month: "short" }), y: f(end, { year: "numeric" }) };
@@ -237,10 +249,10 @@ function shortHash(s) {
   return (h >>> 0).toString(36);
 }
 
-function countryName(code) {
+function countryName(code, lang = "en") {
   if (!code) return "";
   if (String(code).length !== 2) return code;
-  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(String(code).toUpperCase()) || code; } catch { return code; }
+  try { return new Intl.DisplayNames([lang], { type: "region" }).of(String(code).toUpperCase()) || code; } catch { return code; }
 }
 
 // the page's address on the item, and on its price (where to book)

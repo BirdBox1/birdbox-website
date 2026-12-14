@@ -230,7 +230,7 @@ $("#next").onclick = async () => {
   if (step < 4) { step++; show(); return; }
   const btn = $("#next"); btn.disabled = true; btn.textContent = "Opening secure card page…";
   try {
-    const res = await fetch("/.netlify/functions/mentorship-apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data()) });
+    const res = await fetch("/.netlify/functions/mentorship-apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign(data(), window.BB_LANG ? { lang: window.BB_LANG } : {})) });
     const out = await res.json().catch(() => ({}));
     if (!res.ok || !out.url) throw new Error(out.error || "Something went wrong. Please try again.");
     location.href = out.url; // Stripe's own page, to save the card (nothing charged)

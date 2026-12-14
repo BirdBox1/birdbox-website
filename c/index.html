@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/i18n/picker.js" id="bb-lang-js"></script>
 <script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -633,6 +634,20 @@ async function load() {
 
   if (error || !course) return notFound();
 
+  // A course taught in a language the site speaks opens in that language
+  // (Nathan, 14 Dec 2026): a Madrid link from an advert or a host lands
+  // on the Spanish page. Not when the visitor picked English in the
+  // language picker, or the link says ?lang=en.
+  if (window.BB_I18N_LIVE && !window.BB_LANG && course.language === "es") {
+    let chose = null;
+    try { chose = localStorage.getItem("bb-lang"); } catch (e) {}
+    const q = new URLSearchParams(location.search).get("lang");
+    if (chose !== "en" && q !== "en") {
+      location.replace("/" + course.language + location.pathname + location.search + location.hash);
+      return;
+    }
+  }
+
   // A rand course: from here on the reduced price is the price, and the
   // normal one is kept to show crossed out. Deposit is 25% of it.
   const localPct = LOCAL_DISCOUNT[String(course.currency || "").trim().toUpperCase()] || 0;
@@ -716,7 +731,7 @@ async function load() {
   $("where").textContent =
     [course.city, course.country].filter(Boolean).join(" — ");
 
-  state.money = (cents) => new Intl.NumberFormat(undefined, {
+  state.money = (cents) => new Intl.NumberFormat(window.BB_LANG || undefined, {
     style: "currency", currency: course.currency || "EUR", maximumFractionDigits: 0,
   }).format((cents || 0) / 100);
 
@@ -1144,6 +1159,7 @@ function renderFreeForm() {
           email,
           phone,
           accepted: true,
+          lang: window.BB_LANG || undefined,
         }),
       });
       const data = await res.json();
@@ -1324,7 +1340,7 @@ async function applyLearnPass() {
 // used on a rand course keeps its euros.
 function cardMoney(cents, currency) {
   if (!currency || currency === state.course.currency) return state.money(cents);
-  return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 })
+  return new Intl.NumberFormat(window.BB_LANG || undefined, { style: "currency", currency, maximumFractionDigits: 2 })
     .format((cents || 0) / 100);
 }
 
@@ -1418,7 +1434,7 @@ function courseZone(c) {
 // year / month / day as they read at the venue
 function zonedParts(date, tz) {
   const out = {};
-  const fmt = new Intl.DateTimeFormat("en-GB", {
+  const fmt = new Intl.DateTimeFormat(window.BB_LANG || "en-GB", {
     timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
   });
   for (const part of fmt.formatToParts(date)) out[part.type] = part.value;
@@ -1432,7 +1448,7 @@ function formatDates(c) {
   };
 
   const start = new Date(c.starts_at);
-  const startStr = start.toLocaleDateString(undefined, opts);
+  const startStr = start.toLocaleDateString(window.BB_LANG || undefined, opts);
   if (!c.ends_at) return startStr;
 
   const end = new Date(c.ends_at);
@@ -1444,12 +1460,13 @@ function formatDates(c) {
 
   // same month, e.g. 22–23 August 2026
   if (s.year === e.year && s.month === e.month) {
-    return Number(s.day) + "–" + Number(e.day) + " " +
-      end.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: tz });
+    // Spanish says "13–14 de febrero de 2027"
+    return Number(s.day) + "–" + Number(e.day) + (window.BB_LANG === "es" ? " de " : " ") +
+      end.toLocaleDateString(window.BB_LANG || undefined, { month: "long", year: "numeric", timeZone: tz });
   }
 
   // spans a month or a year
-  return startStr + " – " + end.toLocaleDateString(undefined, opts);
+  return startStr + " – " + end.toLocaleDateString(window.BB_LANG || undefined, opts);
 }
 
 async function checkout(slug, option, btn, months) {
@@ -1474,7 +1491,8 @@ async function checkout(slug, option, btn, months) {
       body: JSON.stringify(Object.assign(state.pass
         ? { slug: slug, option: option, months: months || undefined, pass: state.pass }
         : { slug: slug, option: option, months: months || undefined, code: state.code || undefined, gift: state.giftCode || undefined, gift2: state.giftCode2 || undefined },
-        state.prereq ? { prereq: state.prereq.token, prereq_answer: $("l1answer").value.trim() || undefined } : {})),
+        state.prereq ? { prereq: state.prereq.token, prereq_answer: $("l1answer").value.trim() || undefined } : {},
+        window.BB_LANG ? { lang: window.BB_LANG } : {})),
     });
     const data = await res.json();
     if (data.url) { location.href = data.url; return; }

@@ -70,6 +70,8 @@
   // happened to type the address. The site root stays as "/".
   function tidy(path) {
     var p = String(path || "").split("?")[0].split("#")[0];
+    // /es/tcc is the same page as /tcc in Spanish
+    p = p.replace(/^\/(es)(\/|$)/, "/");
     p = p.replace(/\/index\.html$/, "/");
     if (p.length > 1) p = p.replace(/\/+$/, "");
     return p || "/";
@@ -110,6 +112,13 @@
       nav.append(a);
     }
     nav.setAttribute("data-nav-built", "yes");
+    // the language picker (see /i18n/picker.js)
+    if (!document.getElementById("bb-lang-js")) {
+      var ps = document.createElement("script");
+      ps.id = "bb-lang-js";
+      ps.src = "/i18n/picker.js";
+      document.head.appendChild(ps);
+    }
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", build);

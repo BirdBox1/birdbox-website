@@ -848,7 +848,7 @@
      filtering still compares like with like. */
   const REGION_NAMES = (() => {
     try {
-      return new Intl.DisplayNames(["en"], { type: "region" });
+      return new Intl.DisplayNames([window.BB_LANG || "en"], { type: "region" });
     } catch (e) {
       return null;
     }
@@ -880,7 +880,7 @@
     const off = LOCAL_DISCOUNT[String(currency).toUpperCase()];
     if (off) cents = Math.round((cents * (100 - off)) / 100 / 100) * 100;
     try {
-      return new Intl.NumberFormat("en-GB", {
+      return new Intl.NumberFormat(window.BB_LANG || "en-GB", {
         style: "currency", currency: currency.toUpperCase(), maximumFractionDigits: 0
       }).format(cents / 100);
     } catch (e) { return ""; }
@@ -892,10 +892,12 @@
     const zone = tz || "UTC";
     const day = { timeZone: zone, day: "numeric", month: "short" };
     const start = new Date(startsAt);
-    const year = new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric" }).format(start);
-    const s = new Intl.DateTimeFormat("en-GB", day).format(start);
+    // in the page's language on /es/ etc. (set by the translation edge function)
+    const loc = window.BB_LANG || "en-GB";
+    const year = new Intl.DateTimeFormat(loc, { timeZone: zone, year: "numeric" }).format(start);
+    const s = new Intl.DateTimeFormat(loc, day).format(start);
     if (!endsAt) return `${s} ${year}`;
-    const e = new Intl.DateTimeFormat("en-GB", day).format(new Date(endsAt));
+    const e = new Intl.DateTimeFormat(loc, day).format(new Date(endsAt));
     return s === e ? `${s} ${year}` : `${s} \u2013 ${e} ${year}`;
   }
 
@@ -921,7 +923,7 @@
   function languageName(code) {
     if (!code) return "";
     try {
-      const n = new Intl.DisplayNames(["en"], { type: "language" }).of(code);
+      const n = new Intl.DisplayNames([window.BB_LANG || "en"], { type: "language" }).of(code);
       return n ? n.charAt(0).toUpperCase() + n.slice(1) : code;
     } catch (e) { return code; }
   }
@@ -1242,11 +1244,26 @@
       "Tunisia|Turkey|Uganda|Ukraine|United Arab Emirates|United Kingdom|United States|Uruguay|Uzbekistan|" +
       "Venezuela|Vietnam|Zambia|Zimbabwe|Other").split("|");
 
+    // On the translated site the names are shown in that language; the
+    // value sent stays the English name.
+    var shown = function (n) { return n; };
+    if (window.BB_LANG) {
+      try {
+        var enNames = new Intl.DisplayNames(["en"], { type: "region" });
+        var localNames = new Intl.DisplayNames([window.BB_LANG], { type: "region" });
+        var byName = {};
+        for (var x = 65; x <= 90; x++) for (var y = 65; y <= 90; y++) {
+          var code = String.fromCharCode(x, y);
+          try { var en = enNames.of(code); if (en && en !== code) byName[en] = localNames.of(code); } catch (e) {}
+        }
+        shown = function (n) { return byName[n] || n; };
+      } catch (e) {}
+    }
     var sel = document.getElementById("hr-country");
     for (var i = 0; i < COUNTRIES.length; i++) {
       var o = document.createElement("option");
       o.value = COUNTRIES[i];
-      o.textContent = COUNTRIES[i];
+      o.textContent = shown(COUNTRIES[i]);
       sel.appendChild(o);
     }
 

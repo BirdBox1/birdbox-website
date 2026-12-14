@@ -46,7 +46,7 @@ export const PROFILE_FIELDS =
   "id, user_id, email, other_emails, slug, full_name, headline, bio, gym_name, city, country, " +
   "latitude, longitude, coaches_online, instagram, website, public_email, photo_path, visible, " +
   "source, submitted_at, approved_at, rejected_at, review_note, hidden_at, seen_at, created_at, updated_at, " +
-  "phone, facebook, twitter, linkedin, cb_key, location_approx, qualifications, coach_connect";
+  "phone, facebook, twitter, linkedin, cb_key, location_approx, qualifications, coach_connect, site_language";
 
 export function photoUrl(path) {
   if (!path) return null;
@@ -269,6 +269,47 @@ export async function sendMail({ to, subject, text, html, replyTo, onceKey, atta
     console.error("Could not send", subject, "to", to, err.message);
     return false;
   }
+}
+
+// ---------- emails to a coach in their language (14 Dec 2026) ----------
+// A listing is one listing, the same for everyone; nothing about it is
+// stored per language. The language to write to a coach in is worked out
+// from what we already have: the website language of their latest booking
+// or mentorship sign-up, under any of their emails. Nothing found: English.
+export async function coachLang(p) {
+  // set when they last saved their listing on a translated site
+  if (p && p.site_language) return p.site_language;
+  const emails = emailsOf(p).filter((e) => /^[^\s,()'"]+@[^\s,()'"]+$/.test(e)).slice(0, 5);
+  if (!emails.length) return "en";
+  const or = emails.map((e) => `email.ilike.${e.replace(/[%_\\]/g, "\\$&")}`).join(",");
+  let best = null;
+  for (const table of ["registrations", "mentor_applications"]) {
+    try {
+      const { data } = await db.from(table).select("site_language, created_at")
+        .or(or).not("site_language", "is", null).order("created_at", { ascending: false }).limit(1);
+      const row = data && data[0];
+      if (row && (!best || row.created_at > best.created_at)) best = row;
+    } catch (e) { console.warn("coachLang:", table, e.message); }
+  }
+  return best ? best.site_language : "en";
+}
+
+// build(lang) gives the email ({ to, subject, text, html, replyTo, keep:
+// things that stay as they are, such as names and the sender's message }).
+// If any line has no translation yet, the whole email goes in English and
+// the office is told which lines to add.
+export async function sendToCoach(p, build) {
+  const { localise, siteLang } = await import("./email-lang.mjs");
+  const L = siteLang(await coachLang(p));
+  if (L !== "en") {
+    const { keep = [], ...mail } = build(L);
+    const out = localise({ subject: mail.subject, text: mail.text, html: mail.html }, L, keep);
+    if (!out.missing.length) return sendMail({ ...mail, subject: out.subject, text: out.text, html: out.html });
+    await sendMail({ to: OFFICE, subject: `Spanish directory email sent in English: ${mail.subject}`,
+      text: `The email to ${mail.to} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n") });
+  }
+  const { keep, ...mail } = build("en");
+  return sendMail(mail);
 }
 
 export function esc(s) {

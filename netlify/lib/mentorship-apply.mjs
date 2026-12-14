@@ -10,6 +10,7 @@
 import Stripe from "stripe";
 import { db, sendMail, OFFICE, esc } from "./directory.mjs";
 import { learnStartLink } from "../functions/learnworlds.mjs";
+import { localise } from "./email-lang.mjs";
 
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 export const KIND = "mentorship-apply";
@@ -69,10 +70,11 @@ export async function onMentorshipCardSaved(session) {
   else if (made.error && !/already|registered|exists/i.test(made.error.message || "")) console.error("mentorship-apply createUser:", made.error.message);
 
   await db.from("mentor_applications").update({ status: "applied", payment_method_id: pm, user_id: userId, updated_at: new Date().toISOString() }).eq("id", id);
-  await Promise.all([welcomeEmail(app), officeEmail(app)]);
+  await Promise.all([welcomeEmail(app, session.metadata?.site_language), officeEmail(app)]);
 }
 
-async function welcomeEmail(app) {
+// lang "es": pre-registered on the Spanish site (14 Dec 2026)
+async function welcomeEmail(app, lang) {
   const link = learnStartLink(app.email, 30);
   const text = [
     `Hi ${app.first_name || "there"},`,
@@ -94,7 +96,14 @@ async function welcomeEmail(app) {
     <ol style="padding-left:20px"><li>We match you with your mentor.</li><li>Your mentor offers you times for your discovery call (60 to 90 minutes). The €150 fee is only taken once your call is booked.</li><li>You're enrolled: after the call you get your written Discovery Report, and your mentorship programme is set up in your BirdBox account, ready for January.</li></ol>
     <p><a href="${esc(link)}" style="display:inline-block;background:#2f7fd0;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:7px">Open my BirdBox account</a></p>
     <p>Any questions, just reply to this email.</p><p>BirdBox Coaching</p></div>`;
-  return sendMail({ to: app.email, subject: "You're pre-registered for BirdBox Mentorship", text, html });
+  const out = localise({ subject: "You're pre-registered for BirdBox Mentorship", text, html }, lang, [app.first_name]);
+  if (out.missing.length) console.error("mentorship welcome sent in English to", app.email, "— no Spanish yet for:", out.missing);
+  return sendMail({ to: app.email, subject: out.subject, text: out.text, html: out.html });
+}
+
+// for the local email checks (.emailtest)
+export function _welcomeEmailForTest(app, lang) {
+  return welcomeEmail(app, lang);
 }
 
 async function officeEmail(app) {

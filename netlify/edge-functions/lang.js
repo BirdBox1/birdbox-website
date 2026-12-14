@@ -1,0 +1,85 @@
+// netlify/edge-functions/lang.js
+//
+// Serves the website in another language (Nathan, 14 Dec 2026).
+// /es/tgc/level-1/ is the English page /tgc/level-1/ with its words
+// swapped for Spanish ones before it leaves Netlify, so a visitor, Google
+// and link previews all get a Spanish page. See /i18n/core.js for how
+// the swapping works and /i18n/es.json for the words.
+//
+// Anything that is not a page (pictures, scripts, data) is passed
+// through from its English address unchanged.
+import { parseHTML } from "https://esm.sh/linkedom@0.18.12";
+import { LANGUAGES, makeDict, addCountries, translateTree, translateHead, stripLang } from "../../i18n/core.js";
+import es from "../../i18n/es.json" with { type: "json" };
+
+const SITE = "https://birdboxcoaching.com";
+
+// While the Spanish site is being checked (Nathan, 15 Dec 2026) it is on
+// the real website but kept out of search engines, so nobody lands on it
+// by chance. Set to true at launch, together with LIVE in /i18n/picker.js.
+const INDEXED = false;
+const DICTS = { es: addCountries(makeDict(es), "es") };
+
+export default async (request) => {
+  const url = new URL(request.url);
+  const lang = url.pathname.split("/")[1];
+  if (!LANGUAGES.includes(lang)) return;
+
+  // the English page this is a translation of
+  const englishPath = stripLang(url.pathname);
+  const english = new URL(englishPath + url.search, url);
+  // also as a query value, so the link-preview function (share-meta.js)
+  // knows which language to describe the page in
+  english.searchParams.set("bb_lang", lang);
+  const res = await fetch(english, {
+    headers: { "user-agent": request.headers.get("user-agent") || "", "accept": request.headers.get("accept") || "*/*", "x-bb-lang": lang },
+    redirect: "manual",
+  });
+
+  // a redirect stays inside the language
+  if (res.status >= 300 && res.status < 400) {
+    const to = res.headers.get("location") || "/";
+    const target = new URL(to, english);
+    if (target.origin === url.origin) {
+      return Response.redirect(new URL("/" + lang + stripLang(target.pathname) + target.search, url), res.status);
+    }
+    return res;
+  }
+
+  const type = res.headers.get("content-type") || "";
+  if (!type.includes("text/html")) return res;
+
+  const html = await res.text();
+  const { document } = parseHTML(html);
+  const dict = DICTS[lang];
+  translateHead(document, dict, lang, englishPath, SITE);
+  translateTree(document.body, dict, lang);
+
+  if (!INDEXED) {
+    for (const m of document.querySelectorAll('meta[name="robots"]')) m.remove();
+    const robots = document.createElement("meta");
+    robots.setAttribute("name", "robots");
+    robots.setAttribute("content", "noindex, nofollow");
+    document.head.prepend(robots);
+  }
+
+  // the language, set before the page's own scripts run (dates, names)
+  const set = document.createElement("script");
+  set.textContent = `window.BB_LANG = "${lang}";`;
+  document.head.prepend(set);
+
+  // the browser half, for words the page adds while it runs
+  const s = document.createElement("script");
+  s.setAttribute("type", "module");
+  s.setAttribute("src", "/i18n/runtime.js");
+  document.head.append(s);
+
+  const headers = new Headers(res.headers);
+  headers.delete("content-length");
+  headers.set("content-language", lang);
+  if (!INDEXED) headers.set("x-robots-tag", "noindex, nofollow");
+  headers.set("content-type", "text/html; charset=utf-8");
+  return new Response("<!DOCTYPE html>\n" + document.documentElement.outerHTML, { status: res.status, headers });
+};
+
+export const config = { path: ["/es", "/es/*"] };

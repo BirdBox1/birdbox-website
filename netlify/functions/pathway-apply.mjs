@@ -21,6 +21,7 @@ import { createHash } from "node:crypto";
 import { db, json, OFFICE, SITE_URL, sendMail, esc } from "../lib/directory.mjs";
 import { NATHAN_SIGNATURE_HTML, NATHAN_SIGNATURE_TEXT } from "../lib/signature.mjs";
 import { PATHWAYS, MOVEMENTS, BUCKET, COURSES, TRACKS, REGIONS, LANGUAGES, PRICE, OPEN, reapplyFrom } from "../lib/pathway.mjs";
+import { localise } from "../lib/email-lang.mjs";
 
 const EMAIL_RE = /^[^@\s,"'()]+@[^@\s,"'()]+\.[^@\s,"'()]+$/;
 const URL_RE = /^https:\/\/[^\s<>"]+\.[^\s<>"]+$/i;
@@ -149,7 +150,7 @@ const __watched = async (req) => {
     if (error) throw error;
     await db.from("staff_pathway_uploads").update({ application_id: row.id }).in("path", paths);
 
-    await Promise.all([tellApplicant(a), tellOffice(a)]);
+    await Promise.all([tellApplicant(a, b.lang), tellOffice(a)]);
     return json({ ok: true });
   } catch (err) {
     console.error("pathway-apply:", err.message || err);
@@ -157,7 +158,8 @@ const __watched = async (req) => {
   }
 };
 
-function tellApplicant(a) {
+// lang "es": applied on the Spanish site (14 Dec 2026)
+function tellApplicant(a, lang) {
   const first = a.full_name.split(" ")[0];
   const title = PATHWAYS[a.brand].title;
   const paras = a.brand === "tec" ? [
@@ -175,15 +177,21 @@ function tellApplicant(a) {
     `Whatever the outcome, you will hear from us with feedback. If you are not accepted this time, the feedback comes with the courses and study that will strengthen your next application.`,
     `Please keep your video links working until you hear from us.`,
   ];
-  return sendMail({
-    to: a.email,
+  const body = localise({
     subject: `We have your ${title} application`,
-    text: `Hi ${first},\n\n${paras.join("\n\n")}${NATHAN_SIGNATURE_TEXT}`,
+    text: `Hi ${first},\n\n${paras.join("\n\n")}`,
     html: `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#16181b;max-width:560px">
 <p>Hi ${esc(first)},</p>
 ${paras.map((t) => `<p>${esc(t)}</p>`).join("\n")}
-${NATHAN_SIGNATURE_HTML}
 </div>`,
+  }, lang, [first]);
+  if (body.missing.length) console.error("pathway email sent in English to", a.email, "— no Spanish yet for:", body.missing);
+  // Nathan's signature stays as it is, after the translated words
+  return sendMail({
+    to: a.email,
+    subject: body.subject,
+    text: body.text + NATHAN_SIGNATURE_TEXT,
+    html: body.html.replace(/<\/div>\s*$/, `${NATHAN_SIGNATURE_HTML}\n</div>`),
   });
 }
 
@@ -201,5 +209,8 @@ function tellOffice(a) {
 <p><a href="${review}">Review it in the portal</a></p></div>`,
   });
 }
+
+// for the local email checks (.emailtest)
+export { tellApplicant as _tellApplicantForTest };
 
 export default watch("pathway-apply", __watched);

@@ -161,7 +161,7 @@ if (fromBox) {
   fetch("/.netlify/functions/programming-shop").then((r) => r.json()).then((shop) => {
     const t = (shop.courses || []).flatMap((c) => c.one_to_one || []).find((x) => x.from != null);
     if (!t) return;
-    const price = new Intl.NumberFormat("en-IE", { style: "currency", currency: String(t.currency).toUpperCase(),
+    const price = new Intl.NumberFormat(window.BB_LANG || "en-IE", { style: "currency", currency: String(t.currency).toUpperCase(),
       minimumFractionDigits: t.from % 100 ? 2 : 0 }).format(t.from / 100);
     fromBox.innerHTML = `<b>From ${esc(price)}</b> per month, VAT included. Your coach sets your price after your call.`;
     fromBox.hidden = false;

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/i18n/picker.js" id="bb-lang-js"></script>
 <script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -260,7 +261,7 @@ function render() {
   $("f-mentor").textContent = m.mentor_name || "Being assigned";
   const now = currentWeek();
   $("f-week").textContent = "Week " + now;
-  $("f-start").textContent = new Date(m.start_date + "T00:00:00").toLocaleDateString("en-GB");
+  $("f-start").textContent = new Date(m.start_date + "T00:00:00").toLocaleDateString(window.BB_LANG || "en-GB");
   const box = $("weeks"); box.innerHTML = "";
   // open this week; if its questions aren't ready yet, also open the latest week that has them
   let ready = now; while (ready > 1 && !WEEKS[ready]) ready--;
@@ -415,7 +416,7 @@ function setter(t) {
   else av.textContent = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const tx = document.createElement("div");
   const b = document.createElement("b"); b.textContent = name;
-  const s = document.createElement("small"); s.textContent = "Your mentor · set " + new Date(t.assigned_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const s = document.createElement("small"); s.textContent = "Your mentor · set " + new Date(t.assigned_at).toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: "short" });
   tx.append(b, s); el.append(av, tx);
   return { el, name, first: name.split(" ")[0] };
 }
@@ -525,7 +526,7 @@ function doneCard(t) {
   const who = MENTOR_TEAM.find((x) => x.id === t.assigned_by) || MENTOR_TEAM.find((x) => x.id === m.mentor_id);
   s.innerHTML = '<span class="jr-tick">✓</span><span><b></b><small></small></span>';
   s.querySelector("b").textContent = t.title;
-  s.querySelector("small").textContent = (t.kind === "Podcast" ? "Listened" : kindLabel(t.kind)) + " · " + t.topic + " · " + new Date(t.completed_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + (t.mentor_comment ? " · reply from " + (who?.name.split(" ")[0] || "your mentor") : "");
+  s.querySelector("small").textContent = (t.kind === "Podcast" ? "Listened" : kindLabel(t.kind)) + " · " + t.topic + " · " + new Date(t.completed_at).toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: "short" }) + (t.mentor_comment ? " · reply from " + (who?.name.split(" ")[0] || "your mentor") : "");
   d.appendChild(s);
   const body = document.createElement("div"); body.className = "jr-body";
   for (const st of stepsOf(t)) {
@@ -555,7 +556,7 @@ function weekBlock(w, open) {
   const done = ["start", "end"].filter((k) => refl.get(w + ":" + k)?.submitted_at).length;
   s.innerHTML = `<span class="n">Week ${w}</span><span class="t"></span><span class="s${done === 2 ? " all" : ""}">${!WEEKS[w] ? "Coming soon" : done === 2 ? "✓ Both reflections done" : done + " of 2 reflections done"}</span>`;
   const from = new Date(new Date(m.start_date + "T00:00:00").getTime() + (w - 1) * 7 * 86400000);
-  s.querySelector(".t").textContent = (WEEKS[w] ? WEEKS[w].title + " · " : "") + "w/c " + from.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  s.querySelector(".t").textContent = (WEEKS[w] ? WEEKS[w].title + " · " : "") + "w/c " + from.toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: "long" });
   const body = document.createElement("div"); body.className = "body";
   if (WEEKS[w]) body.append(report(w, "start"), report(w, "end"));
   else { const p = document.createElement("p"); p.className = "soon"; p.textContent = "This week's reflections will appear here soon. Your mentor is preparing them."; body.append(p); }
@@ -577,7 +578,7 @@ function report(w, kind) {
   const h = document.createElement("h3"); h.textContent = KIND[kind] + " — " + def.title;
   const st = document.createElement("p");
   st.className = "st" + (row.submitted_at ? " ok" : "");
-  st.textContent = row.submitted_at ? "Sent to your mentor " + new Date(row.submitted_at).toLocaleDateString("en-GB") : row.id ? "Draft saved" : "Not started";
+  st.textContent = row.submitted_at ? "Sent to your mentor " + new Date(row.submitted_at).toLocaleDateString(window.BB_LANG || "en-GB") : row.id ? "Draft saved" : "Not started";
   el.append(h, st);
   if (def.intro) { const i = document.createElement("p"); i.className = "intro"; i.textContent = def.intro; el.appendChild(i); }
   let n = 0;
@@ -638,7 +639,7 @@ function report(w, kind) {
     refl.set(key, data); Object.assign(row, data);
     msg.className = "msg ok"; msg.textContent = submit ? "Sent ✓" : "Saved ✓";
     st.className = "st" + (data.submitted_at ? " ok" : "");
-    st.textContent = data.submitted_at ? "Sent to your mentor " + new Date(data.submitted_at).toLocaleDateString("en-GB") : "Draft saved";
+    st.textContent = data.submitted_at ? "Sent to your mentor " + new Date(data.submitted_at).toLocaleDateString(window.BB_LANG || "en-GB") : "Draft saved";
     if (submit) send.textContent = "Update";
     el.dispatchEvent(new Event("saved", { bubbles: true }));
   };

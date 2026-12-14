@@ -125,9 +125,11 @@ const __watched = async (req, context) => {
         recipient_email: recipientEmail,
         message,
         send_on: sendOn,
+        // bought on the Spanish site: the emails with the sale in Spanish
+        ...(["es"].includes(b.lang) ? { site_language: b.lang } : {}),
       },
-      success_url: `${origin}/gift/?paid=1`,
-      cancel_url: `${origin}/gift/`,
+      success_url: `${origin}${["es"].includes(b.lang) ? "/" + b.lang : ""}/gift/?paid=1`,
+      cancel_url: `${origin}${["es"].includes(b.lang) ? "/" + b.lang : ""}/gift/`,
     });
 
     return json({ url: session.url });

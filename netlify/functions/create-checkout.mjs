@@ -55,10 +55,38 @@ const PLAN_FIRST_RATE_LATE = 0.25;
 const PLAN_LATE_DAYS = 28;
 const PLAN_MONTHS = [2, 3, 4, 5, 6];
 
-// "2026-10-29" -> "29 Oct 2026"
-function nice(isoDate) {
-  return new Date(isoDate + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// "2026-10-29" -> "29 Oct 2026" (or "29 oct 2026" for a Spanish booking)
+function nice(isoDate, lang) {
+  return new Date(isoDate + "T12:00:00Z").toLocaleDateString(lang || "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
+
+// A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
+// checkout wording in Spanish, and back to the Spanish pages afterwards.
+// Anything else is English, exactly as before.
+const SITE_LANGS = ["es"];
+const ES = {
+  first: "Nombre del participante",
+  last: "Apellidos del participante",
+  onlineLang: "Idioma de tu curso online de apoyo",
+  prereq: (p) => `¿Has completado ${p} en los últimos 5 años?`,
+  yes: "Sí",
+  notYet: "Todavía no, por favor contactadme",
+  terms: "He leído y acepto las condiciones de venta de BirdBox Coaching y la asunción de riesgos y exención de responsabilidad.",
+  depositName: (t) => `${t} — depósito`,
+  planName: (t) => `${t} — primer pago`,
+  depositNote: (bal, days) => `Depósito. El resto, ${bal}, se cobra automáticamente ${days} días antes del curso.`,
+  planNote: (m, each, start) => `Primer pago. Después ${m} pagos mensuales de unos ${each}, que se cobran automáticamente de esta tarjeta a partir del ${start}. 0% de interés: el mismo total que pagando de una vez.`,
+  localNote: (pct, list) => `Reducido un ${pct}% desde ${list} para compensar el tipo de cambio.`,
+  codeGift: (code, off, gift, pays) => `Código ${code} aplicado: ${off} de descuento. La tarjeta regalo ${gift} paga ${pays} con IVA incluido; el resto se paga aquí.`,
+  gift: (gift, pays) => `La tarjeta regalo ${gift} paga ${pays} con IVA incluido; el resto se paga aquí.`,
+  pass: (off, first, last) => `Alumno de Nivel 1 Online: ${off} de descuento. Reservado para ${first} ${last}.`,
+  code: (code, off) => `Código ${code} aplicado: ${off} de descuento.`,
+  vat: (pct) => `El IVA del ${pct} se añade al pagar.`,
+  plusVat: " más IVA",
+  planSubmit: (first, plus, bal, m, parts) => `Hoy pagas ${first}${plus}. El resto, ${bal}${plus}, se cobra de esta tarjeta en ${m} pagos mensuales (${parts}). 0% de interés: pagas exactamente el mismo total que pagando de una vez. Esto es un compromiso de pagar el importe completo del curso.`,
+  depositSubmit: (dep, plus, bal, days) => `Pagas un depósito de ${dep}${plus}. El resto, ${bal}${plus}, se cobrará de esta tarjeta ${days} días antes de que empiece el curso.`,
+  on: "el",
+};
 
 function addMonths(isoDate, months) {
   const [y, m, d] = isoDate.split("-").map(Number);
@@ -91,6 +119,9 @@ const __watched = async (req) => {
 
   try {
     const body = await req.json();
+    const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
+    const es = lang === "es" ? ES : null;
+    const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";
     const code = body.code ? String(body.code).trim() : null;
@@ -249,40 +280,40 @@ const __watched = async (req) => {
       }).format(cents / 100);
 
     const lineName =
-      option === "deposit" ? `${course.title} — deposit`
-      : option === "plan" ? `${course.title} — first payment` : course.title;
+      option === "deposit" ? (es ? es.depositName(course.title) : `${course.title} — deposit`)
+      : option === "plan" ? (es ? es.planName(course.title) : `${course.title} — first payment`) : course.title;
 
     const notes = [];
     if (option === "deposit") {
-      notes.push(
+      notes.push(es ? es.depositNote(money(balance), BALANCE_DAYS_BEFORE) :
         `Deposit. The remaining ${money(balance)} is charged automatically ${BALANCE_DAYS_BEFORE} days before the course.`
       );
     }
     if (option === "plan") {
-      notes.push(
+      notes.push(es ? es.planNote(months, money(planParts[0].cents), nice(planParts[0].due, lang)) :
         `First payment. Then ${months} monthly payments of about ${money(planParts[0].cents)}, taken automatically from this card starting ${nice(planParts[0].due)}. 0% interest — the same total as paying in full.`
       );
     }
     if (course.local_discount_percent) {
-      notes.push(`Reduced by ${course.local_discount_percent}% from ${money(course.list_price_cents)} to allow for the exchange rate.`);
+      notes.push(es ? es.localNote(course.local_discount_percent, money(course.list_price_cents)) : `Reduced by ${course.local_discount_percent}% from ${money(course.list_price_cents)} to allow for the exchange rate.`);
     }
     // gift.shown is what the card pays in the course's currency (a card
     // in another currency is converted); gift.covered is in the card's.
     const giftPays = gift ? (gift.shown ?? gift.covered) : 0;
     if (gift && appliedCode !== gift.code) {
-      notes.push(`Code ${appliedCode} applied — ${money(codeOff)} off. Gift card ${gift.code} pays ${money(giftPays)} including VAT; the rest is paid here.`);
+      notes.push(es ? es.codeGift(appliedCode, money(codeOff), gift.code, money(giftPays)) : `Code ${appliedCode} applied — ${money(codeOff)} off. Gift card ${gift.code} pays ${money(giftPays)} including VAT; the rest is paid here.`);
     } else if (gift) {
-      notes.push(`Gift card ${gift.code} pays ${money(giftPays)} including VAT; the rest is paid here.`);
+      notes.push(es ? es.gift(gift.code, money(giftPays)) : `Gift card ${gift.code} pays ${money(giftPays)} including VAT; the rest is paid here.`);
     } else if (locked) {
-      notes.push(`Level 1 Online student: ${money(discountCents)} off. Booked for ${locked.first} ${locked.last}.`);
+      notes.push(es ? es.pass(money(discountCents), locked.first, locked.last) : `Level 1 Online student: ${money(discountCents)} off. Booked for ${locked.first} ${locked.last}.`);
     } else if (appliedCode) {
-      notes.push(`Code ${appliedCode} applied — ${money(discountCents)} off.`);
+      notes.push(es ? es.code(appliedCode, money(discountCents)) : `Code ${appliedCode} applied — ${money(discountCents)} off.`);
     }
     // Prices are quoted "+ VAT" on the site, so say what is being added.
     // Built from the rate, not from vat_rates.label — the labels
     // already read "VAT 19%", which would double the percentage.
     if (vat) {
-      notes.push(`VAT at ${vat.percentText} is added at checkout.`);
+      notes.push(es ? es.vat(vat.percentText) : `VAT at ${vat.percentText} is added at checkout.`);
     }
     if (!notes.length && course.summary) notes.push(course.summary);
 
@@ -292,13 +323,13 @@ const __watched = async (req) => {
     const customFields = locked ? [] : [
       {
         key: "firstname",
-        label: { type: "custom", custom: "Participant first name" },
+        label: { type: "custom", custom: es ? es.first : "Participant first name" },
         type: "text",
         optional: false,
       },
       {
         key: "lastname",
-        label: { type: "custom", custom: "Participant last name" },
+        label: { type: "custom", custom: es ? es.last : "Participant last name" },
         type: "text",
         optional: false,
       },
@@ -312,7 +343,7 @@ const __watched = async (req) => {
         key: "lwlanguage",
         label: {
           type: "custom",
-          custom: clip("Language for your supporting online course"),
+          custom: clip(es ? es.onlineLang : "Language for your supporting online course"),
         },
         type: "dropdown",
         optional: false,
@@ -333,14 +364,14 @@ const __watched = async (req) => {
         key: "prereq",
         label: {
           type: "custom",
-          custom: clip(`Completed ${prerequisite} within 5 years?`),
+          custom: clip(es ? es.prereq(prerequisite) : `Completed ${prerequisite} within 5 years?`),
         },
         type: "dropdown",
         optional: false,
         dropdown: {
           options: [
-            { label: "Yes", value: "yes" },
-            { label: "Not yet - please contact me", value: "no" },
+            { label: es ? es.yes : "Yes", value: "yes" },
+            { label: es ? es.notYet : "Not yet - please contact me", value: "no" },
           ],
         },
       });
@@ -383,7 +414,7 @@ const __watched = async (req) => {
       },
       custom_text: {
         terms_of_service_acceptance: {
-          message:
+          message: es ? es.terms :
             "I have read and agree to the BirdBox Coaching terms of sale and the assumption of risk and waiver of liability.",
         },
       },
@@ -449,9 +480,14 @@ const __watched = async (req) => {
         locked_email: locked ? locked.email : "",
       },
 
-      success_url: `${origin}/registration-complete/?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/c/${course.slug}/`,
+      success_url: `${origin}${langPath}/registration-complete/?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}${langPath}/c/${course.slug}/`,
     };
+    if (lang) {
+      session.locale = lang;
+      // the emails after booking go out in this language too
+      session.metadata.site_language = lang;
+    }
 
     // their own email, which Stripe then shows but does not let them change
     if (locked) session.customer_email = locked.email;
@@ -492,15 +528,15 @@ const __watched = async (req) => {
     }
 
     if (option === "plan") {
-      const plusVat = vat ? " plus VAT" : "";
-      session.custom_text.submit = {
+      const plusVat = vat ? (es ? es.plusVat : " plus VAT") : "";
+      session.custom_text.submit = es ? { message: es.planSubmit(money(planFirst), plusVat, money(balance), months, planParts.map((x) => money(x.cents) + " " + es.on + " " + nice(x.due, lang)).join(", ")).slice(0, 1200) } : {
         message: `You are paying ${money(planFirst)}${plusVat} today. The remaining ${money(balance)}${plusVat} is taken from this card in ${months} monthly payments (${planParts.map((x) => money(x.cents) + " on " + nice(x.due)).join(", ")}). 0% interest: you pay exactly the same total as paying in full. This is a commitment to pay the full course fee.`.slice(0, 1200),
       };
     }
 
     if (option === "deposit") {
-      const plusVat = vat ? " plus VAT" : "";
-      session.custom_text.submit = {
+      const plusVat = vat ? (es ? es.plusVat : " plus VAT") : "";
+      session.custom_text.submit = es ? { message: es.depositSubmit(money(deposit), plusVat, money(balance), BALANCE_DAYS_BEFORE) } : {
         message: `You are paying a deposit of ${money(deposit)}${plusVat}. The remaining ${money(balance)}${plusVat} will be charged to this card ${BALANCE_DAYS_BEFORE} days before the course starts.`,
       };
     }

@@ -259,20 +259,20 @@
     $("bonusNow").classList.toggle("hide", !b);
     if (!b) return;
     var k = (cfg.scale && cfg.scale[$("currency").value]) || 1;
-    var ends = new Date(b.ends).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" });
-    $("bonus").innerHTML = "<b>Christmas offer:</b> buy a gift card of " + sym() + (b.min * k).toLocaleString("en-GB") +
-      " or more by " + ends + " and get a bonus card worth " + b.percent + "% of it for yourself (up to " + sym() + (b.max * k).toLocaleString("en-GB") +
+    var ends = new Date(b.ends).toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" });
+    $("bonus").innerHTML = "<b>Christmas offer:</b> buy a gift card of " + sym() + (b.min * k).toLocaleString(window.BB_LANG || "en-GB") +
+      " or more by " + ends + " and get a bonus card worth " + b.percent + "% of it for yourself (up to " + sym() + (b.max * k).toLocaleString(window.BB_LANG || "en-GB") +
       "), to use from 1 January to 31 March 2027.";
     var x = bonusOf(amount());
     $("bonusNow").textContent = x > 0
-      ? "+ " + sym() + (x % 1 ? x.toFixed(2) : x.toLocaleString("en-GB")) + " bonus card for you, to use 1 January – 31 March 2027"
-      : "Choose " + sym() + (b.min * k).toLocaleString("en-GB") + " or more for a bonus card for yourself.";
+      ? "+ " + sym() + (x % 1 ? x.toFixed(2) : x.toLocaleString(window.BB_LANG || "en-GB")) + " bonus card for you, to use 1 January – 31 March 2027"
+      : "Choose " + sym() + (b.min * k).toLocaleString(window.BB_LANG || "en-GB") + " or more for a bonus card for yourself.";
   }
 
   function paintCard() {
     paintBonus();
     var a = amount();
-    $("cardAmt").textContent = sym() + (a > 0 ? a.toLocaleString("en-GB") : "—");
+    $("cardAmt").textContent = sym() + (a > 0 ? a.toLocaleString(window.BB_LANG || "en-GB") : "—");
     var to = $("recipientName").value.trim(), from = $("fromName").value.trim();
     $("cardFor").textContent = (to ? "For " + to : "") + (to && from ? ", " : "") + (from ? "from " + from : "");
   }
@@ -287,7 +287,7 @@
     L.presets.concat(["other"]).forEach(function (p) {
       var b = document.createElement("button");
       b.type = "button";
-      b.textContent = p === "other" ? "Other" : sym() + p.toLocaleString("en-GB");
+      b.textContent = p === "other" ? "Other" : sym() + p.toLocaleString(window.BB_LANG || "en-GB");
       b.setAttribute("aria-pressed", String(p === "other" ? st.custom : !st.custom && st.amount === p));
       b.onclick = function () {
         if (p === "other") { st.custom = true; } else { st.custom = false; st.amount = p; }
@@ -297,7 +297,7 @@
       };
       box.appendChild(b);
     });
-    $("customHint").textContent = "Between " + sym() + L.min.toLocaleString("en-GB") + " and " + sym() + L.max.toLocaleString("en-GB") + ", whole numbers.";
+    $("customHint").textContent = "Between " + sym() + L.min.toLocaleString(window.BB_LANG || "en-GB") + " and " + sym() + L.max.toLocaleString(window.BB_LANG || "en-GB") + ", whole numbers.";
   }
 
   function setup() {
@@ -337,7 +337,7 @@
     $("err").classList.add("hide");
     var a = amount();
     var L = lim();
-    if (!(a >= L.min && a <= L.max) || a % 1) return fail("Choose an amount between " + sym() + L.min.toLocaleString("en-GB") + " and " + sym() + L.max.toLocaleString("en-GB") + ".", "custom");
+    if (!(a >= L.min && a <= L.max) || a % 1) return fail("Choose an amount between " + sym() + L.min.toLocaleString(window.BB_LANG || "en-GB") + " and " + sym() + L.max.toLocaleString(window.BB_LANG || "en-GB") + ".", "custom");
     if (!$("fromName").value.trim()) return fail("Tell us who the card is from.", "fromName");
     var email = st.how === "email" ? $("recipientEmail").value.trim() : "";
     if (st.how === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter their email, or choose Send it to me.", "recipientEmail");
@@ -349,6 +349,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        lang: window.BB_LANG || undefined,
         amount: a,
         currency: $("currency").value,
         from_name: $("fromName").value.trim(),

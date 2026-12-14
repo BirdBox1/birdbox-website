@@ -14,6 +14,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, sendMail, esc, OFFICE } from "../lib/directory.mjs";
 import { hoodieBookings, hoodieCatalogue, hoodieVariant, placeHoodieOrder } from "../lib/hoodie.mjs";
+import { localise } from "../lib/email-lang.mjs";
 
 const clean = (v, max = 100) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 // Printful needs a state for these countries
@@ -101,8 +102,8 @@ const __watched = async (req) => {
     const addr = [recipient.name, recipient.address1, recipient.address2, recipient.city, recipient.state_code, recipient.zip, recipient.country_code].filter(Boolean);
     const first = (booking.name || recipient.name).split(" ")[0];
 
-    await sendMail({
-      to: email,
+    // in Spanish when claimed from the Spanish Learn page (14 Dec 2026)
+    const hoodieMail = localise({
       subject: "Your free BirdBox hoodie is on its way",
       text: `Hi ${first},\n\nThank you for booking ${booking.course}. Your free hoodie is ordered:\n\n${what}\n\nIt will be sent to:\n${addr.join("\n")}\n\nIt is printed to order, so please allow 2 to 3 weeks for it to arrive. You will get a tracking email once it ships.\n\nAny questions, just reply to this email.\n\nBirdBox Coaching`,
       html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1a1a1a;max-width:560px">
@@ -111,7 +112,9 @@ const __watched = async (req) => {
 <p>It will be sent to:<br>${addr.map(esc).join("<br>")}</p>
 <p>It is printed to order, so please allow 2 to 3 weeks for it to arrive. You will get a tracking email once it ships.</p>
 <p>Any questions, just reply to this email.</p><p>BirdBox Coaching</p></div>`,
-    });
+    }, req.headers.get("x-bb-lang"), [what, booking.course, first, ...addr]);
+    if (hoodieMail.missing.length) console.error("hoodie email sent in English to", email, "— no Spanish yet for:", hoodieMail.missing);
+    await sendMail({ to: email, subject: hoodieMail.subject, text: hoodieMail.text, html: hoodieMail.html });
     await sendMail({
       to: OFFICE,
       subject: `Free hoodie claimed: ${booking.name || email}`,

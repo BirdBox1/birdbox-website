@@ -143,15 +143,21 @@ function maskEmail(email) {
 }
 
 // The address field often already carries the city and country.
+// The country is written out ("Spain", not "ES": Nathan, 14 Dec 2026); the
+// Spanish site shows it in Spanish.
 function addressLine(course) {
   const address = String(course.address || "").trim();
   const seen = address.toLowerCase();
   const parts = address ? [address] : [];
-  for (const bit of [course.city, course.country]) {
-    const value = String(bit || "").trim();
-    if (!value) continue;
-    if (seen.includes(value.toLowerCase())) continue;
-    parts.push(value);
+  if (course.city && !seen.includes(String(course.city).trim().toLowerCase())) parts.push(String(course.city).trim());
+  const code = String(course.country || "").trim();
+  if (code) {
+    let name = code;
+    if (/^[A-Za-z]{2}$/.test(code)) {
+      try { name = new Intl.DisplayNames(["en-GB"], { type: "region" }).of(code.toUpperCase() === "UK" ? "GB" : code.toUpperCase()) || code; } catch {}
+    }
+    const named = seen.includes(name.toLowerCase()) || new RegExp("\\b" + code + "\\b", "i").test(address);
+    if (!named) parts.push(name);
   }
   return parts.join(", ");
 }

@@ -13,6 +13,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { sendConfirmation, recordInstalmentPaid, invoiceIntent } from "./stripe-webhook.mjs";
 import { secondHost } from "./course-email-send.mjs";
+import { localise, siteLang } from "../lib/email-lang.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -95,7 +96,7 @@ async function reschedule({ courseId, startsAt, endsAt }, me) {
   // charged for a date that no longer exists.
   const { data: regs } = await supabase
     .from("registrations")
-    .select("id, first_name, last_name, email, status, payment_status")
+    .select("id, first_name, last_name, email, status, payment_status, site_language")
     .eq("course_id", courseId);
 
   const active = (regs || []).filter(
@@ -124,13 +125,22 @@ async function reschedule({ courseId, startsAt, endsAt }, me) {
   // ---- participants ----------------------------------------
   let emailed = 0;
   for (const r of active) {
-    const ok = await send({
+    // in the language they booked in (dates and "Level" too)
+    let ok = false;
+    // their language first; the whole email in English if any line has no translation
+    for (const L of tryLangs(siteLang(r.site_language))) {
+    const title = titleIn(course.title, L);
+    const oldWhen = longDate(wasStart, tz, L);
+    const newWhen = longDate(startsAt, tz, L);
+    const sentAs = await send({
       to: r.email,
-      subject: `A change of date for ${course.title}`,
+      lang: L,
+      keep: [title, course.title, where, r.first_name],
+      subject: `A change of date for ${title}`,
       text:
 `Hello ${r.first_name || "there"},
 
-I am sorry — we have had to move the date of ${course.title}, and I know that is not what you were expecting to read.
+I am sorry — we have had to move the date of ${title}, and I know that is not what you were expecting to read.
 
 You booked this in good faith and may well have arranged time off, travel or cover to be there. Changing it on you is not something we do lightly, and I am sorry for the disruption it causes.
 
@@ -154,13 +164,15 @@ BirdBox Coaching
 ${SITE_URL}/c/${course.slug}/`,
       brand: course.brand,
     });
+      if (sentAs !== "missing") { ok = sentAs; break; }
+    }
     if (ok) emailed++;
     if (ok) {
       await logEmail({
         courseId: course.id,
         registrationId: r.id,
         kind: "rescheduled",
-        subject: `${course.title} has moved to ${newWhen}`,
+        subject: `${course.title} has moved to ${longDate(startsAt, tz)}`,
         body: "Sent automatically when the course was " +
               "moved.",
       });
@@ -275,7 +287,7 @@ async function sendRegistrationEmail({ registration_id }) {
   // happening before.
   const { data: person, error } = await supabase
     .from("registrations")
-    .select("id, first_name, last_name, email, course_id")
+    .select("id, first_name, last_name, email, course_id, site_language")
     .eq("id", registration_id)
     .maybeSingle();
 
@@ -297,6 +309,7 @@ async function sendRegistrationEmail({ registration_id }) {
     option: "full",
     balanceCents: 0,
     online: null,
+    lang: reg.site_language,
   });
   if (branded === "sent") return json({ sent: 1 });
   if (branded === "failed") {
@@ -307,15 +320,21 @@ async function sendRegistrationEmail({ registration_id }) {
   const tz = safeZone(course.timezone);
   const where = [course.venue_name, course.address, course.city].filter(Boolean).join(", ");
 
-  const ok = await send({
+  let ok = false;
+  // their language first; the whole email in English if any line has no translation
+  for (const L of tryLangs(siteLang(reg.site_language))) {
+  const title = titleIn(course.title, L);
+  const sentAs = await send({
     to: reg.email,
-    subject: `You are registered for ${course.title}`,
+    lang: L,
+    keep: [title, course.title, where, reg.first_name],
+    subject: `You are registered for ${title}`,
     text:
 `Hello ${reg.first_name || "there"},
 
-You are registered for ${course.title}.
+You are registered for ${title}.
 
-When:  ${longDate(course.starts_at, tz)}, from ${shortTime(course.starts_at, tz)}
+When:  ${longDate(course.starts_at, tz, L)}, from ${shortTime(course.starts_at, tz)}
 Where: ${where || "to be confirmed"}
 
 We will be in touch again before the course with the full details for the day.
@@ -326,6 +345,8 @@ BirdBox Coaching
 ${SITE_URL}/c/${course.slug}/`,
     brand: course.brand,
   });
+    if (sentAs !== "missing") { ok = sentAs; break; }
+  }
 
   if (!ok) return json({ error: "The email was rejected." }, 502);
   return json({ sent: 1 });
@@ -343,7 +364,7 @@ ${SITE_URL}/c/${course.slug}/`,
 async function cancelPlan(courseId) {
   const { data: regs, error } = await supabase
     .from("registrations")
-    .select("id, first_name, last_name, email, status, payment_status, currency")
+    .select("id, first_name, last_name, email, status, payment_status, currency, site_language")
     .eq("course_id", courseId);
 
   if (error) throw new Error("registrations: " + error.message);
@@ -390,6 +411,7 @@ async function cancelPlan(courseId) {
       registration_id: r.id,
       name: [r.first_name, r.last_name].filter(Boolean).join(" ").trim(),
       email: r.email,
+      lang: r.site_language || null,
       currency: r.currency || "EUR",
       refundCents: toRefund.reduce((n, p) => n + (p.amount_cents || 0), 0),
       cancelCents: toCancel.reduce((n, p) => n + (p.amount_cents || 0), 0),
@@ -528,22 +550,29 @@ async function cancel({ courseId, reason }, me) {
 
   for (const person of plan) {
     if (!person.email) continue;
+    let ok = false;
+    // their language first; the whole email in English if any line has no translation
+    for (const L of tryLangs(siteLang(person.lang))) {
+    const title = titleIn(course.title, L);
+    const when = longDate(course.starts_at, tz, L);
     const back = person.refundedNow
-      ? `${formatMoney(person.refundedNow, person.currency)} has been refunded to the card you paid with. It usually appears within five to ten working days.`
+      ? `${formatMoney(person.refundedNow, person.currency, L)} has been refunded to the card you paid with. It usually appears within five to ten working days.`
       : "";
     const owed = person.owedCents
-      ? `${person.refundedNow ? "The other " : ""}${formatMoney(person.owedCents, person.currency)} could not be refunded automatically, so we are refunding it by hand. It will reach you within the next few days.`
+      ? `${person.refundedNow ? "The other " : ""}${formatMoney(person.owedCents, person.currency, L)} could not be refunded automatically, so we are refunding it by hand. It will reach you within the next few days.`
       : "";
     const money = [back, owed].filter(Boolean).join("\n\n")
       || "Nothing was taken from your card, so there is nothing to refund.";
 
-    const ok = await send({
+    const sentAs = await send({
       to: person.email,
-      subject: `${course.title} has been cancelled`,
+      lang: L,
+      keep: [title, course.title, (person.name || "").split(" ")[0]],
+      subject: `${title} has been cancelled`,
       text:
 `Hello ${(person.name || "there").split(" ")[0]},
 
-I am very sorry. We have had to cancel ${course.title}, which was due to run on ${when}.
+I am very sorry. We have had to cancel ${title}, which was due to run on ${when}.
 
 ${reason ? reason + "\n\n" : `This is not a decision we wanted to make. There were not enough registrations to cover bringing a coach out to you, and running it anyway was not something we could do. That is on us rather than on you, and I know it does not make it any less annoying to read.\n\n`}WHAT HAPPENS WITH YOUR MONEY
 
@@ -563,6 +592,8 @@ BirdBox Coaching
 ${OFFICE}`,
       brand: course.brand,
     });
+      if (sentAs !== "missing") { ok = sentAs; break; }
+    }
     if (ok) emailed++;
     if (ok) {
       await logEmail({
@@ -693,7 +724,7 @@ async function refundRegistration({ courseId, registrationId, reason }, me) {
 
   const { data: reg } = await supabase
     .from("registrations")
-    .select("id, first_name, last_name, email, status, payment_status, currency, invoice_id, amount_paid_cents")
+    .select("id, first_name, last_name, email, status, payment_status, currency, invoice_id, amount_paid_cents, site_language")
     .eq("id", registrationId)
     .eq("course_id", courseId)
     .maybeSingle();
@@ -776,21 +807,26 @@ async function refundRegistration({ courseId, registrationId, reason }, me) {
 
   // ---- tell the participant ----
   const tz = safeZone(course.timezone);
-  const when = longDate(course.starts_at, tz);
   const currency = reg.currency || "EUR";
-  const moneyLine = refunded
-    ? `${formatMoney(refunded, currency)} has been refunded to the card you paid with. It usually appears within five to ten working days.`
-    : "There was nothing to refund on your registration.";
 
   let emailed = false;
   if (reg.email) {
-    emailed = await send({
+    // their language first; the whole email in English if any line has no translation
+    for (const L of tryLangs(siteLang(reg.site_language))) {
+    const title = titleIn(course.title, L);
+    const when = longDate(course.starts_at, tz, L);
+    const moneyLine = refunded
+      ? `${formatMoney(refunded, currency, L)} has been refunded to the card you paid with. It usually appears within five to ten working days.`
+      : "There was nothing to refund on your registration.";
+    const sentAs = await send({
       to: reg.email,
-      subject: `Your place on ${course.title} has been cancelled`,
+      lang: L,
+      keep: [title, course.title, reg.first_name],
+      subject: `Your place on ${title} has been cancelled`,
       text:
 `Hello ${(reg.first_name || "there")},
 
-Your place on ${course.title}, due to run on ${when}, has been cancelled.
+Your place on ${title}, due to run on ${when}, has been cancelled.
 
 ${reason ? reason + "\n\n" : ""}WHAT HAPPENS WITH YOUR MONEY
 
@@ -802,6 +838,8 @@ BirdBox Coaching
 ${OFFICE}`,
       brand: course.brand,
     });
+      if (sentAs !== "missing") { emailed = sentAs; break; }
+    }
     if (emailed) {
       await logEmail({
         courseId: course.id,
@@ -836,7 +874,7 @@ async function partialRefund({ courseId, registrationId, percent, amount, reason
   if (!course) return json({ error: "Course not found" }, 404);
   const { data: reg } = await supabase
     .from("registrations")
-    .select("id, first_name, last_name, email, status, currency, amount_paid_cents")
+    .select("id, first_name, last_name, email, status, currency, amount_paid_cents, site_language")
     .eq("id", registrationId).eq("course_id", courseId).maybeSingle();
   if (!reg) return json({ error: "Participant not found on this course" }, 404);
 
@@ -896,13 +934,18 @@ async function partialRefund({ courseId, registrationId, percent, amount, reason
 
   let emailed = false;
   if (reg.email) {
-    emailed = await send({
+    // their language first; the whole email in English if any line has no translation
+    for (const L of tryLangs(siteLang(reg.site_language))) {
+    const title = titleIn(course.title, L);
+    const sentAs = await send({
       to: reg.email,
-      subject: `A refund on your place on ${course.title}`,
+      lang: L,
+      keep: [title, course.title, reg.first_name],
+      subject: `A refund on your place on ${title}`,
       text:
 `Hello ${reg.first_name || "there"},
 
-${reason ? reason + "\n\n" : ""}We have refunded ${formatMoney(done, currency)} to the card you paid with for ${course.title}. It usually appears within five to ten working days.
+${reason ? reason + "\n\n" : ""}We have refunded ${formatMoney(done, currency, L)} to the card you paid with for ${title}. It usually appears within five to ten working days.
 
 Your place is unchanged — nothing else to do.
 
@@ -912,6 +955,8 @@ BirdBox Coaching
 ${OFFICE}`,
       brand: course.brand,
     });
+      if (sentAs !== "missing") { emailed = sentAs; break; }
+    }
   }
 
   return json({ refundedCents: done, currency, emailed, problems });
@@ -1117,8 +1162,9 @@ async function refundInvoiceShare(reg) {
   return out;
 }
 
-function longDate(iso, tz) {
-  return new Date(iso).toLocaleDateString("en-GB", {
+// "Saturday 13 February 2027" / "sábado, 13 de febrero de 2027"
+function longDate(iso, tz, lang = "en") {
+  return new Date(iso).toLocaleDateString(lang === "en" ? "en-GB" : lang, {
     weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz,
   });
 }
@@ -1129,9 +1175,14 @@ function shortTime(iso, tz) {
   });
 }
 
-function formatMoney(cents, currency) {
+// "TCC Level 1 — Sevilla" -> "TCC Nivel 1 — Sevilla"
+function titleIn(title, lang) {
+  return lang === "es" ? String(title || "").replace(/\bLevel\b/g, "Nivel") : title;
+}
+
+function formatMoney(cents, currency, lang = "en") {
   try {
-    return new Intl.NumberFormat("en-GB", {
+    return new Intl.NumberFormat(lang === "en" ? "en-GB" : lang, {
       style: "currency", currency: (currency || "EUR").toUpperCase(),
       maximumFractionDigits: 2,
     }).format((cents || 0) / 100);
@@ -1300,9 +1351,23 @@ async function logEmail({ courseId, registrationId, kind, subject, body }) {
   if (error) console.error("Could not record the", kind, "email:", error.message);
 }
 
-async function send({ to, cc = [], subject, text, brand }) {
+async function send({ to, cc = [], subject, text, brand, lang = "en", keep = [] }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn("No Resend key; nothing sent to", to); return false; }
+
+  // In the language they booked in (14 Dec 2026). If any line has no
+  // translation yet (a reason typed in the portal, say), the English
+  // email goes instead and the office is told which lines to add.
+  if (siteLang(lang) !== "en") {
+    const out = localise({ subject, text }, lang, keep);
+    if (out.missing.length) {
+      await officeNote(`Spanish email sent in English: ${subject}`,
+        `The email to ${to} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n"));
+      return "missing"; // the caller sends it again, built in English
+    }
+    subject = out.subject;
+    text = out.text;
+  }
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -1327,6 +1392,23 @@ async function send({ to, cc = [], subject, text, brand }) {
     console.error("Could not send to", to, err.message);
     return false;
   }
+}
+
+// The languages to try, in order: theirs, then English.
+function tryLangs(lang) {
+  return lang === "en" ? ["en"] : [lang, "en"];
+}
+
+async function officeNote(subject, text) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return;
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: `BirdBox Coaching <${FROM}>`, to: [OFFICE], subject: "[BirdBox] " + subject, text }),
+    });
+  } catch (err) { console.error("Could not tell the office:", err.message); }
 }
 
 function json(body, status = 200) {

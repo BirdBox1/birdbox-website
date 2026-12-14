@@ -82,6 +82,8 @@
     var want = null;
     try { want = new URLSearchParams(location.search).get("lang"); } catch (e) {}
     if (want && codes.indexOf(want) > -1) return want;
+    // on the translated site (/es/...) the course in that language first
+    if (window.BB_LANG && codes.indexOf(window.BB_LANG) > -1) return window.BB_LANG;
     var nav = String((navigator.languages && navigator.languages[0]) || navigator.language || "").slice(0, 2).toLowerCase();
     if (codes.indexOf(nav) > -1) return nav;
     return codes[0] || null;
@@ -469,6 +471,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        lang: window.BB_LANG || undefined,
         brand: brand,
         level: level,
         language: state.language,

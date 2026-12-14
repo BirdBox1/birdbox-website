@@ -154,6 +154,7 @@ const __watched = async (req) => {
         last_name: lastName,
         email,
         phone: phone || null,
+        site_language: ["es"].includes(body.lang) ? body.lang : null,
         waiver_signed_at: new Date().toISOString(),
         waiver_version: WAIVER_VERSION,
         payment_status: "paid_in_full",
@@ -231,6 +232,7 @@ const __watched = async (req) => {
       option: "full",
       balanceCents: 0,
       online: null,
+      lang: body.lang,
     });
 
     return json({ ok: true, registrationId: registration.id });

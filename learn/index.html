@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/i18n/picker.js" id="bb-lang-js"></script>
 <script src="/error-report.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -674,6 +675,9 @@
 
 <script src="/shop/learner-tees.js"></script>
 <script type="module">
+// On the translated site (/es/learn/...) addresses this page moves to
+// itself keep the language in front.
+const LANG_PATH = window.BB_LANG ? "/" + window.BB_LANG : "";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm";
 import { renderArticle } from "/blog/article.js";
 import { mountApplyForm } from "/programming-apply.js";
@@ -942,7 +946,7 @@ $("b-link").addEventListener("click", async () => {
   let sent = false;
   try {
     const r = await fetch("/.netlify/functions/learn-access", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, next: "/learn/", offer: "back" }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, next: "/learn/", offer: "back", lang: window.BB_LANG || undefined }),
     });
     sent = r.ok;
   } catch (e) {}
@@ -955,7 +959,7 @@ $("b-link").addEventListener("click", async () => {
 if (params.get("moved")) $("moved-note").classList.remove("hidden");
 // back from paying for 1:1 (Nathan, 20 Nov 2026)
 if (params.get("started")) $("started-note").classList.remove("hidden");
-if (params.get("started") || params.get("welcome") || params.get("expired") || params.get("move") || params.get("move_offer") || params.get("moved") || params.get("offer")) history.replaceState(null, "", "/learn/" + (location.hash.startsWith("#e=") ? "" : location.hash));
+if (params.get("started") || params.get("welcome") || params.get("expired") || params.get("move") || params.get("move_offer") || params.get("moved") || params.get("offer")) history.replaceState(null, "", LANG_PATH + "/learn/" + (location.hash.startsWith("#e=") ? "" : location.hash));
 
 
 // "New here?" switches the form to email only: type it, get a login
@@ -983,7 +987,7 @@ $("l-link").addEventListener("click", async () => {
   let sent = false;
   try {
     const r = await fetch("/.netlify/functions/learn-access", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, next: "/learn/" }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, next: "/learn/", lang: window.BB_LANG || undefined }),
     });
     sent = r.ok;
   } catch (e) {}
@@ -1043,7 +1047,7 @@ async function boot() {
   // 2026): send them there, and show them nothing else.
   try {
     const me = await account("?part=me");
-    if (me && me.known === false) { location.replace("/learn/directory/"); return; }
+    if (me && me.known === false) { location.replace(LANG_PATH + "/learn/directory/"); return; }
   } catch (e) {}
   $("who-email").textContent = session.user.email;
   $("acct-email").textContent = session.user.email;
@@ -1179,7 +1183,7 @@ let ownedCount = 0, liveP = null;
 function arrive() {
   if (arrived) return;
   arrived = true;
-  if (MOVE_IN && !TABS.includes(location.hash.slice(1))) history.replaceState(null, "", "/learn/#programming");
+  if (MOVE_IN && !TABS.includes(location.hash.slice(1))) history.replaceState(null, "", LANG_PATH + "/learn/#programming");
   if (VIA_LINK || MOVE_IN) $("pw-note").classList.remove("hidden");
   // Which tab they open on (Nathan, 19 Nov 2026): an online course or a
   // seminar (with or without anything else) opens My courses; otherwise
@@ -1698,7 +1702,7 @@ async function showLive(session, ownedOnline, finishedOnline) {
   // the TCC portfolio box: only for someone with something TCC
   if ((d.upcoming || []).concat(d.live || []).some((c) => c.brand === "tcc")) tccPeople = true;
   if (!tccPeople) $("tcc-pf").classList.add("hidden");
-  const fmt = (x) => x ? new Date(String(x).length === 7 ? x + "-01" : x).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "";
+  const fmt = (x) => x ? new Date(String(x).length === 7 ? x + "-01" : x).toLocaleDateString(window.BB_LANG || "en-GB", { month: "long", year: "numeric" }) : "";
   // manual: on the My courses tab, the course manual button (TGC and TCC
   // Level 1 seminars), where "Verified by BirdBox" used to sit alone
   const manualBtn = (c) => {
@@ -1749,10 +1753,10 @@ async function showLive(session, ownedOnline, finishedOnline) {
     const a = c.starts_at ? new Date(c.starts_at) : null, z = c.ends_at ? new Date(c.ends_at) : null;
     if (!a) return "";
     let t;
-    try { t = a.toLocaleDateString("en-GB", o); } catch (e) { delete o.timeZone; t = a.toLocaleDateString("en-GB", o); }
+    try { t = a.toLocaleDateString(window.BB_LANG || "en-GB", o); } catch (e) { delete o.timeZone; t = a.toLocaleDateString(window.BB_LANG || "en-GB", o); }
     if (z) {
       let e2;
-      try { e2 = z.toLocaleDateString("en-GB", o); } catch (e) { delete o.timeZone; e2 = z.toLocaleDateString("en-GB", o); }
+      try { e2 = z.toLocaleDateString(window.BB_LANG || "en-GB", o); } catch (e) { delete o.timeZone; e2 = z.toLocaleDateString(window.BB_LANG || "en-GB", o); }
       if (e2 !== t) {
         const [d1, m1, y1] = t.split(" "), [, m2, y2] = e2.split(" ");
         t = y1 !== y2 ? t + " – " + e2 : m1 !== m2 ? d1 + " " + m1 + " – " + e2 : d1 + "–" + e2;
@@ -1989,7 +1993,7 @@ function showDiscounts(d, shown) {
 // has no comments; only BirdBox members, in here, see or write them.
 // an author photo can be a Meet the Team photo link, used as it is (10 Nov 2026)
 const blogFile = (path) => !path ? null : /^https:\/\//.test(path) ? path : db.storage.from("blog").getPublicUrl(path).data.publicUrl;
-const blogDay = (iso) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+const blogDay = (iso) => iso ? new Date(iso).toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 let blogPosts = null, blogCounts = {};
 
 async function blogApi(path, opts = {}) {
@@ -2011,6 +2015,18 @@ async function showBlog() {
       .select("id, slug, title, excerpt, hero_path, blocks, author_name, author_bio, author_photo_path, references_text, published_at")
       .eq("status", "published").order("published_at", { ascending: false });
     blogPosts = data || [];
+    // On /es/learn/, the automatic translation of each post where there is
+    // one (made hourly by blog-translate-background); else the English.
+    if (window.BB_LANG && blogPosts.length) {
+      const { data: tr } = await db.from("blog_post_translations")
+        .select("post_id, title, excerpt, author_bio, blocks").eq("lang", window.BB_LANG);
+      const byId = new Map((tr || []).map((r) => [r.post_id, r]));
+      for (const p of blogPosts) {
+        const t = byId.get(p.id);
+        if (t) Object.assign(p, { title: t.title || p.title, excerpt: t.excerpt || p.excerpt,
+          author_bio: t.author_bio || p.author_bio, blocks: t.blocks || p.blocks, translated: true });
+      }
+    }
     try { blogCounts = (await blogApi("?counts")).counts || {}; } catch (e) { blogCounts = {}; }
   }
   if (slug) openPost(slug); else blogList();
@@ -2040,6 +2056,19 @@ function openPost(slug) {
   if (!post) { art.innerHTML = '<p class="sub">That post could not be found.</p>'; return; }
   blogOpen = post;
   renderArticle(post, art, blogFile);
+  if (post.translated) {
+    const note = document.createElement("p");
+    note.className = "sub";
+    note.style.cssText = "font-size:12px;margin:0 0 14px";
+    note.append("Translated automatically ·", " ");
+    const orig = document.createElement("a");
+    orig.href = "/blog/" + encodeURIComponent(post.slug) + "/";
+    orig.target = "_blank"; orig.rel = "noopener";
+    orig.setAttribute("data-lang-keep", "");
+    orig.textContent = "Read the original in English";
+    note.append(orig);
+    art.prepend(note);
+  }
   window.scrollTo(0, 0);
   loadComments();
 }
@@ -2145,8 +2174,8 @@ function renderCerts(finishedOnline, live, earlier, liveRow) {
 const APP_LINK = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "https://apps.apple.com/app/id6806654607"
   : /Android/.test(navigator.userAgent) ? "https://play.google.com/store/apps/details?id=com.birdboxcoaching.programming"
   : "https://app.birdboxcoaching.com";
-const day = (d) => d ? new Date(String(d).length === 10 ? d + "T12:00:00" : d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
-const money = (cents, cur) => new Intl.NumberFormat("en-IE", { style: "currency", currency: String(cur || "eur").toUpperCase() }).format((cents || 0) / 100);
+const day = (d) => d ? new Date(String(d).length === 10 ? d + "T12:00:00" : d).toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+const money = (cents, cur) => new Intl.NumberFormat(window.BB_LANG || "en-IE", { style: "currency", currency: String(cur || "eur").toUpperCase() }).format((cents || 0) / 100);
 
 // ---- the free hoodie (Nathan, 20 Nov 2026) --------------------------------
 // A live seminar booked 27 Nov - 30 Dec 2026 comes with a free hoodie from
@@ -2154,7 +2183,7 @@ const money = (cents, cur) => new Intl.NumberFormat("en-IE", { style: "currency"
 async function hoodieApi(opts = {}) {
   const { data: { session } } = await db.auth.getSession();
   const r = await fetch("/.netlify/functions/learn-hoodie", {
-    ...opts, headers: { ...(opts.headers || {}), "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") },
+    ...opts, headers: { ...(opts.headers || {}), "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : ""), ...(window.BB_LANG ? { "X-BB-Lang": window.BB_LANG } : {}) },
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || "Something went wrong."), { status: r.status });
@@ -2300,7 +2329,9 @@ async function showHoodie() {
 async function account(path, opts = {}) {
   const { data: { session } } = await db.auth.getSession();
   const r = await fetch("/.netlify/functions/learn-account" + path, {
-    ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + (session ? session.access_token : "") },
+    ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + (session ? session.access_token : ""),
+      // on /es/learn/, Stripe sends them back to the Spanish page
+      ...(window.BB_LANG ? { "X-BB-Lang": window.BB_LANG } : {}) },
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || "Something went wrong."), { status: r.status });
@@ -2425,7 +2456,7 @@ function courseView(co, mine, preview, trialOk, waiting) {
     const t = co.one_to_one[0];
     const formBox = el("div", "bbap-learn"); formBox.hidden = true;
     // where prices start, in their currency (Nathan, 3 Dec 2026)
-    const c = card("By application", t.name, t.from != null ? "From " + new Intl.NumberFormat("en-IE", { style: "currency", currency: String(t.currency || "eur").toUpperCase(), minimumFractionDigits: 0 }).format(t.from / 100) : "Priced for you",
+    const c = card("By application", t.name, t.from != null ? "From " + new Intl.NumberFormat(window.BB_LANG || "en-IE", { style: "currency", currency: String(t.currency || "eur").toUpperCase(), minimumFractionDigits: 0 }).format(t.from / 100) : "Priced for you",
       t.from != null ? "per month, VAT included. Your coach sets your price after your call." : "a monthly price from your coach after your call", t.includes,
       oneToOne || place || preview ? null : button("Apply →", (b) => {
         b.hidden = true; formBox.hidden = false;
@@ -3100,7 +3131,7 @@ async function loadMentorship() {
     return;
   }
   const tz = app.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const callWhen = (iso) => { const d = new Date(iso); const o = (x) => d.toLocaleString("en-GB", { timeZone: tz, ...x }); return `${o({ weekday: "long", day: "numeric", month: "long" })} at ${o({ hour: "2-digit", minute: "2-digit", hour12: false })}`; };
+  const callWhen = (iso) => { const d = new Date(iso); const o = (x) => d.toLocaleString(window.BB_LANG || "en-GB", { timeZone: tz, ...x }); return `${o({ weekday: "long", day: "numeric", month: "long" })} at ${o({ hour: "2-digit", minute: "2-digit", hour12: false })}`; };
   const mentorBox = app.mentor ? `<div class="mtm">${app.mentor.photo ? `<img src="${mtEsc(app.mentor.photo)}" alt="">` : ""}<div><span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)">Your mentor</span><br><b>${mtEsc(app.mentor.name)}</b></div></div>` : "";
   let callText = `Your mentor offers you times for your 60 to 90 minute call. The €150 fee is only taken once your call is booked.`;
   if (app.status === "call_offered") callText = `Pick a time that suits you below. Times are in your time zone (${mtEsc(tz.replace(/_/g, " "))}).`;
@@ -3129,7 +3160,7 @@ async function loadMentorship() {
 function mtReportBox(el, app, mentorFirst) {
   const r = app.report, o = app.offer, list = (xs) => (xs || []).length ? `<ul style="margin:4px 0 0;padding-left:20px">${xs.map((x) => `<li>${mtEsc(x)}</li>`).join("")}</ul>` : "";
   const sec = (title, inner) => inner ? `<div style="margin:0 0 14px"><p style="margin:0 0 4px;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase">${title}</p>${inner}</div>` : "";
-  const start = o?.starts_on ? new Date(o.starts_on + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+  const start = o?.starts_on ? new Date(o.starts_on + "T12:00:00Z").toLocaleDateString(window.BB_LANG || "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
   el.innerHTML = `${o ? (o.enrolled
       ? `<div class="card" style="padding:16px;margin:0 0 16px;max-width:680px;border-color:#2f7fd0"><b>You're enrolled.</b><p class="sub" style="margin:6px 0 12px">Your mentorship with ${mtEsc(mentorFirst)} starts on ${mtEsc(start)}. €${o.weekly} a week, paid every 4 weeks.</p><div class="btns"><button type="button" class="btn" id="mt-manage">Manage payments</button></div><div id="mt-sub-msg" class="msg"></div></div>`
       : `<div class="card" style="padding:16px;margin:0 0 16px;max-width:680px;border-color:#2f7fd0"><b>${mtEsc(mentorFirst)} would love to work with you.</b><p class="sub" style="margin:6px 0 12px">Confirm your mentorship: <b style="color:var(--ink)">€${o.weekly} a week, paid every 4 weeks</b>, starting ${mtEsc(start)}. Your first payment is taken on that day. You can cancel any time from here.</p><div class="btns"><button type="button" class="btn main" id="mt-sub">Confirm my mentorship →</button></div><div id="mt-sub-msg" class="msg"></div></div>`) : ""}
@@ -3142,12 +3173,12 @@ function mtReportBox(el, app, mentorFirst) {
       ${sec("Your three focus areas", (r.focus_areas || []).length ? `<ol style="margin:4px 0 0;padding-left:20px">${r.focus_areas.map((f) => `<li><b>${mtEsc(f.title)}</b>${f.why ? `: ${mtEsc(f.why)}` : ""}</li>`).join("")}</ol>` : "")}
       ${sec("First steps", list(r.first_steps))}
       ${sec("Where we'll start", list(r.starting_topics))}
-      <p class="sub" style="margin:0;font-size:13px;color:var(--muted)">From ${mtEsc(mentorFirst)}, ${r.sent_at ? new Date(r.sent_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : ""}</p></div>`;
+      <p class="sub" style="margin:0;font-size:13px;color:var(--muted)">From ${mtEsc(mentorFirst)}, ${r.sent_at ? new Date(r.sent_at).toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: "long", year: "numeric" }) : ""}</p></div>`;
   const go = async (action, btn) => {
     const msg = el.querySelector("#mt-sub-msg"); btn.disabled = true; msg.className = "msg"; msg.textContent = "Opening Stripe…";
     try {
       const { data: { session } } = await db.auth.getSession();
-      const res = await fetch("/.netlify/functions/learn-mentorship", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: JSON.stringify({ action }) });
+      const res = await fetch("/.netlify/functions/learn-mentorship", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : ""), ...(window.BB_LANG ? { "X-BB-Lang": window.BB_LANG } : {}) }, body: JSON.stringify({ action }) });
       const out = await res.json().catch(() => ({})); if (!res.ok || !out.url) throw new Error(out.error || "Something went wrong. Please try again.");
       location.href = out.url;
     } catch (err) { btn.disabled = false; msg.className = "msg err"; msg.textContent = err.message; }
@@ -3210,14 +3241,14 @@ function mtBookPicker(el, app, tz, mentorFirst, callWhen, mode) {
   let pick = days[0], chosen = null;
   const draw = () => {
     const dayBtn = (d) => { const s = slots.find((x) => dayKey(x.starts_at) === d); const dt = new Date(s.starts_at);
-      const w = dt.toLocaleDateString("en-GB", { timeZone: tz, weekday: "short" }), dm = dt.toLocaleDateString("en-GB", { timeZone: tz, day: "numeric", month: "short" });
+      const w = dt.toLocaleDateString(window.BB_LANG || "en-GB", { timeZone: tz, weekday: "short" }), dm = dt.toLocaleDateString(window.BB_LANG || "en-GB", { timeZone: tz, day: "numeric", month: "short" });
       return `<button type="button" data-d="${d}" class="mtday${d === pick ? " on" : ""}"><b>${w}</b><br>${dm}</button>`; };
     const times = slots.filter((s) => dayKey(s.starts_at) === pick);
     el.innerHTML = `<div class="card mtpick" style="padding:16px;margin:0 0 16px;max-width:620px">
       <p style="margin:0 0 10px"><b>Pick a day</b></p>
       <div class="mtdays">${days.map(dayBtn).join("")}</div>
       <p style="margin:14px 0 10px"><b>Pick a time</b></p>
-      <div class="mttimes">${times.map((s) => `<button type="button" data-t="${s.starts_at}" class="mttime${chosen === s.starts_at ? " on" : ""}">${new Date(s.starts_at).toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false })}</button>`).join("")}</div>
+      <div class="mttimes">${times.map((s) => `<button type="button" data-t="${s.starts_at}" class="mttime${chosen === s.starts_at ? " on" : ""}">${new Date(s.starts_at).toLocaleTimeString(window.BB_LANG || "en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false })}</button>`).join("")}</div>
       <div id="mt-confirm"></div></div>`;
     el.querySelectorAll("[data-d]").forEach((b) => b.onclick = () => { pick = b.dataset.d; chosen = null; draw(); });
     el.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { chosen = b.dataset.t; draw(); });
@@ -3303,7 +3334,7 @@ async function fetchCert(courseId, name, btn, msg, onDone) {
     const { data: { session } } = await db.auth.getSession();
     const res = await fetch("/.netlify/functions/learn-certificate", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : ""), ...(window.BB_LANG ? { "X-BB-Lang": window.BB_LANG } : {}) },
       body: JSON.stringify(name ? { course_id: courseId, name } : { course_id: courseId }),
     });
     const d = await res.json();

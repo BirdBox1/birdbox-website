@@ -236,7 +236,8 @@
   };
 
   function words() {
-    var m = /\/quiz\/([a-z]{2})\/?$/.exec(location.pathname);
+    var m = /\/quiz\/([a-z]{2})\/?$/.exec(location.pathname) ||
+      /^\/([a-z]{2})(\/|$)/.exec(location.pathname); // the translated site, e.g. /es/
     var q = new URLSearchParams(location.search).get("lang");
     var lang = (m && m[1]) || (q || "").toLowerCase();
     return WORDS[lang] || WORDS.en;

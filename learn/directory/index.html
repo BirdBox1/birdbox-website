@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/i18n/picker.js" id="bb-lang-js"></script>
 <script src="/error-report.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -253,7 +254,7 @@ $("l-link").onclick = async () => {
   say("l-msg", "Sending…");
   let ok = false;
   try {
-    const r = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, next: "/learn/directory/" }) });
+    const r = await fetch("/.netlify/functions/learn-access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, next: "/learn/directory/", ...(window.BB_LANG ? { lang: window.BB_LANG } : {}) }) });
     ok = r.ok;
   } catch (err) {}
   $("l-link").disabled = false;
@@ -267,7 +268,7 @@ async function call(body, retried = false) {
   const { data: { session: s } } = await db.auth.getSession();
   const r = await fetch("/.netlify/functions/directory-me", {
     method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + (s ? s.access_token : "") },
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + (s ? s.access_token : ""), ...(window.BB_LANG ? { "X-BB-Lang": window.BB_LANG } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const d = await r.json().catch(() => ({}));

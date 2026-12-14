@@ -17,19 +17,22 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-OUT = os.path.join(ROOT, "share")
+# --es: the Spanish pictures, from cards.es.json into /share/es/ (14 Dec 2026)
+LANG = "es" if "--es" in sys.argv else ""
+OUT = os.path.join(ROOT, "share", LANG) if LANG else os.path.join(ROOT, "share")
 os.makedirs(OUT, exist_ok=True)
+PORT = os.environ.get("PORT", "8767")
 
-cards = json.load(open(os.path.join(HERE, "cards.json")))
-only = set(sys.argv[1:])
+cards = json.load(open(os.path.join(HERE, "cards." + LANG + ".json" if LANG else "cards.json")))
+only = set(a for a in sys.argv[1:] if not a.startswith("--"))
 for c in cards:
     if only and c["file"] not in only:
         continue
     frag = urllib.parse.quote(json.dumps({k: c[k] for k in ("brand", "photo", "kick", "title", "sub")}))
-    png = os.path.join(HERE, c["file"] + ".png")
+    png = os.path.join(HERE, c["file"] + (("." + LANG) if LANG else "") + ".png")
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--window-size=1200,630",
                     "--force-device-scale-factor=1", "--virtual-time-budget=4000",
-                    "--screenshot=" + png, "http://localhost:8767/share-source/template.html?" + c["file"] + "#" + frag],
+                    "--screenshot=" + png, "http://localhost:" + PORT + "/share-source/template.html?" + c["file"] + "#" + frag],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
     Image.open(png).convert("RGB").crop((0, 0, 1200, 630)).save(os.path.join(OUT, c["file"] + ".jpg"), quality=86, optimize=True)
     print(c["file"])

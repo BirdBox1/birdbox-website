@@ -101,7 +101,7 @@
         <input id="mv-${i}" type="url" placeholder="or paste a link: https://" aria-label="${esc(m.group + " " + m.name)} video link"></div></div>`).join("");
     document.querySelectorAll(".file[data-slot]").forEach(drawFile);
     // Only a paid pathway shows prices.
-    const p = cfg.price, eur = (n) => "€" + n.toLocaleString("en-IE");
+    const p = cfg.price, eur = (n) => "€" + n.toLocaleString(window.BB_LANG || "en-IE");
     if (p && $("p-monthly")) {
       $("p-monthly").textContent = eur(p.monthly) + " a month";
       $("p-months").textContent = "for " + p.months + " months";
@@ -221,7 +221,7 @@
     try {
       const r = await fetch("/.netlify/functions/pathway-apply", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...v, brand: BRAND, company: $("company").value, t: Date.now() - opened }),
+        body: JSON.stringify({ ...v, brand: BRAND, company: $("company").value, t: Date.now() - opened, lang: window.BB_LANG || undefined }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) throw new Error(d.error || "That did not send. Try again, or write to info@birdboxcoaching.com.");

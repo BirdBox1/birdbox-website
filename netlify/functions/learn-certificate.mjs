@@ -24,6 +24,7 @@ import { createClient } from "@supabase/supabase-js";
 import { directoryInvite } from "../lib/directory.mjs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
+import { localise } from "../lib/email-lang.mjs";
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -151,7 +152,7 @@ const __watched = async (req) => {
     const pdf = await buildPdf(course, row);
     if (!pdf) return json({ error: "The certificate design could not be loaded. Try again, or write to " + OFFICE + "." }, 500);
 
-    const sent = await sendEmail({ to: user.email, course, cert: row, pdf, again: false });
+    const sent = await sendEmail({ to: user.email, course, cert: row, pdf, again: false, lang: req.headers.get("x-bb-lang") });
     if (sent) await supabase.from("learn_certificates").update({ emailed_at: new Date().toISOString() }).eq("id", row.id);
 
     return json({ reference: row.reference, name: row.name, filename: fileName(row.name), pdf, emailed: sent });
@@ -282,7 +283,9 @@ async function adminAction(user, body) {
   return json({ reference: cert.reference, name: cert.name, filename: fileName(cert.name), pdf, emailed, email: cert.email });
 }
 
-async function sendEmail({ to, course, cert, pdf, again }) {
+// lang "es": asked for from the Spanish Learn page (14 Dec 2026); the
+// certificate itself stays English, the email is in Spanish
+async function sendEmail({ to, course, cert, pdf, again, lang }) {
   const key = process.env.RESEND_API_KEY;
   if (!key || !to) { console.warn("Certificate not emailed to", to); return false; }
 
@@ -324,8 +327,11 @@ ${invite.html}
         from: `BirdBox Coaching <${FROM}>`,
         to: [to],
         reply_to: OFFICE,
-        subject: `Your certificate — ${title}`,
-        text, html,
+        ...(() => {
+          const out = localise({ subject: `Your certificate — ${title}`, text, html }, lang, [title, first, cert.reference]);
+          if (out.missing.length) console.error("certificate email sent in English to", to, "— no Spanish yet for:", out.missing);
+          return { subject: out.subject, text: out.text, html: out.html };
+        })(),
         attachments: [{ filename: fileName(cert.name), content: pdf }],
       }),
     });
@@ -342,5 +348,8 @@ function json(body, status = 200) {
     status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
+
+// for the local email checks (.emailtest)
+export { sendEmail as _sendEmailForTest };
 
 export default watch("learn-certificate", __watched);

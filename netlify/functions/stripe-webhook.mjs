@@ -38,6 +38,7 @@ import { isOnlineSale, onOnlineSaleCompleted, onlinePlanMeta, onOnlinePlanFailed
 import { isGiftSale, onGiftSaleCompleted, redeemCard } from "../lib/gift-cards.mjs";
 import { bookingEarnsHoodie } from "../lib/hoodie.mjs";
 import { learnerHistory, welcomeBack } from "../lib/learner-history.mjs";
+import { localise, siteLang } from "../lib/email-lang.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -126,6 +127,7 @@ const __watched = async (req) => {
   try {
     switch (event.type) {
       case "checkout.session.completed":
+        await rememberLanguage(event.data.object);
         await onCheckoutCompleted(event.data.object);
         break;
       case "invoice.paid":
@@ -160,6 +162,24 @@ const __watched = async (req) => {
     return new Response("error", { status: 500 });
   }
 };
+
+// ---------------------------------------------------------------
+// the language Stripe writes to them in
+// ---------------------------------------------------------------
+// Somebody who booked on the Spanish website gets Stripe's own emails
+// (a card that failed, update your card) and invoice PDFs in Spanish
+// too (Nathan, 14 Dec 2026). Mentorship is left as it is: its sign-up
+// sets the customer to English on purpose. Never stops the booking.
+async function rememberLanguage(session) {
+  try {
+    const lang = session?.metadata?.site_language;
+    const customer = typeof session?.customer === "string" ? session.customer : session?.customer?.id;
+    if (!customer || !["es"].includes(lang) || isMentorshipApply(session)) return;
+    await stripe.customers.update(customer, { preferred_locales: [lang, "en"] });
+  } catch (err) {
+    console.error("Could not set the Stripe language for", session?.id, err.message);
+  }
+}
 
 // ---------------------------------------------------------------
 // an old balance split into monthly payments (payment link)
@@ -296,6 +316,8 @@ async function onCheckoutCompleted(session) {
       first_name: firstName,
       last_name: lastName,
       email: meta.locked_email || details.email,
+      // booked on the Spanish site: later emails go in Spanish too
+      site_language: ["es"].includes(meta.site_language) ? meta.site_language : null,
       phone: details.phone || null,
       country: details.address?.country || null,
       waiver_signed_at: signedAt,
@@ -467,6 +489,7 @@ async function onCheckoutCompleted(session) {
     balanceCents,
     online,
     planMonths: Number(meta.plan_months || 0),
+    lang: meta.site_language,
   });
 
   // ---- monthly payments -----------------------------------------
@@ -1811,6 +1834,8 @@ async function recordAbandoned(session, reason, fallbackEmail) {
     email,
     first_name: firstName,
     last_name: lastName,
+    // the language of the website they were booking on, for the reminder
+    site_language: ["es"].includes(meta.site_language) ? meta.site_language : null,
     abandoned_at: new Date().toISOString(),
   }, { onConflict: "stripe_session_id" });
 
@@ -1841,7 +1866,12 @@ async function confirmationNotSent(email, courseId, why) {
     `They are registered, but have not been told. Send it from the portal or by hand.`);
 }
 
-export async function sendConfirmation({ courseId, email, firstName, option, balanceCents, online, planMonths }) {
+// lang: "es" for a booking made on the Spanish site (Stripe metadata
+// site_language, 14 Dec 2026); the email is written in English as before
+// and translated just before sending (lib/email-lang.mjs).
+export async function sendConfirmation({ courseId, email, firstName, option, balanceCents, online, planMonths, lang }) {
+  const L = siteLang(lang);
+  const dateLocale = L === "en" ? "en-GB" : L;
   if (!email) { await confirmationNotSent(email, courseId, "the booking has no email address"); return "failed"; }
 
   try {
@@ -1906,9 +1936,9 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
       ? (endClock ? `${startClock} to ${endClock}.` : `Starts at ${startClock}.`) +
         (arriveClock ? ` Please arrive at ${arriveClock} so we can start on time.` : "")
       : "We will confirm the timings closer to the day.";
-    const dates = formatDates(course);
-    const place = [course.city, course.country].filter(Boolean).join(", ");
-    const fullAddress = addressLine(course);
+    const dates = formatDates(course, dateLocale);
+    const place = [course.city, course.country && countryFull(course.country, dateLocale)].filter(Boolean).join(", ");
+    const fullAddress = addressLine(course, dateLocale);
 
     // Manuals only exist for Level 1 today. For anything else the
     // section is left out rather than linking to an empty page.
@@ -1965,7 +1995,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     const courseDays = (() => {
       if (!course.starts_at) return [];
       const tz = course.timezone || "UTC";
-      const label = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: tz });
+      const label = (d) => new Date(d).toLocaleDateString(dateLocale, { weekday: "long", day: "numeric", month: "long", timeZone: tz });
       const days = [];
       const end = new Date(course.ends_at || course.starts_at).getTime();
       for (let t = new Date(course.starts_at).getTime(); t <= end + 3600000 && days.length < 5; t += 86400000) {
@@ -1979,7 +2009,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     // already know BirdBox Learn from an online course, programming or
     // another seminar (Nathan, 20 Nov 2026).
     const history = await learnerHistory(email, { exceptCourseId: courseId }).catch(() => ({ any: false }));
-    const welcome = history.any ? welcomeBack(history, course) : "";
+    const welcome = history.any ? welcomeBack(history, course, L) : "";
     const LEARN_LINK = learnStartLink(email);
     // Nathan's wording, 20 Nov 2026
     const learnIntro = "Your learner area is on our website. Tap the button below, or click Log in at the top of our website, to go to BirdBox Learn. " +
@@ -2159,6 +2189,15 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
   </p>
 </div>`;
 
+    // In the language they booked in; the English email if any line of it
+    // has no translation yet, and the office is told which (14 Dec 2026).
+    const out = localise({ subject, text, html }, L,
+      [course.title, course.venue_name, fullAddress, course.workshop_focus, courseName, leadName, firstName, email, place]);
+    if (out.missing.length) {
+      await alert("Spanish confirmation sent in English",
+        `The confirmation to ${email} for ${courseName} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n"));
+    }
+
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -2169,9 +2208,9 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
         from: process.env.CONFIRM_FROM || process.env.ALERT_FROM || REPLY_TO,
         to: [email],
         reply_to: REPLY_TO,
-        subject: subject,
-        text: text,
-        html: html,
+        subject: out.subject,
+        text: out.text,
+        html: out.html,
         ...(logo ? { attachments: [logo] } : {}),
       }),
     });
@@ -2198,32 +2237,43 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
 // The address field is typed by hand and often already contains the
 // city and country. Only add what is missing, so we do not end up
 // with "Kirchstraße 18, 80999 München, Germany, Munich, DE".
-function addressLine(course) {
+function addressLine(course, locale = "en-GB") {
   const address = String(course.address || "").trim();
   const seen = address.toLowerCase();
   const parts = address ? [address] : [];
-  for (const bit of [course.city, course.country]) {
-    const value = String(bit || "").trim();
-    if (!value) continue;
-    if (seen.includes(value.toLowerCase())) continue;
-    parts.push(value);
+  if (course.city && !seen.includes(String(course.city).trim().toLowerCase())) parts.push(String(course.city).trim());
+  // the country written out (Nathan, 14 Dec 2026: "Spain", not "ES"),
+  // unless the typed address already names it
+  const code = String(course.country || "").trim();
+  if (code) {
+    const names = [countryFull(code, "en-GB"), countryFull(code, locale)].map((n) => n.toLowerCase());
+    const named = names.some((n) => seen.includes(n)) || new RegExp("\\b" + code + "\\b", "i").test(address);
+    if (!named) parts.push(countryFull(code, locale));
   }
   return parts.join(", ");
 }
 
+// "ES" -> "Spain" (or "España" for a Spanish email); a full name stays as it is
+function countryFull(code, locale = "en-GB") {
+  const c = String(code || "").trim();
+  if (!/^[A-Za-z]{2}$/.test(c)) return c;
+  const iso = c.toUpperCase() === "UK" ? "GB" : c.toUpperCase();
+  try { return new Intl.DisplayNames([locale], { type: "region" }).of(iso) || c; } catch { return c; }
+}
+
 // Sunday 25 January 2026 · 25–26 July 2026 · 30 July – 1 August 2026
-function formatDates(course) {
+function formatDates(course, locale = "en-GB") {
   const zone = course.timezone || "UTC";
   const long = { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: zone };
   const start = new Date(course.starts_at);
-  const startStr = start.toLocaleDateString("en-GB", long);
+  const startStr = start.toLocaleDateString(locale, long);
   if (!course.ends_at) return startStr;
 
   const end = new Date(course.ends_at);
   const dayIn = (d) => d.toLocaleDateString("en-GB", { timeZone: zone });
   if (dayIn(start) === dayIn(end)) return startStr;
 
-  const part = (d, opts) => d.toLocaleDateString("en-GB", { ...opts, timeZone: zone });
+  const part = (d, opts) => d.toLocaleDateString(locale, { ...opts, timeZone: zone });
   const sameMonth =
     part(start, { month: "long", year: "numeric" }) ===
     part(end, { month: "long", year: "numeric" });
@@ -2295,3 +2345,4 @@ function today() {
 export const config = { path: "/api/stripe-webhook" };
 
 export default watch("stripe-webhook", __watched);
+export { rememberLanguage as _rememberLanguageForTest }; // for the local checks (.emailtest)

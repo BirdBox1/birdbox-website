@@ -191,6 +191,13 @@
 
   .hidden { display: none !important; }
 
+  /* on the translated site: this article was translated automatically */
+  .art__tr {
+    font-size: 12px; letter-spacing: 0.04em; color: var(--muted);
+    margin: 0 0 18px; padding: 8px 12px; border: 1px solid var(--line);
+  }
+  .art__tr a { color: var(--accentText); }
+
   .bb-footer {
     text-align: center; padding: 32px 24px 50px; font-size: 13px; color: #B7B1B3;
     border-top: 1px solid var(--line); margin-top: 40px; line-height: 1.7;
@@ -248,8 +255,10 @@
   const state = document.getElementById("state");
 
   // /blog/coaching-the-kipping-pull-up/ -> the slug in the middle.
+  // (on the translated site the address starts /es/blog/...)
   const slug = decodeURIComponent(
-    location.pathname.replace(/^\/blog\/?/, "").replace(/\/+$/, "")
+    location.pathname.replace(/^\/[a-z]{2}(?=\/blog\/)/, "")
+      .replace(/^\/blog\/?/, "").replace(/\/+$/, "")
   );
 
   // an author photo can be a Meet the Team photo link, used as it is
@@ -268,7 +277,7 @@
     // draft simply does not exist as far as this page is concerned.
     const { data, error } = await supabase
       .from("blog_posts")
-      .select("title, excerpt, hero_path, blocks, author_name, author_bio, author_photo_path, references_text, published_at")
+      .select("id, title, excerpt, hero_path, blocks, author_name, author_bio, author_photo_path, references_text, published_at")
       .eq("slug", slug)
       .eq("status", "published")
       .maybeSingle();
@@ -290,10 +299,32 @@
       return;
     }
 
-    render(data);
+    // On /es/ etc., the automatic translation where there is one, with a
+    // note and a link back to the English. Until a new post has been
+    // translated (within the hour) the English shows.
+    let translated = false;
+    if (window.BB_LANG) {
+      const { data: tr } = await supabase
+        .from("blog_post_translations")
+        .select("title, excerpt, author_bio, blocks")
+        .eq("post_id", data.id)
+        .eq("lang", window.BB_LANG)
+        .maybeSingle();
+      if (tr) {
+        Object.assign(data, {
+          title: tr.title || data.title,
+          excerpt: tr.excerpt || data.excerpt,
+          author_bio: tr.author_bio || data.author_bio,
+          blocks: tr.blocks || data.blocks,
+        });
+        translated = true;
+      }
+    }
+
+    render(data, translated);
   }
 
-  function render(post) {
+  function render(post, translated) {
     document.title = (post.title || "Article") + " | BirdBox Coaching";
     if (post.excerpt) {
       const meta = document.querySelector('meta[name="description"]');
@@ -301,6 +332,18 @@
     }
 
     renderArticle(post, art, fileUrl);
+
+    if (translated) {
+      const note = document.createElement("p");
+      note.className = "art__tr";
+      note.append("Translated automatically", " \u00b7 ");
+      const orig = document.createElement("a");
+      orig.href = "/blog/" + encodeURIComponent(slug) + "/";
+      orig.setAttribute("data-lang-keep", "");
+      orig.textContent = "Read the original in English";
+      note.append(orig);
+      art.prepend(note);
+    }
 
     const more = document.createElement("div");
     more.className = "art__more";

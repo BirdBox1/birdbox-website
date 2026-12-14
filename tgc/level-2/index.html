@@ -890,17 +890,17 @@
     const zone = tz || "UTC";
     const day = { timeZone: zone, day: "numeric", month: "short" };
     const start = new Date(startsAt);
-    const year = new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric" }).format(start);
-    const s = new Intl.DateTimeFormat("en-GB", day).format(start);
+    const year = new Intl.DateTimeFormat(window.BB_LANG || "en-GB", { timeZone: zone, year: "numeric" }).format(start);
+    const s = new Intl.DateTimeFormat(window.BB_LANG || "en-GB", day).format(start);
     if (!endsAt) return `${s} ${year}`;
-    const e = new Intl.DateTimeFormat("en-GB", day).format(new Date(endsAt));
+    const e = new Intl.DateTimeFormat(window.BB_LANG || "en-GB", day).format(new Date(endsAt));
     return s === e ? `${s} ${year}` : `${s} \u2013 ${e} ${year}`;
   }
 
   // courses.country holds an ISO code so the VAT lookup can match it.
   // Nobody reading the page should ever see "GB".
   const REGION = (() => {
-    try { return new Intl.DisplayNames(["en"], { type: "region" }); }
+    try { return new Intl.DisplayNames([window.BB_LANG || "en"], { type: "region" }); }
     catch (e) { return null; }
   })();
 
@@ -931,7 +931,7 @@
   function languageName(code) {
     if (!code) return "";
     try {
-      const n = new Intl.DisplayNames(["en"], { type: "language" }).of(code);
+      const n = new Intl.DisplayNames([window.BB_LANG || "en"], { type: "language" }).of(code);
       return n ? n.charAt(0).toUpperCase() + n.slice(1) : code;
     } catch (e) { return code; }
   }
@@ -946,7 +946,7 @@
     const off = LOCAL_DISCOUNT[String(currency).toUpperCase()];
     if (off) cents = Math.round((cents * (100 - off)) / 100 / 100) * 100;
     try {
-      return new Intl.NumberFormat("en-GB", {
+      return new Intl.NumberFormat(window.BB_LANG || "en-GB", {
         style: "currency", currency: currency.toUpperCase(), maximumFractionDigits: 0,
       }).format(cents / 100);
     } catch (e) { return ""; }

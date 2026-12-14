@@ -21,7 +21,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import {
   db, json, userFrom, PROFILE_FIELDS, qualificationsFor, statusOf, publicProfile, readAll,
-  sendMail, esc, SITE_URL,
+  sendMail, sendToCoach, esc, SITE_URL,
 } from "../lib/directory.mjs";
 import { sign } from "./directory-contact.mjs";
 
@@ -116,7 +116,7 @@ function emailConnect(to, me, fromEmail, message, requestId) {
   const where = [me.gym_name, [me.city, me.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const report = `${SITE_URL}/.netlify/functions/directory-contact?report=${requestId}&sig=${sign(requestId)}`;
   const manage = `${SITE_URL}/learn/directory/`;
-  return sendMail({
+  return sendToCoach(to, (L) => ({
     to: to.public_email || to.email,
     replyTo: fromEmail,
     subject: `${me.full_name}, a BirdBox coach, would like to connect`,
@@ -146,7 +146,11 @@ BirdBox Coaching`,
 Don't want messages from other coaches? <a href="${manage}">Switch it off on your listing</a>.</p>
 <p>BirdBox Coaching</p>
 </div>`,
-  });
+    keep: [me.full_name, String(me.full_name || "").split(" ")[0], where, message, ...String(message || "").split("\n"), first],
+  }));
 }
 
 export default watch("directory-connect", __watched);
+
+// for the local email checks (.emailtest)
+export { emailConnect as _emailConnectForTest };
