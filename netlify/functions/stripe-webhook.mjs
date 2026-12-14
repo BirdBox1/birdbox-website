@@ -1914,8 +1914,8 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
         (arriveClock ? ` Please arrive at ${arriveClock} so we can start on time.` : "")
       : "We will confirm the timings closer to the day.";
     const dates = formatDates(course, dateLocale);
-    const place = [course.city, course.country].filter(Boolean).join(", ");
-    const fullAddress = addressLine(course);
+    const place = [course.city, course.country && countryFull(course.country, dateLocale)].filter(Boolean).join(", ");
+    const fullAddress = addressLine(course, dateLocale);
 
     // Manuals only exist for Level 1 today. For anything else the
     // section is left out rather than linking to an empty page.
@@ -2213,17 +2213,28 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
 // The address field is typed by hand and often already contains the
 // city and country. Only add what is missing, so we do not end up
 // with "Kirchstraße 18, 80999 München, Germany, Munich, DE".
-function addressLine(course) {
+function addressLine(course, locale = "en-GB") {
   const address = String(course.address || "").trim();
   const seen = address.toLowerCase();
   const parts = address ? [address] : [];
-  for (const bit of [course.city, course.country]) {
-    const value = String(bit || "").trim();
-    if (!value) continue;
-    if (seen.includes(value.toLowerCase())) continue;
-    parts.push(value);
+  if (course.city && !seen.includes(String(course.city).trim().toLowerCase())) parts.push(String(course.city).trim());
+  // the country written out (Nathan, 14 Dec 2026: "Spain", not "ES"),
+  // unless the typed address already names it
+  const code = String(course.country || "").trim();
+  if (code) {
+    const names = [countryFull(code, "en-GB"), countryFull(code, locale)].map((n) => n.toLowerCase());
+    const named = names.some((n) => seen.includes(n)) || new RegExp("\\b" + code + "\\b", "i").test(address);
+    if (!named) parts.push(countryFull(code, locale));
   }
   return parts.join(", ");
+}
+
+// "ES" -> "Spain" (or "España" for a Spanish email); a full name stays as it is
+function countryFull(code, locale = "en-GB") {
+  const c = String(code || "").trim();
+  if (!/^[A-Za-z]{2}$/.test(c)) return c;
+  const iso = c.toUpperCase() === "UK" ? "GB" : c.toUpperCase();
+  try { return new Intl.DisplayNames([locale], { type: "region" }).of(iso) || c; } catch { return c; }
 }
 
 // Sunday 25 January 2026 · 25–26 July 2026 · 30 July – 1 August 2026
