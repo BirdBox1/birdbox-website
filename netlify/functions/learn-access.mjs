@@ -225,7 +225,7 @@ ${origin}/learn/`;
         from: `BirdBox Coaching <${FROM}>`,
         to: [to],
         reply_to: OFFICE,
-        ...inLang({ subject: "Your BirdBox login link", text, html }, lang, to),
+        ...inLang({ subject: "Your BirdBox login link", text, html }, lang, to, [name]),
       }),
     });
     if (!res.ok) console.error("Resend rejected the login link to", to, await res.text());
@@ -271,7 +271,7 @@ ${origin}/learn/`;
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: `BirdBox Coaching <${FROM}>`, to: [to], reply_to: OFFICE,
-        ...inLang({ subject: "Your BirdBox welcome back offer", text, html }, lang, to),
+        ...inLang({ subject: "Your BirdBox welcome back offer", text, html }, lang, to, ["See my offer"]),
       }),
     });
     if (!res.ok) console.error("Resend rejected the no-offer note to", to, await res.text());
@@ -326,8 +326,8 @@ ${origin}/learn/`;
 
 // The email in the language they asked in; the English one, and a note in
 // the function log, if any line has no translation yet.
-function inLang(email, lang, to) {
-  const out = localise(email, lang);
+function inLang(email, lang, to, keep = []) {
+  const out = localise(email, lang, [to, ...keep]);
   if (out.missing.length) console.error("learn-access: sent in English to", to, "— no Spanish yet for:", out.missing);
   return { subject: out.subject, text: out.text, html: out.html };
 }

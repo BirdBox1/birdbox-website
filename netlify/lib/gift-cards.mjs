@@ -31,9 +31,10 @@ import { localise, siteLang } from "./email-lang.mjs";
 // is set at the sale only; emails sent later (a chosen send date, expiry
 // reminders) are in English for now.
 async function sendIn(lang, msg) {
-  const out = localise({ subject: msg.subject, text: msg.text, html: msg.html }, lang);
+  const out = localise({ subject: msg.subject, text: msg.text, html: msg.html }, lang, msg.keep || []);
   if (out.missing.length) console.error("gift card email sent in English to", msg.to, "— no Spanish yet for:", out.missing);
-  return sendMail({ ...msg, subject: out.subject, text: out.text, html: out.html });
+  const { keep, ...rest } = msg;
+  return sendMail({ ...rest, subject: out.subject, text: out.text, html: out.html });
 }
 
 export const GIFT_CURRENCIES = ["EUR", "GBP", "USD", "AUD", "CAD", "ZAR"];
@@ -330,7 +331,7 @@ ${cardBlock(bonus)}
     `Thank you for buying a ${money(card.amount_cents, card.currency, L)} gift card. As it is our Christmas offer, here is a ${money(bonus.amount_cents, bonus.currency, L)} bonus card for you, on us.`, "",
     `Code: ${bonus.code}`, `Use it: ${when}`, "", `Your bonus card: ${cardUrl(bonus)}`, "", howToUse(bonus),
   ].join("\n");
-  await sendIn(L, { to: bonus.buyer_email, subject: `Your ${money(bonus.amount_cents, bonus.currency, L)} BirdBox bonus card`, html, text });
+  await sendIn(L, { keep: [bonus.buyer_name, card.buyer_name], to: bonus.buyer_email, subject: `Your ${money(bonus.amount_cents, bonus.currency, L)} BirdBox bonus card`, html, text });
 }
 
 export function cardUrl(card) {
@@ -413,7 +414,7 @@ ${cardBlock(card)}
     `Printable card: ${cardUrl(card)}`, "", howToUse(card),
   ].join("\n");
 
-  await sendIn(L, { to: card.buyer_email, subject: "Your BirdBox Coaching gift card", html, text });
+  await sendIn(L, { keep: [card.buyer_name, card.recipient_name, card.recipient_email], to: card.buyer_email, subject: "Your BirdBox Coaching gift card", html, text });
 }
 
 export async function sendRecipientEmail(card) {
@@ -439,6 +440,7 @@ ${cardBlock(card)}
   ].join("\n");
 
   const ok = await sendIn(L, {
+    keep: [card.recipient_name, card.buyer_name, card.message, from],
     to: card.recipient_email,
     subject: `${from} sent you a BirdBox Coaching gift card`,
     html, text, replyTo: card.buyer_email,

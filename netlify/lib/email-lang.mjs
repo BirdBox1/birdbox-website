@@ -27,6 +27,30 @@ function dictFor(lang) {
   return DICTS[lang];
 }
 
+// Every sentence of every Spanish line in the word list, as a pattern
+// ("has completado {title}." -> /^has completado .+?\.$/), to recognise a
+// sentence we wrote ourselves once a name or a date is filled in.
+const PIECES = new WeakMap();
+function spanishPieces(dict) {
+  if (!PIECES.has(dict)) {
+    const list = [];
+    const outs = [...dict.exact.values(), ...dict.patterns.map((p) => p.out)];
+    for (const o of outs) {
+      for (const part of String(o).replace(/<[^>]+>/g, " ").split(/(?<=[.!?:])\s+/)) {
+        const t = norm(part);
+        if (!/\{[a-z0-9_]+\}/i.test(t)) continue;
+        const bits = t.split(/\{[a-z0-9_]+\}/i);
+        // enough real Spanish words around the gaps to recognise the sentence
+        if (bits.join("").replace(/[^\p{L}]/gu, "").length < 12) continue;
+        const re = "^" + bits.map((x) => x.replace(/[.*+?^$()|[\]\\]/g, "\\$&")).join(".{1,80}?") + "$";
+        try { list.push({ re: new RegExp(re), fixed: bits.join("").length }); } catch (e) {}
+      }
+    }
+    PIECES.set(dict, list);
+  }
+  return PIECES.get(dict);
+}
+
 // "WHAT TO BRING" -> "QUÉ LLEVAR": the capitals version of each line
 const UPPER = new WeakMap();
 function upper(dict) {
@@ -54,28 +78,43 @@ function localUrl(href, lang) {
   return m[1] + "/" + lang + path + (m[3] || "");
 }
 
-// Words that only appear in English sentences, to tell a sentence that
-// still needs translating from a name, a date or an address.
-const ENGLISH = /\b(the|you|your|we|our|is|are|will|with|for|and|this|that|have|has|to|of|on|in|at|be|it|please|can|not)\b/i;
+// To tell a sentence still in English from a Spanish one, a name, a date
+// or an address: count the everyday words of each language in it.
+const EN_WORDS = new Set("the you your we our us is are was were will would should could with for and but or if this that these have had to of on in at be been it please can not an new all any just from into here there what when which who how my i see ask did does do get got let our them they their".split(" "));
+const ES_WORDS = new Set("de la que el en y a los del se las por un para con no una su al lo como más pero sus le ya o este sí porque esta entre cuando muy sin sobre también me hasta hay donde quien desde todo nos durante todos uno les ni otros ese eso ante e esto mí antes qué unos yo otro otra él esa estos mucho nada cual poco ella estar estas algo mi mis tú te ti tu tus puedes tienes tiene es son está están ha has hemos han fue ser aquí ahora pulsa entra recibirás tendrás gracias hola".split(" "));
+function looksEnglish(text) {
+  text = String(text).replace(/https?:\/\/\S+/g, " ").replace(/\S+@\S+\.\S+/g, " ");
+  const words = (text.toLowerCase().match(/[a-záéíóúñü]+/g) || []);
+  if (words.length < 3) return false;
+  if (/[áéíóúñ¿¡]/i.test(text)) return false;
+  let en = 0, es = 0;
+  for (const w of words) { if (EN_WORDS.has(w)) en++; if (ES_WORDS.has(w)) es++; }
+  return en > 0 && en >= es;
+}
 
-function untranslated(missing) {
+function untranslated(missing, keep = []) {
   // each sentence on its own: a line can be half Spanish, half English
   const sentences = [];
   for (const t of missing) for (const part of String(t).split(/(?<=[.!?:])\s+/)) if (part.trim()) sentences.push(part.trim());
   return sentences.filter((t) => {
-    // course and company names are English on purpose
-    const plain = t.replace(/<[^>]+>/g, " ")
+    // course and company names are English on purpose, and so are the
+    // names the email itself passes in (a venue, a product, a course title)
+    let plain = t.replace(/<[^>]+>/g, " ");
+    for (const k of keep) if (k && k.length > 2) plain = plain.split(k).join(" ");
+    plain = plain
       .replace(/\bThe (Gymnastics|Coaches|Endurance|Weightlifting) Course\b/gi, " ")
       .replace(/\bBirdBox( Coaching( Limited| Ltd)?| Learn| Academy| Mentorship)?\b/gi, " ");
     // already in Spanish (written in that language by the code itself)
-    if (/[áéíóúñ¿¡]/i.test(plain) || /\b(que|para|con|tu|una|los|las|del|por|nos|te|el|la|de|en|y|fue|es|un)\b/i.test(plain)) return false;
-    return (plain.match(/[A-Za-z]{2,}/g) || []).length >= 3 && ENGLISH.test(plain);
+    return looksEnglish(plain);
   });
 }
 
 // { subject, text, html } in English -> the same in `lang`.
 // Returns { ...email, lang, missing } where lang is what was actually used.
-export function localise(email, lang) {
+// keep: names in the email that stay as they are (venue, course title,
+// product, person), so they never count as untranslated English.
+export function localise(email, lang, keep = []) {
+  keep = [...new Set(keep.filter(Boolean).map((k) => norm(String(k))))].sort((a, b) => b.length - a.length);
   lang = siteLang(lang);
   if (lang === "en") return { ...email, lang: "en", missing: [] };
   const dict = dictFor(lang);
@@ -123,7 +162,10 @@ export function localise(email, lang) {
   }
   if (out.subject) left.add(norm(out.subject));
   const done = (t) => dict.outputs.has(t) || [...upper(dict).values()].includes(t);
-  const gaps = untranslated(new Set([...left].filter((t) => !done(t))));
+  // a sentence that is part of a Spanish line we wrote (with a name or a
+  // date filled in) is Spanish too
+  const known = (sentence) => spanishPieces(dict).some((p) => p.fixed >= sentence.length * 0.4 && p.re.test(sentence));
+  const gaps = untranslated(new Set([...left].filter((t) => !done(t))), keep).filter((sentence) => !known(sentence));
   if (gaps.length) return { ...email, lang: "en", missing: gaps };
   return { ...out, lang, missing: [] };
 }

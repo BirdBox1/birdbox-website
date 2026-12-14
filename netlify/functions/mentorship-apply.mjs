@@ -89,7 +89,7 @@ const __watched = async (req) => {
 
     // Stripe's own page to save the card. Nothing is charged.
     const origin = new URL(req.url).origin;
-    const meta = { kind: KIND, application_id: id, email };
+    const meta = { kind: KIND, application_id: id, email, ...(["es"].includes(b.lang) ? { site_language: b.lang } : {}) };
     const session = await stripe.checkout.sessions.create({
       mode: "setup",
       customer: customerId,

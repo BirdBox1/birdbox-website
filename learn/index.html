@@ -2183,7 +2183,7 @@ const money = (cents, cur) => new Intl.NumberFormat(window.BB_LANG || "en-IE", {
 async function hoodieApi(opts = {}) {
   const { data: { session } } = await db.auth.getSession();
   const r = await fetch("/.netlify/functions/learn-hoodie", {
-    ...opts, headers: { ...(opts.headers || {}), "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") },
+    ...opts, headers: { ...(opts.headers || {}), "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : ""), ...(window.BB_LANG ? { "X-BB-Lang": window.BB_LANG } : {}) },
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || "Something went wrong."), { status: r.status });
@@ -3334,7 +3334,7 @@ async function fetchCert(courseId, name, btn, msg, onDone) {
     const { data: { session } } = await db.auth.getSession();
     const res = await fetch("/.netlify/functions/learn-certificate", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : ""), ...(window.BB_LANG ? { "X-BB-Lang": window.BB_LANG } : {}) },
       body: JSON.stringify(name ? { course_id: courseId, name } : { course_id: courseId }),
     });
     const d = await res.json();

@@ -2168,7 +2168,8 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
 
     // In the language they booked in; the English email if any line of it
     // has no translation yet, and the office is told which (14 Dec 2026).
-    const out = localise({ subject, text, html }, L);
+    const out = localise({ subject, text, html }, L,
+      [course.title, course.venue_name, fullAddress, course.workshop_focus, courseName, leadName, firstName, email, place]);
     if (out.missing.length) {
       await alert("Spanish confirmation sent in English",
         `The confirmation to ${email} for ${courseName} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n"));

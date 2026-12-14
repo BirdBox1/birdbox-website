@@ -221,7 +221,7 @@
     try {
       const r = await fetch("/.netlify/functions/pathway-apply", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...v, brand: BRAND, company: $("company").value, t: Date.now() - opened }),
+        body: JSON.stringify({ ...v, brand: BRAND, company: $("company").value, t: Date.now() - opened, lang: window.BB_LANG || undefined }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) throw new Error(d.error || "That did not send. Try again, or write to info@birdboxcoaching.com.");
