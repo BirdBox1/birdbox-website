@@ -127,6 +127,7 @@ const __watched = async (req) => {
   try {
     switch (event.type) {
       case "checkout.session.completed":
+        await rememberLanguage(event.data.object);
         await onCheckoutCompleted(event.data.object);
         break;
       case "invoice.paid":
@@ -161,6 +162,24 @@ const __watched = async (req) => {
     return new Response("error", { status: 500 });
   }
 };
+
+// ---------------------------------------------------------------
+// the language Stripe writes to them in
+// ---------------------------------------------------------------
+// Somebody who booked on the Spanish website gets Stripe's own emails
+// (a card that failed, update your card) and invoice PDFs in Spanish
+// too (Nathan, 14 Dec 2026). Mentorship is left as it is: its sign-up
+// sets the customer to English on purpose. Never stops the booking.
+async function rememberLanguage(session) {
+  try {
+    const lang = session?.metadata?.site_language;
+    const customer = typeof session?.customer === "string" ? session.customer : session?.customer?.id;
+    if (!customer || !["es"].includes(lang) || isMentorshipApply(session)) return;
+    await stripe.customers.update(customer, { preferred_locales: [lang, "en"] });
+  } catch (err) {
+    console.error("Could not set the Stripe language for", session?.id, err.message);
+  }
+}
 
 // ---------------------------------------------------------------
 // an old balance split into monthly payments (payment link)
@@ -2326,3 +2345,4 @@ function today() {
 export const config = { path: "/api/stripe-webhook" };
 
 export default watch("stripe-webhook", __watched);
+export { rememberLanguage as _rememberLanguageForTest }; // for the local checks (.emailtest)
