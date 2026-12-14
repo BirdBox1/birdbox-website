@@ -13,6 +13,11 @@ import { LANGUAGES, makeDict, addCountries, translateTree, translateHead, stripL
 import es from "../../i18n/es.json" with { type: "json" };
 
 const SITE = "https://birdboxcoaching.com";
+
+// While the Spanish site is being checked (Nathan, 15 Dec 2026) it is on
+// the real website but kept out of search engines, so nobody lands on it
+// by chance. Set to true at launch, together with LIVE in /i18n/picker.js.
+const INDEXED = false;
 const DICTS = { es: addCountries(makeDict(es), "es") };
 
 export default async (request) => {
@@ -50,6 +55,14 @@ export default async (request) => {
   translateHead(document, dict, lang, englishPath, SITE);
   translateTree(document.body, dict, lang);
 
+  if (!INDEXED) {
+    for (const m of document.querySelectorAll('meta[name="robots"]')) m.remove();
+    const robots = document.createElement("meta");
+    robots.setAttribute("name", "robots");
+    robots.setAttribute("content", "noindex, nofollow");
+    document.head.prepend(robots);
+  }
+
   // the language, set before the page's own scripts run (dates, names)
   const set = document.createElement("script");
   set.textContent = `window.BB_LANG = "${lang}";`;
@@ -64,6 +77,7 @@ export default async (request) => {
   const headers = new Headers(res.headers);
   headers.delete("content-length");
   headers.set("content-language", lang);
+  if (!INDEXED) headers.set("x-robots-tag", "noindex, nofollow");
   headers.set("content-type", "text/html; charset=utf-8");
   return new Response("<!DOCTYPE html>\n" + document.documentElement.outerHTML, { status: res.status, headers });
 };
