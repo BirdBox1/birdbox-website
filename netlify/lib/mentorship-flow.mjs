@@ -15,7 +15,7 @@
 // the Stripe webhook and mentorship-followup.mjs (hourly reminders).
 
 import { db, sendMail, OFFICE } from "./directory.mjs";
-import { stripe } from "./mentorship-apply.mjs";
+import { stripe, viesCheck, taxIdFor } from "./mentorship-apply.mjs";
 import { learnStartLink } from "../functions/learnworlds.mjs";
 import { openSlots, clashes, DEFAULT_SETTINGS } from "../../portal/mentor/slots.js";
 
@@ -187,6 +187,29 @@ export async function mentorById(id) {
 
 // ---------- the €150 ----------
 
+// VAT on mentorship (Kristine McKenna, 10 Dec 2026): the same as the online
+// courses. Private EU customers pay their own country's rate, Ireland pays
+// Irish VAT, outside the EU no VAT (no row in vat_rates). An EU business
+// outside Ireland with a VAT number the EU register confirms pays no VAT:
+// reverse charge, and the invoice says "Tax to be paid on reverse-charge basis".
+// The number is checked again before every invoice that leaves VAT off.
+export const REVERSE_CHARGE_NOTE = "Tax to be paid on reverse-charge basis";
+export async function vatFor(app) {
+  if (app.reverse_charge) {
+    const id = taxIdFor(app.vat_number, app.country);
+    const ok = id?.eu && id.prefix !== "IE" ? await viesCheck(id.prefix, id.number) : false;
+    if (ok === true) {
+      if (app.vat_checked !== "valid") await db.from("mentor_applications").update({ vat_checked: "valid" }).eq("id", app.id);
+      // on the Stripe customer too, so every invoice (the €150 and the subscription's) shows the note
+      await stripe.customers.update(app.stripe_customer_id, { tax_exempt: "reverse", invoice_settings: { footer: REVERSE_CHARGE_NOTE } }).catch((e) => console.error("mentorship reverse customer", e.message));
+      return { taxRate: null, reverse: true };
+    }
+    // not confirmed (not valid, or the register isn't answering): VAT is charged, and the office is told
+    await stripe.customers.update(app.stripe_customer_id, { tax_exempt: "none", invoice_settings: { footer: "" } }).catch(() => {});
+    await sendMail({ to: OFFICE, subject: `Check: VAT number not confirmed for ${nameOf(app)}`, text: `${nameOf(app)} (${app.email}) gave the VAT number ${app.vat_number || "-"} (${app.country}). ${ok === false ? "The EU register says it isn't valid" : "The EU register didn't answer"}, so VAT is being charged on their mentorship invoice instead of the reverse charge.`, onceKey: `ma-vat-${app.id}-${new Date().toISOString().slice(0, 10)}` }).catch(() => {});
+  }
+  return { taxRate: await vatRateFor(app.country), reverse: false };
+}
 async function vatRateFor(country) {
   const { data } = await db.from("vat_rates").select("code, stripe_tax_rate_id").eq("code", String(country || "").toUpperCase()).maybeSingle();
   return data?.stripe_tax_rate_id?.startsWith("txr_") ? data.stripe_tax_rate_id : null;
@@ -226,7 +249,7 @@ export async function bookDiscoveryCall(app, startsAt) {
   const mentor = await mentorById(app.mentor_id);
   const meta = { kind: CALL_KIND, application_id: app.id, booking_id: booking.id };
   try {
-    const taxRate = app.reverse_charge ? null : await vatRateFor(app.country);
+    const { taxRate, reverse } = await vatFor(app);
     // €150 is the price with VAT. A Stripe rate that adds VAT on top gets
     // the amount before VAT, worked out so the total is exactly €150.
     let amount = CALL_FEE_CENTS;
@@ -245,6 +268,7 @@ export async function bookDiscoveryCall(app, startsAt) {
       customer: app.stripe_customer_id, collection_method: "charge_automatically", auto_advance: false,
       default_payment_method: app.payment_method_id, currency: "eur", metadata: meta,
       description: `BirdBox Mentorship discovery call with ${mentor?.name || "your mentor"}`,
+      ...(reverse ? { footer: REVERSE_CHARGE_NOTE } : {}),
     }, { idempotencyKey: `ma-call-inv-${booking.id}` });
     await stripe.invoiceItems.create({
       customer: app.stripe_customer_id, invoice: invoice.id, currency: "eur", amount,
@@ -604,8 +628,9 @@ export async function subscriptionCheckout(app, origin) {
   const weekly = priceOf(team || {}), gross = weekly * 4 * 100;
   const mentor = await mentorById(app.mentor_id);
   let amount = gross, taxRates;
-  if (!app.reverse_charge) {
-    const tr = await vatRateFor(app.country);
+  const vat = await vatFor(app);
+  if (!vat.reverse) {
+    const tr = vat.taxRate;
     if (tr) {
       taxRates = [tr];
       const rate = await stripe.taxRates.retrieve(tr);
