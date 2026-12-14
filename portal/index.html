@@ -5816,7 +5816,14 @@ function precourseWindow(course) {
 
 // Everything the template needs, read from the course record so the
 // email can never contradict the confirmation email.
-function precourseFields(course, coachName) {
+// Pre-course emails in the language the course is taught in (Nathan,
+// 14 Dec 2026), where a template in that language exists. Dates, the
+// country and "Level" follow the email's language; English otherwise.
+const PRECOURSE_LOCALES = { en: "en-GB", es: "es-ES" };
+let pcLang = "en";
+
+function precourseFields(course, coachName, lang = "en") {
+  const locale = PRECOURSE_LOCALES[lang] || "en-GB";
   const tz = course.timezone || "UTC";
   const isWorkshop = course.type === "workshop";
   const arriveMins = isWorkshop ? 15 : 30;
@@ -5825,17 +5832,20 @@ function precourseFields(course, coachName) {
   const end = course.ends_at ? new Date(course.ends_at) : null;
 
   const hhmm = (date) => instantToZoned(date.toISOString(), tz).time;
-  const dayName = (date) => date.toLocaleDateString("en-GB", {
+  // "Saturday 13 February" / "sábado 13 de febrero"
+  const dayName = (date) => date.toLocaleDateString(locale, {
     weekday: "long", day: "numeric", month: "long", timeZone: safeZone(tz),
-  });
+  }).replace(",", "");
 
   const arrive = new Date(start.getTime() - arriveMins * 60000);
   const day2Arrive = new Date(start.getTime() - 15 * 60000);
 
   return {
-    course_title: course.title || "",
-    venue: course.venue_name || "the host gym",
-    address: addressLine(course),
+    course_title: lang === "es"
+      ? String(course.title || "").replace(/\bLevel\b/g, "Nivel")
+      : (course.title || ""),
+    venue: course.venue_name || (lang === "es" ? "el gimnasio anfitrión" : "the host gym"),
+    address: addressLine(course, lang),
     day1_date: dayName(start),
     day2_date: end ? dayName(end) : "",
     arrive_time: hhmm(arrive),
@@ -5848,17 +5858,31 @@ function precourseFields(course, coachName) {
 
 // The address is typed from Google Maps and often already contains the
 // city, so only what is missing gets added.
-function addressLine(course) {
+function addressLine(course, lang = "en") {
   const address = String(course.address || "").trim();
   const seen = address.toLowerCase();
   const parts = address ? [address] : [];
-  for (const bit of [course.city, countryName(course.country)]) {
+  for (const bit of [course.city, countryIn(course.country, lang)]) {
     const value = String(bit || "").trim();
     if (!value) continue;
     if (seen.includes(value.toLowerCase())) continue;
     parts.push(value);
   }
   return parts.join(", ");
+}
+
+// The country in the email's language ("Spain" / "España").
+function countryIn(value, lang) {
+  if (lang === "en") return countryName(value);
+  const raw = String(value == null ? "" : value).trim().toUpperCase();
+  const iso = raw === "UK" ? "GB" : raw;
+  try {
+    if (/^[A-Z]{2}$/.test(iso)) {
+      const name = new Intl.DisplayNames([lang], { type: "region" }).of(iso);
+      if (name && name !== iso) return name;
+    }
+  } catch (e) {}
+  return countryName(value);
 }
 
 function fillTemplate(body, fields, personalNote) {
@@ -5883,12 +5907,16 @@ async function openPrecourse(course) {
   if (error) { window.alert("Could not load the course: " + error.message); return; }
   pcCourse = full;
 
-  const { data: tpl, error: tErr } = await db.from("email_templates")
-    .select("subject, body")
+  // the course's own language first, English if there is no template in it
+  const wanted = PRECOURSE_LOCALES[full.language] ? full.language : "en";
+  const { data: tpls, error: tErr } = await db.from("email_templates")
+    .select("subject, body, language")
     .eq("kind", "precourse")
     .eq("type", full.type)
-    .eq("language", "en")
-    .maybeSingle();
+    .in("language", [...new Set([wanted, "en"])]);
+  const tpl = (tpls || []).find((t) => t.language === wanted) ||
+              (tpls || []).find((t) => t.language === "en") || null;
+  pcLang = tpl ? tpl.language : "en";
 
   if (tErr || !tpl) {
     window.alert(
@@ -5920,7 +5948,7 @@ async function openPrecourse(course) {
       ", local to " + (full.city || "the course") + ".";
   }
 
-  const fields = precourseFields(full, me && me.full_name);
+  const fields = precourseFields(full, me && me.full_name, pcLang);
   $("pc-h").textContent = "Pre-course email — " + full.title;
   $("pc-sub").textContent = precourseRow && precourseRow.status === "sent"
     ? `Already sent ${fmtWhen(precourseRow.sent_at)}. Sending again writes a second email to everyone.`
@@ -5937,7 +5965,7 @@ async function openPrecourse(course) {
 function wirePrecourse() {
   const rebuild = () => {
     if (!pcTemplate || !pcCourse) return;
-    const fields = precourseFields(pcCourse, me && me.full_name);
+    const fields = precourseFields(pcCourse, me && me.full_name, pcLang);
     $("pc-body").value = fillTemplate(pcTemplate.body, fields, $("pc-note").value);
   };
 
