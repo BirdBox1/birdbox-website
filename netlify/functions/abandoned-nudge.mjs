@@ -16,6 +16,7 @@
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
+import { localise, siteLang } from "../lib/email-lang.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -44,7 +45,7 @@ const __watched = async () => {
 
   const { data: waiting, error } = await supabase
     .from("abandoned_checkouts")
-    .select("id, email, first_name, course_id, abandoned_at, " +
+    .select("id, email, first_name, course_id, abandoned_at, site_language, " +
             "courses ( title, slug, city, country, starts_at, timezone, status )")
     .is("recovered_at", null)
     .is("nudged_at", null)
@@ -125,19 +126,39 @@ async function offerHelp(row, course) {
     return false;
   }
 
+  // In the language of the website they were booking on (14 Dec 2026).
+  // If any line has no translation yet, the whole email goes in English
+  // and the office is told which lines to add.
+  const L = siteLang(row.site_language);
+  if (L !== "en") {
+    const built = build(row, course, L);
+    const out = localise(built.email, L, built.keep);
+    if (!out.missing.length) return await deliver(key, row, out);
+    await officeNote(key, `Spanish reminder sent in English: ${course.title}`,
+      `The "did you still want a place" email to ${row.email} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n"));
+  }
+  return await deliver(key, row, build(row, course, "en").email);
+}
+
+// The email, with the dates, the country and "Level" in `lang`; the
+// sentences themselves are written once, in English, and translated by
+// localise().
+function build(row, course, lang) {
   const first = (row.first_name || "").trim().split(" ")[0] || "there";
   const link = `${SITE_URL}/c/${course.slug}/`;
-  const where = [course.city, course.country].filter(Boolean).join(", ");
+  const where = [course.city, countryIn(course.country, lang)].filter(Boolean).join(", ");
 
   const when = course.starts_at
-    ? new Date(course.starts_at).toLocaleDateString("en-GB", {
+    ? new Date(course.starts_at).toLocaleDateString(lang === "en" ? "en-GB" : lang, {
         day: "numeric", month: "long", year: "numeric",
         timeZone: safeZone(course.timezone),
       })
     : null;
 
-  const title = course.title + (where ? ` in ${where}` : "") +
-                (when ? ` on ${when}` : "");
+  const name = lang === "es" ? String(course.title || "").replace(/\bLevel\b/g, "Nivel") : course.title;
+  const IN = { en: " in ", es: " en " }[lang] || " in ";
+  const ON = { en: " on ", es: " el " }[lang] || " on ";
+  const title = name + (where ? IN + where : "") + (when ? ON + when : "");
 
   // Written the way it would be written by hand, because that is why
   // it works. No subject line about completing a purchase, nothing
@@ -173,6 +194,13 @@ ${OFFICE}`;
 <a href="mailto:${OFFICE}" style="color:#888;">${OFFICE}</a></p>
 </div>`;
 
+  return {
+    email: { subject: `Did you still want a place on ${name}?`, text, html },
+    keep: [title, name, course.title, first],
+  };
+}
+
+async function deliver(key, row, { subject, text, html }) {
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -181,7 +209,7 @@ ${OFFICE}`;
         from: `Nathan at BirdBox Coaching <${process.env.CONFIRM_FROM || OFFICE}>`,
         to: [row.email],
         reply_to: OFFICE,
-        subject: `Did you still want a place on ${course.title}?`,
+        subject,
         text,
         html,
       }),
@@ -196,6 +224,27 @@ ${OFFICE}`;
     console.error("Could not write to", row.email, err.message);
     return false;
   }
+}
+
+// "ES" -> "Spain" / "España"; anything that is not a country code as it is
+function countryIn(value, lang) {
+  const raw = String(value == null ? "" : value).trim();
+  const iso = raw.toUpperCase() === "UK" ? "GB" : raw.toUpperCase();
+  if (!/^[A-Z]{2}$/.test(iso)) return raw;
+  try {
+    const n = new Intl.DisplayNames([lang], { type: "region" }).of(iso);
+    return n && n !== iso ? n : raw;
+  } catch (e) { return raw; }
+}
+
+async function officeNote(key, subject, text) {
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: `BirdBox Coaching <${process.env.ALERT_FROM || "alerts@send.birdboxcoaching.com"}>`, to: [OFFICE], subject: "[BirdBox] " + subject, text }),
+    });
+  } catch (err) { console.error("Could not tell the office:", err.message); }
 }
 
 function safeZone(tz) {

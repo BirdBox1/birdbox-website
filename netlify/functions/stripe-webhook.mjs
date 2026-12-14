@@ -1815,6 +1815,8 @@ async function recordAbandoned(session, reason, fallbackEmail) {
     email,
     first_name: firstName,
     last_name: lastName,
+    // the language of the website they were booking on, for the reminder
+    site_language: ["es"].includes(meta.site_language) ? meta.site_language : null,
     abandoned_at: new Date().toISOString(),
   }, { onConflict: "stripe_session_id" });
 
