@@ -1,3 +1,4 @@
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 // netlify/lib/gift-cards.mjs
 //
 // Gift cards: a sum of money, bought on /gift/, spent on any seminar
@@ -249,7 +250,7 @@ export async function onGiftSaleCompleted(session) {
     send_on: m.send_on || null,
     stripe_session_id: session.id,
     stripe_customer_id: session.customer || null,
-    site_language: ["es"].includes(m.site_language) ? m.site_language : null,
+    site_language: LANGUAGES.includes(m.site_language) ? m.site_language : null,
   };
 
   let card = null;

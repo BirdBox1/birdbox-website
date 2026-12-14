@@ -169,7 +169,7 @@
     // in full shows the old price struck through
     if (o.sale) {
       var endTxt = "";
-      try { endTxt = new Date(o.sale.ends).toLocaleDateString(state.language === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
+      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
       box.appendChild(el("div", "ob-sale", (w.sale || WORDS.en.sale)(o.sale.percent, endTxt)));
     }
     var currencies = Object.keys(o.prices);

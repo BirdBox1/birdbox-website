@@ -64,6 +64,7 @@
 //          plain subscription, no trial). Access on the first payment.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { localise } from "../lib/email-lang.mjs";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
@@ -77,15 +78,18 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 // with our two lines of text in English.
 const STRIPE_LOCALES = ["es", "fr", "it", "de", "pt"];
 function stripeWords(language) {
-  const es = language === "es";
+  const es = language === "es", fr = language === "fr";
   return {
     locale: STRIPE_LOCALES.includes(language) ? language : "auto",
     description: es
       ? "Curso online. Acceso inmediato: te enviamos tus datos de acceso por email en cuanto pagas."
+      : fr ? "Cours en ligne. Accès immédiat : vos identifiants vous sont envoyés par e-mail dès le paiement."
       : "Online course. Instant access — your login details are emailed as soon as you have paid.",
     terms: es
       ? "Acepto las condiciones de venta de BirdBox Coaching. Pido que el acceso empiece de inmediato " +
         "y entiendo que pierdo mi derecho de desistimiento y que el curso no es reembolsable una vez dado el acceso."
+      : fr ? "J’accepte les conditions de vente de BirdBox Coaching. Je demande que l’accès commence immédiatement " +
+        "et je comprends que je perds mon droit de rétractation et que le cours n’est pas remboursable une fois l’accès donné."
       : "I agree to the BirdBox Coaching terms of sale. I ask for access to start straight away, " +
         "and understand that I lose my right to cancel and the course is non-refundable once access has been given.",
   };
@@ -1088,7 +1092,7 @@ async function alert(subject, body) {
 // Bought on the Spanish site (/es/...): back to the Spanish pages after
 // paying (Nathan, 14 Dec 2026). Anything else returns to English as before.
 function siteLangPath(body) {
-  return ["es"].includes(body && body.lang) ? "/" + body.lang : "";
+  return LANGUAGES.includes(body && body.lang) ? "/" + body.lang : "";
 }
 
 function json(body, status = 200, extra = {}) {

@@ -19,6 +19,7 @@
 // brand's list is told thanks and nothing changes.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -53,7 +54,7 @@ const __watched = async (req, context) => {
     source: `newsletter ${page}`.trim(),
     // the language of the page they signed up on (the Spanish site sends
     // "es", 14 Dec 2026); Brevo uses it to pick which emails they get
-    lang: ["es"].includes(body.lang) ? body.lang : "en",
+    lang: LANGUAGES.includes(body.lang) ? body.lang : "en",
   });
   if (error && error.code !== "23505") {
     console.error("newsletter-signup save:", error.message);

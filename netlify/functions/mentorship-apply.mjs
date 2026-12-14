@@ -15,6 +15,7 @@
 // customer so every invoice shows it.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { db, json } from "../lib/directory.mjs";
 import { stripe, KIND, taxIdFor, viesCheck } from "../lib/mentorship-apply.mjs";
 import { MENTOR_TEAM } from "../../portal/mentor/mentor-team.js";
@@ -82,7 +83,7 @@ const __watched = async (req) => {
       email, first_name: first, last_name: last, phone: clean(b.phone, 40) || null, country, tz: clean(b.tz, 60) || null,
       answers, preferred_mentor: pref, business_name: business, vat_number: vat ? vat.value : null,
       vat_checked: vatChecked, reverse_charge: reverse, stripe_customer_id: customerId, status: "pending_card", updated_at: new Date().toISOString(),
-      site_language: ["es"].includes(b.lang) ? b.lang : null,
+      site_language: LANGUAGES.includes(b.lang) ? b.lang : null,
     };
     let id = prev?.id;
     if (id) { const r = await db.from("mentor_applications").update(row).eq("id", id); if (r.error) throw r.error; }
@@ -90,7 +91,7 @@ const __watched = async (req) => {
 
     // Stripe's own page to save the card. Nothing is charged.
     const origin = new URL(req.url).origin;
-    const meta = { kind: KIND, application_id: id, email, ...(["es"].includes(b.lang) ? { site_language: b.lang } : {}) };
+    const meta = { kind: KIND, application_id: id, email, ...(LANGUAGES.includes(b.lang) ? { site_language: b.lang } : {}) };
     const session = await stripe.checkout.sessions.create({
       mode: "setup",
       customer: customerId,
@@ -99,8 +100,8 @@ const __watched = async (req) => {
       metadata: meta,
       setup_intent_data: { metadata: meta, description: "BirdBox Mentorship: card saved to hold your place (nothing charged)" },
       custom_text: { submit: { message: "Nothing is charged now. The €150 discovery call fee is only taken once your call is booked and confirmed." } },
-      success_url: `${origin}${["es"].includes(b.lang) ? "/" + b.lang : ""}/mentorship/welcome/?a=${id}`,
-      cancel_url: `${origin}${["es"].includes(b.lang) ? "/" + b.lang : ""}/mentorship/apply/?cancelled=1`,
+      success_url: `${origin}${LANGUAGES.includes(b.lang) ? "/" + b.lang : ""}/mentorship/welcome/?a=${id}`,
+      cancel_url: `${origin}${LANGUAGES.includes(b.lang) ? "/" + b.lang : ""}/mentorship/apply/?cancelled=1`,
     });
     return json({ url: session.url });
   } catch (err) {

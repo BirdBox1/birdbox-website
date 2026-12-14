@@ -68,12 +68,12 @@ export function siteLang(v) {
   return LANGUAGES.includes(s) ? s : "en";
 }
 
-// https://birdboxcoaching.com/learn/ -> https://birdboxcoaching.com/es/learn/
+// https://birdboxcoaching.com/learn/ -> https://birdboxcoaching.com/es/learn/ (or /fr/...)
 function localUrl(href, lang) {
   const m = String(href || "").match(/^(https?:\/\/(?:www\.)?birdboxcoaching\.com)(\/[^?#]*)?([?#].*)?$/i);
   if (!m) return href;
   const path = m[2] || "/";
-  if (/^\/(es)(\/|$)/.test(path) || /^\/(shop|portal|learn\/portfolio|learn\/rate|manuals|\.netlify)(\/|$)/.test(path)) return href;
+  if (new RegExp("^/(" + LANGUAGES.join("|") + ")(/|$)").test(path) || /^\/(shop|portal|learn\/portfolio|learn\/rate|manuals|\.netlify)(\/|$)/.test(path)) return href;
   if (/\.(pdf|png|jpe?g|gif|webp|svg|ics|mp4)$/i.test(path)) return href;
   return m[1] + "/" + lang + path + (m[3] || "");
 }

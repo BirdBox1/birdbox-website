@@ -15,6 +15,7 @@
 // destroy.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { levelIn } from "../../i18n/core.js"; // "Level" in course names, per language
 import { createClient } from "@supabase/supabase-js";
 import { localise, siteLang } from "../lib/email-lang.mjs";
 
@@ -155,9 +156,9 @@ function build(row, course, lang) {
       })
     : null;
 
-  const name = lang === "es" ? String(course.title || "").replace(/\bLevel\b/g, "Nivel") : course.title;
-  const IN = { en: " in ", es: " en " }[lang] || " in ";
-  const ON = { en: " on ", es: " el " }[lang] || " on ";
+  const name = levelIn(course.title, lang);
+  const IN = { en: " in ", es: " en ", fr: " à " }[lang] || " in ";
+  const ON = { en: " on ", es: " el ", fr: " le " }[lang] || " on ";
   const title = name + (where ? IN + where : "") + (when ? ON + when : "");
 
   // Written the way it would be written by hand, because that is why

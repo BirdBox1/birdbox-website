@@ -90,17 +90,25 @@ const ES_LABEL = (label) => label
   .replace(/^(\w+) seminar$/, "seminario de $1")
   .replace(/^(\w+) workshop$/, "taller de $1");
 const ES_NAME = (name) => name.replace(/ Level (\d+)$/, " Nivel $1");
+// lang "fr" (15 Dec 2026): "votre cours en ligne TGC Level 1"; the French
+// team keeps "Level" in course names
+const FR_LABEL = (label) => label
+  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => "cours en ligne " + b + (d ? " Level " + d : ""))
+  .replace(/^(\w+) Level (\d+) seminar$/, "séminaire $1 Level $2")
+  .replace(/^(\w+) seminar$/, "séminaire $1")
+  .replace(/^(\w+) workshop$/, "atelier $1");
 
 export function historyLine(h, lang = "en") {
-  const es = lang === "es";
+  const es = lang === "es", fr = lang === "fr";
+  const item = (label) => es ? "tu " + ES_LABEL(label) : fr ? "votre " + FR_LABEL(label) : "your " + label;
   const parts = [];
-  for (const o of h.online.slice(0, 2)) parts.push(es ? "tu " + ES_LABEL(o) : "your " + o);
-  if (h.programming) parts.push(es ? "tu programación de BirdBox" : "your BirdBox programming");
+  for (const o of h.online.slice(0, 2)) parts.push(item(o));
+  if (h.programming) parts.push(es ? "tu programación de BirdBox" : fr ? "votre programmation BirdBox" : "your BirdBox programming");
   const s = h.seminars[0];
-  if (s) parts.push((es ? "tu " + ES_LABEL(s.label) : "your " + s.label) + (s.city || s.year ? " (" + [s.city, s.year].filter(Boolean).join(", ") + ")" : ""));
+  if (s) parts.push(item(s.label) + (s.city || s.year ? " (" + [s.city, s.year].filter(Boolean).join(", ") + ")" : ""));
   const list = parts.slice(0, 3);
   if (list.length <= 1) return list.join("");
-  return list.slice(0, -1).join(", ") + (es ? " y " : " and ") + list[list.length - 1];
+  return list.slice(0, -1).join(", ") + (es ? " y " : fr ? " et " : " and ") + list[list.length - 1];
 }
 
 // The first line under "Your BirdBox Learn account" for someone we know
@@ -121,6 +129,14 @@ export function welcomeBack(h, course, lang = "en") {
     const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
     const l = historyLine(rest, "es");
     return l ? "Nos alegra volver a verte: te conocemos por " + l + "." : "Nos alegra volver a verte.";
+  }
+  if (lang === "fr") {
+    if (same) return "Ravis de vous revoir : vous avez décidé de refaire " + name +
+      (same.city || same.year ? " (la première fois, c’était" + (same.city ? " à " + same.city : "") + (same.year ? (same.city ? ", en " : " en ") + same.year : "") + ")" : "") + ".";
+    if (h.onlineKeys.includes(key)) return "Ravis de vous revoir, et de vous voir suivre " + name + " en présentiel après le cours en ligne.";
+    const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
+    const l = historyLine(rest, "fr");
+    return l ? "Ravis de vous revoir : nous vous connaissons grâce à " + l + "." : "Ravis de vous revoir.";
   }
   if (same) {
     return "Welcome back, it is great to see you have decided to retake " + name +

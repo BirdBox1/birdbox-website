@@ -14,6 +14,7 @@
 // gets exactly the same answer as an honest one.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { createClient } from "@supabase/supabase-js";
 import { priceWithDiscount } from "./validate-discount.mjs";
 import { withLocalPrice } from "../lib/local-price.mjs";
@@ -154,7 +155,7 @@ const __watched = async (req) => {
         last_name: lastName,
         email,
         phone: phone || null,
-        site_language: ["es"].includes(body.lang) ? body.lang : null,
+        site_language: LANGUAGES.includes(body.lang) ? body.lang : null,
         waiver_signed_at: new Date().toISOString(),
         waiver_version: WAIVER_VERSION,
         payment_status: "paid_in_full",
