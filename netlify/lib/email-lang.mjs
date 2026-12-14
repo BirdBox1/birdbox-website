@@ -82,14 +82,19 @@ function localUrl(href, lang) {
 // or an address: count the everyday words of each language in it.
 const EN_WORDS = new Set("the you your we our us is are was were will would should could with for and but or if this that these have had to of on in at be been it please can not an new all any just from into here there what when which who how my i see ask did does do get got let our them they their".split(" "));
 const ES_WORDS = new Set("de la que el en y a los del se las por un para con no una su al lo como más pero sus le ya o este sí porque esta entre cuando muy sin sobre también me hasta hay donde quien desde todo nos durante todos uno les ni otros ese eso ante e esto mí antes qué unos yo otro otra él esa estos mucho nada cual poco ella estar estas algo mi mis tú te ti tu tus puedes tienes tiene es son está están ha has hemos han fue ser aquí ahora pulsa entra recibirás tendrás gracias hola".split(" "));
+const BOTH = new Set(["a", "no", "me", "e", "o", "mi", "has", "ha"]);
 function looksEnglish(text) {
   text = String(text).replace(/https?:\/\/\S+/g, " ").replace(/\S+@\S+\.\S+/g, " ");
   const words = (text.toLowerCase().match(/[a-záéíóúñü]+/g) || []);
   if (words.length < 3) return false;
-  if (/[áéíóúñ¿¡]/i.test(text)) return false;
   let en = 0, es = 0;
-  for (const w of words) { if (EN_WORDS.has(w)) en++; if (ES_WORDS.has(w)) es++; }
-  return en > 0 && en >= es;
+  // words spelt the same in both languages count for neither
+  for (const w of words) { if (EN_WORDS.has(w)) en++; if (ES_WORDS.has(w) && !BOTH.has(w)) es++; }
+  // Sentences we wrote in Spanish are recognised before this, so what is
+  // left is names, dates and addresses, or English. Two everyday English
+  // words is English, even with a Spanish date or name filled in ("…is
+  // now miércoles, 13 de enero…"); so is one with no Spanish word at all.
+  return en >= 2 || (en >= 1 && es === 0);
 }
 
 function untranslated(missing, keep = []) {

@@ -26,7 +26,7 @@ import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, sendMail, OFFICE } from "../lib/directory.mjs";
 import { stripe } from "../lib/mentorship-apply.mjs";
 import { learnStartLink } from "./learnworlds.mjs";
-import { mentorById, releaseHold, when, inviteFor, SITE, MIN_OPEN, fetchTranscript } from "../lib/mentorship-flow.mjs";
+import { mentorById, releaseHold, when, inviteFor, SITE, MIN_OPEN, fetchTranscript, sendToMentee } from "../lib/mentorship-flow.mjs";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -90,9 +90,9 @@ async function keepMoving(now) {
     if (a.reminded_at && Date.parse(a.reminded_at) > now - 3 * DAY) continue;
     const m = await mentorById(a.mentor_id);
     const link = learnStartLink(a.email, 30);
-    await sendMail({ to: a.email, subject: "Book your BirdBox Mentorship discovery call",
+    await sendToMentee(a, (L) => ({ to: a.email, subject: "Book your BirdBox Mentorship discovery call",
       text: [`Hi ${a.first_name || "there"},`, `A reminder to book your discovery call with ${m?.name || "your mentor"}. Pick a time that suits you in your BirdBox account, under Mentorship.`, `Book my discovery call: ${link}`, `Any questions, just reply to this email.`, `BirdBox Coaching`].join("\n\n"),
-      html: `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#16181b;max-width:560px"><p>Hi ${esc(a.first_name || "there")},</p><p>A reminder to book your discovery call with <b>${esc(m?.name || "your mentor")}</b>. Pick a time that suits you in your BirdBox account, under Mentorship.</p><p><a href="${esc(link)}" style="display:inline-block;background:#2f7fd0;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:7px">Book my discovery call</a></p><p>Any questions, just reply to this email.</p><p>BirdBox Coaching</p></div>` });
+      html: `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#16181b;max-width:560px"><p>Hi ${esc(a.first_name || "there")},</p><p>A reminder to book your discovery call with <b>${esc(m?.name || "your mentor")}</b>. Pick a time that suits you in your BirdBox account, under Mentorship.</p><p><a href="${esc(link)}" style="display:inline-block;background:#2f7fd0;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:7px">Book my discovery call</a></p><p>Any questions, just reply to this email.</p><p>BirdBox Coaching</p></div>` }));
     const days = Math.floor((now - Date.parse(a.mentor_replied_at)) / DAY);
     await mail(OFFICE, `Not booked after ${days} days: ${nameOf(a)}`, [
       `${nameOf(a)} (${a.email}${a.phone ? ", " + a.phone : ""}) was accepted by ${m?.name || "their mentor"} ${days} days ago and hasn't booked their discovery call. They've been sent a reminder.`]);
@@ -122,7 +122,10 @@ async function keepMoving(now) {
     const m = await mentorById(b.mentor_id);
     if (!m) continue;
     const invite = inviteFor({ booking: b, mentor: m, mentee: { name: nameOf(a), email: a.email } });
-    await mail(a.email, `Tomorrow: your discovery call with ${m.name}`, [`Hi ${a.first_name || "there"},`, `A reminder that your BirdBox Mentorship discovery call with ${m.name} is ${when(b.starts_at, a.tz)}. To join, open your BirdBox account, Mentorship tab, from 15 minutes before: ${learnStartLink(a.email, 7)}`, `Have a think beforehand about where you are as a coach now, what you'd like to be able to do in 6 months, and what gets in the way.`, `BirdBox Coaching`], { attachments: invite, onceKey: `ma-daybefore-${b.id}-mentee` });
+    await sendToMentee(a, (L) => {
+      const lines = [`Hi ${a.first_name || "there"},`, `A reminder that your BirdBox Mentorship discovery call with ${m.name} is ${when(b.starts_at, a.tz, L)}. To join, open your BirdBox account, Mentorship tab, from 15 minutes before: ${learnStartLink(a.email, 7)}`, `Have a think beforehand about where you are as a coach now, what you'd like to be able to do in 6 months, and what gets in the way.`, `BirdBox Coaching`];
+      return { to: a.email, subject: `Tomorrow: your discovery call with ${m.name}`, text: lines.join("\n\n"), html: lines.map((l) => `<p>${esc(l)}</p>`).join(""), attachments: invite, keep: [m.name] };
+    }, { onceKey: `ma-daybefore-${b.id}-mentee` });
     if (m.email) await mail(m.email, `Tomorrow: discovery call with ${nameOf(a)}`, [`Hi ${m.name.split(" ")[0]},`, `A reminder that your discovery call with ${nameOf(a)} is ${when(b.starts_at, m.tz)}. Press Start call on the call in the mentor portal and choose the call's language, so the transcript comes out right.`, `Their answers are on New mentees in the mentor portal: ${SITE}/portal/mentor/#new`, `BirdBox Coaching`], { attachments: invite, onceKey: `ma-daybefore-${b.id}-mentor` });
     n.dayBefore++;
   }

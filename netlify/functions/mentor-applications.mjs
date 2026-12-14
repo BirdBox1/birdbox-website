@@ -29,6 +29,7 @@ import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { db, json, userFrom, sendMail } from "../lib/directory.mjs";
 import { canUseMentor } from "../../portal/mentor/access.js";
 import { MENTOR_TEAM, priceOf } from "../../portal/mentor/mentor-team.js";
+import { sendToMentee } from "../lib/mentorship-flow.mjs";
 import { MIN_OPEN, openingSlots, allocatedEmail, acceptedEmail, cantTakeEmail, mentorById, releaseHold, approveRefund, TO_APPROVE, cleanReport, sendReport } from "../lib/mentorship-flow.mjs";
 
 const LIVE = ["applied", "allocated", "call_offered", "call_booked", "accepted"];
@@ -145,7 +146,7 @@ const __watched = async (req) => {
           .eq("id", app.id).eq("status", "allocated").select("id").maybeSingle();
         if (e2) throw e2;
         if (!moved) return json({ error: "This person has already been answered." }, 409);
-        const sent = await sendMail({ ...acceptedEmail(app, mentor), onceKey: `ma-accepted-${app.id}-${mentor.id}` });
+        const sent = await sendToMentee(app, () => ({ ...acceptedEmail(app, mentor), keep: [mentor.name] }), { onceKey: `ma-accepted-${app.id}-${mentor.id}` });
         return json({ ok: true, sent });
       }
       const reason = String(body.reason || "").trim().slice(0, 500);

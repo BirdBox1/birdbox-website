@@ -79,8 +79,8 @@ export function makeDict(pairs) {
         names.push(m[1]);
         if (/^(n|num|count|percent|days|months)$/i.test(m[1])) return "(\\d[\\d.,]*)";
         // {date}, {date2}…: a written-out date, which can be longer than a
-        // name ("sábado, 13 de febrero de 2027") but is still one phrase
-        if (/^date\d*$/i.test(m[1])) return "([^.!?\\n]{1,45}?)";
+        // name ("sábado, 13 de febrero de 2027", or with a time and zone) but is still one phrase
+        if (/^date\d*$/i.test(m[1])) return "([^.!?\\n]{1,80}?)";
         // {t1}, {t2}…: a clock time ("09:00", "9.30", "5pm"), never words
         if (/^t\d+$/i.test(m[1])) return "(\\d{1,2}(?:[:.h]\\d{2})?\\s*(?:[ap]\\.?m\\.?)?)";
         const edge = bits.slice(0, i).join("") === "" || bits.slice(i + 1).join("") === "";

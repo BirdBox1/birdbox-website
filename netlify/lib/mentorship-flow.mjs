@@ -15,6 +15,7 @@
 // the Stripe webhook and mentorship-followup.mjs (hourly reminders).
 
 import { db, sendMail, OFFICE } from "./directory.mjs";
+import { localise, siteLang } from "./email-lang.mjs";
 import { stripe } from "./mentorship-apply.mjs";
 import { learnStartLink } from "../functions/learnworlds.mjs";
 import { openSlots, clashes, DEFAULT_SETTINGS } from "../../portal/mentor/slots.js";
@@ -51,10 +52,30 @@ export async function openingSlots(mentorId, days = 21) {
 
 // ---------- dates ----------
 
-export function when(iso, tz) {
+// "Monday 4 January at 18:00 (Europe/Madrid)" / "lunes, 4 de enero a las 18:00 (Europe/Madrid)"
+export function when(iso, tz, lang = "en") {
   const d = new Date(iso);
-  const opt = (o) => d.toLocaleString("en-GB", { timeZone: tz || "Europe/Dublin", ...o });
-  return `${opt({ weekday: "long", day: "numeric", month: "long" })} at ${opt({ hour: "2-digit", minute: "2-digit", hour12: false })} (${(tz || "Europe/Dublin").replace(/_/g, " ")})`;
+  const opt = (o) => d.toLocaleString(lang === "en" ? "en-GB" : lang, { timeZone: tz || "Europe/Dublin", ...o });
+  const at = { es: "a las" }[lang] || "at";
+  return `${opt({ weekday: "long", day: "numeric", month: "long" })} ${at} ${opt({ hour: "2-digit", minute: "2-digit", hour12: false })} (${(tz || "Europe/Dublin").replace(/_/g, " ")})`;
+}
+
+// An email to the mentee, in the language they signed up in (14 Dec 2026).
+// build(lang) gives the email ({ to, subject, text, html, keep: names that
+// stay as they are }). If any line of it has no translation yet, the whole
+// email goes in English and the office is told which lines to add.
+export async function sendToMentee(app, build, extra = {}) {
+  const L = siteLang(app?.site_language);
+  if (L !== "en") {
+    const { keep = [], ...mail } = build(L);
+    const out = localise({ subject: mail.subject, text: mail.text, html: mail.html }, L,
+      [...keep, app.first_name, nameOf(app), app.email]);
+    if (!out.missing.length) return sendMail({ ...mail, ...extra, subject: out.subject, text: out.text, html: out.html });
+    await sendMail({ to: OFFICE, subject: `Spanish mentorship email sent in English: ${mail.subject}`,
+      text: `The email to ${app.email} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n") });
+  }
+  const { keep, ...mail } = build("en");
+  return sendMail({ ...mail, ...extra });
 }
 
 // ---------- calendar invite ----------
@@ -149,11 +170,11 @@ export function cantTakeEmail(app, mentor, reason) {
 }
 
 // 4. Booked: mentee, mentor and office.
-export function bookedEmails({ app, mentor, booking, invoiceUrl }) {
+export function bookedEmails({ app, mentor, booking, invoiceUrl, lang = "en" }) {
   const mentee = { name: nameOf(app), email: app.email };
   const invite = inviteFor({ booking, mentor, mentee });
   const link = learnStartLink(app.email, 30);
-  const theirTime = when(booking.starts_at, app.tz);
+  const theirTime = when(booking.starts_at, app.tz, lang);
   const mentorTime = when(booking.starts_at, mentor.tz);
   const toMentee = {
     to: app.email, subject: `Discovery call booked: ${theirTime}`, attachments: invite,
@@ -303,7 +324,12 @@ export async function confirmBooked(invoice) {
   }
   await db.from("mentor_bookings").update({ note: "BirdBox Mentorship discovery call (paid)" }).eq("id", bookingId);
   const mentor = await mentorById(moved.mentor_id);
-  if (mentor && booking) for (const m of bookedEmails({ app: moved, mentor, booking, invoiceUrl: invoice.hosted_invoice_url })) await sendMail({ ...m, onceKey: `ma-booked-${bookingId}-${m.to}` });
+  if (mentor && booking) {
+    const [, toMentor, toOffice] = bookedEmails({ app: moved, mentor, booking, invoiceUrl: invoice.hosted_invoice_url });
+    await sendToMentee(moved, (L) => ({ ...bookedEmails({ app: moved, mentor, booking, invoiceUrl: invoice.hosted_invoice_url, lang: L })[0], keep: [mentor.name, first(mentor.name)] }),
+      { onceKey: `ma-booked-${bookingId}-${moved.email}` });
+    for (const m of [toMentor, toOffice]) await sendMail({ ...m, onceKey: `ma-booked-${bookingId}-${m.to}` });
+  }
   return { booking, app: moved };
 }
 
@@ -379,10 +405,10 @@ export async function moveByMentee(app, startsAt) {
   const nb = upd.data, mentor = await mentorById(b.mentor_id);
   const mentee = { name: nameOf(app), email: app.email };
   const invite = inviteFor({ booking: nb, mentor, mentee });
-  const was = (tz) => when(b.starts_at, tz), now = (tz) => when(nb.starts_at, tz);
-  await sendMail({ to: app.email, subject: `Discovery call moved: ${now(app.tz)}`, attachments: invite, ...plain([`Hi ${first(app.first_name)},`,
-    `Your discovery call with ${mentor.name} is now ${now(app.tz)} (it was ${was(app.tz)}). The calendar invite is updated.`,
-    `This was your one free move. To change it again, reply to this email.`, `BirdBox Coaching`]) });
+  const was = (tz, L) => when(b.starts_at, tz, L), now = (tz, L) => when(nb.starts_at, tz, L);
+  await sendToMentee(app, (L) => ({ to: app.email, subject: `Discovery call moved: ${now(app.tz, L)}`, attachments: invite, ...plain([`Hi ${first(app.first_name)},`,
+    `Your discovery call with ${mentor.name} is now ${now(app.tz, L)} (it was ${was(app.tz, L)}). The calendar invite is updated.`,
+    `This was your one free move. To change it again, reply to this email.`, `BirdBox Coaching`]) }));
   if (mentor.email) await sendMail({ to: mentor.email, subject: `Moved: discovery call with ${nameOf(app)}`, attachments: invite, ...plain([`Hi ${first(mentor.name)},`,
     `${nameOf(app)} has moved their discovery call to ${now(mentor.tz)} (it was ${was(mentor.tz)}). Your calendar invite is updated.`, `BirdBox Coaching`]) });
   await sendMail({ to: OFFICE, subject: `Discovery call moved: ${nameOf(app)} with ${mentor.name}`, ...plain([`${nameOf(app)} moved their call with ${mentor.name} to ${now("Europe/Dublin")} (was ${was("Europe/Dublin")}). That was their one free move.`]) });
@@ -401,10 +427,10 @@ export async function cancelByMentee(app) {
   await db.from("mentor_applications").update({ status: "withdrawn", updated_at: new Date().toISOString() }).eq("id", app.id);
   const mentor = await mentorById(b.mentor_id), mentee = { name: nameOf(app), email: app.email };
   const cancelInvite = inviteFor({ booking: b, mentor, mentee, cancel: true });
-  await sendMail({ to: app.email, subject: "Your discovery call is cancelled", attachments: cancelInvite, ...plain([`Hi ${first(app.first_name)},`,
-    `Your discovery call with ${mentor.name} on ${when(b.starts_at, app.tz)} is cancelled.`,
+  await sendToMentee(app, (L) => ({ to: app.email, subject: "Your discovery call is cancelled", attachments: cancelInvite, ...plain([`Hi ${first(app.first_name)},`,
+    `Your discovery call with ${mentor.name} on ${when(b.starts_at, app.tz, L)} is cancelled.`,
     refund ? `As you cancelled more than ${REFUND_HOURS} hours before, we'll refund ${eur(refund)} (the €150 less a €5 card-fee charge) to your card. You'll get an email when it's on its way; it can take 5 to 10 days to show.` : `As it was cancelled within ${REFUND_HOURS} hours of the call, the €150 isn't refundable.`,
-    `If you'd like to join BirdBox Mentorship later, just reply to this email.`, `BirdBox Coaching`]) });
+    `If you'd like to join BirdBox Mentorship later, just reply to this email.`, `BirdBox Coaching`]) }));
   if (mentor.email) await sendMail({ to: mentor.email, subject: `Cancelled: discovery call with ${nameOf(app)}`, attachments: cancelInvite, ...plain([`Hi ${first(mentor.name)},`, `${nameOf(app)} has cancelled their discovery call on ${when(b.starts_at, mentor.tz)}. It's off your calendar.`, `BirdBox Coaching`]) });
   await sendMail({ to: OFFICE, subject: refund ? `Refund ${eur(refund)} to approve: ${nameOf(app)} cancelled` : `Cancelled, no refund: ${nameOf(app)}`, ...plain([
     `${nameOf(app)} (${app.email}) cancelled their discovery call with ${mentor.name} on ${when(b.starts_at, "Europe/Dublin")}.`,
@@ -420,9 +446,9 @@ export async function onStaffCancelled(bookingId, by) {
   await db.from("mentor_bookings").update({ cancel_reason: `Cancelled by BirdBox${by ? " (" + by + ")" : ""} · refund ${eur(CALL_FEE_CENTS)} ${TO_APPROVE}${b.cancel_reason ? " · " + b.cancel_reason : ""}` }).eq("id", b.id);
   await db.from("mentor_applications").update({ status: "call_offered", booking_id: null, reminded_at: null, mentor_replied_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", app.id);
   const mentor = await mentorById(b.mentor_id), link = learnStartLink(app.email, 30);
-  await sendMail({ to: app.email, subject: "We need to rearrange your discovery call", attachments: inviteFor({ booking: b, mentor, mentee: { name: nameOf(app), email: app.email }, cancel: true }),
-    text: [`Hi ${first(app.first_name)},`, `We're sorry: ${mentor.name} can't make your discovery call on ${when(b.starts_at, app.tz)}, so it's cancelled.`, `Your €150 will be refunded in full. Please pick a new time in your BirdBox account, under Mentorship: ${link}`, `BirdBox Coaching`].join("\n\n"),
-    html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>We're sorry: ${esc(mentor.name)} can't make your discovery call on ${esc(when(b.starts_at, app.tz))}, so it's cancelled.</p><p>Your €150 will be refunded in full. Please pick a new time in your BirdBox account.</p>${button(link, "Pick a new time")}<p>BirdBox Coaching</p>`) });
+  await sendToMentee(app, (L) => ({ to: app.email, subject: "We need to rearrange your discovery call", attachments: inviteFor({ booking: b, mentor, mentee: { name: nameOf(app), email: app.email }, cancel: true }),
+    text: [`Hi ${first(app.first_name)},`, `We're sorry: ${mentor.name} can't make your discovery call on ${when(b.starts_at, app.tz, L)}, so it's cancelled.`, `Your €150 will be refunded in full. Please pick a new time in your BirdBox account, under Mentorship: ${link}`, `BirdBox Coaching`].join("\n\n"),
+    html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>We're sorry: ${esc(mentor.name)} can't make your discovery call on ${esc(when(b.starts_at, app.tz, L))}, so it's cancelled.</p><p>Your €150 will be refunded in full. Please pick a new time in your BirdBox account.</p>${button(link, "Pick a new time")}<p>BirdBox Coaching</p>`) }));
   await sendMail({ to: OFFICE, subject: `Refund ${eur(CALL_FEE_CENTS)} to approve: we cancelled ${nameOf(app)}'s call`, ...plain([`${mentor.name}'s discovery call with ${nameOf(app)} on ${when(b.starts_at, "Europe/Dublin")} was cancelled by us${by ? " (" + by + ")" : ""}. They've been asked to book a new time.`, `${eur(CALL_FEE_CENTS)} is due back. Approve it on New mentees: ${SITE}/portal/mentor/#a-allocate`]) });
 }
 
@@ -433,9 +459,9 @@ export async function onStaffMoved(bookingId, oldStartsAt) {
   if (!b || !app || app.booking_id !== b.id) return;
   await db.from("mentor_bookings").update({ room_url: null, host_url: null, meeting_id: null, call_language: null, room_opened_at: null }).eq("id", b.id);
   const mentor = await mentorById(b.mentor_id), invite = inviteFor({ booking: b, mentor, mentee: { name: nameOf(app), email: app.email } });
-  await sendMail({ to: app.email, subject: `Your discovery call has moved: ${when(b.starts_at, app.tz)}`, attachments: invite, ...plain([`Hi ${first(app.first_name)},`,
-    `${mentor.name} has had to move your discovery call. It's now ${when(b.starts_at, app.tz)} (it was ${when(oldStartsAt, app.tz)}). The calendar invite is updated.`,
-    `If the new time doesn't suit you, just reply to this email.`, `BirdBox Coaching`]) });
+  await sendToMentee(app, (L) => ({ to: app.email, subject: `Your discovery call has moved: ${when(b.starts_at, app.tz, L)}`, attachments: invite, ...plain([`Hi ${first(app.first_name)},`,
+    `${mentor.name} has had to move your discovery call. It's now ${when(b.starts_at, app.tz, L)} (it was ${when(oldStartsAt, app.tz, L)}). The calendar invite is updated.`,
+    `If the new time doesn't suit you, just reply to this email.`, `BirdBox Coaching`]) }));
 }
 
 // The office approves a refund: €145 (mentee cancelled in time) or €150 (we cancelled).
@@ -452,7 +478,7 @@ export async function approveRefund(bookingId, byName) {
   const refund = await stripe.refunds.create({ payment_intent: pi, amount, metadata: { kind: CALL_KIND, booking_id: b.id, approved_by: byName || "" } }, { idempotencyKey: `ma-refund-${b.id}` });
   await db.from("mentor_bookings").update({ cancel_reason: b.cancel_reason.replace(TO_APPROVE, `refunded ${new Date().toISOString().slice(0, 10)}${byName ? " by " + byName : ""}`) }).eq("id", b.id);
   const app = await appForBooking(b);
-  if (app) await sendMail({ to: app.email, subject: `Refund on its way: ${eur(amount)}`, ...plain([`Hi ${first(app.first_name)},`, `We've refunded ${eur(amount)} for your BirdBox Mentorship discovery call to the card you paid with. It can take 5 to 10 days to show.`, `BirdBox Coaching`]) });
+  if (app) await sendToMentee(app, (L) => ({ to: app.email, subject: `Refund on its way: ${eur(amount)}`, ...plain([`Hi ${first(app.first_name)},`, `We've refunded ${eur(amount)} for your BirdBox Mentorship discovery call to the card you paid with. It can take 5 to 10 days to show.`, `BirdBox Coaching`]) }));
   return { ok: true, amount, refund: refund.id };
 }
 
@@ -502,8 +528,8 @@ export async function sendReport(app, body, outcome, byStaff) {
   const lines = [`Hi ${first(app.first_name)},`, `Thank you for your discovery call. ${mentor.name} has written your Discovery Report, and it's in your mentorship portfolio in your BirdBox account.`,
     offer ? `${first(mentor.name)} would love to work with you. You can confirm your mentorship there too: it starts on Monday 4 January 2027.` : `${first(mentor.name)} has explained in the report what we think is the right next step for you.`,
     `Open my BirdBox account: ${link}`, `BirdBox Coaching`];
-  await sendMail({ to: app.email, subject: "Your Discovery Report is ready", text: lines.join("\n\n"),
-    html: shell(`${lines.slice(0, 3).map((l) => `<p>${esc(l)}</p>`).join("")}${button(link, offer ? "Read my report and confirm" : "Read my report")}<p>BirdBox Coaching</p>`), onceKey: `ma-report-${app.id}` });
+  await sendToMentee(app, (L) => ({ to: app.email, subject: "Your Discovery Report is ready", text: lines.join("\n\n"),
+    html: shell(`${lines.slice(0, 3).map((l) => `<p>${esc(l)}</p>`).join("")}${button(link, offer ? "Read my report and confirm" : "Read my report")}<p>BirdBox Coaching</p>`), onceKey: `ma-report-${app.id}` }));
   await sendMail({ to: OFFICE, subject: `Discovery Report sent: ${nameOf(app)} (${offer ? "offered mentorship" : "not a fit"})`, ...plain([
     `${mentor.name} sent ${nameOf(app)}'s Discovery Report${byStaff.id !== app.mentor_id ? ` (sent by ${byStaff.full_name})` : ""}.`,
     offer ? "They've been offered mentorship and can confirm in Learn." : "Marked not a fit: no offer was made.", "", reportText(r)]) });
@@ -563,9 +589,9 @@ export async function onSubscriptionConfirmed(session) {
     .eq("id", id).is("stripe_subscription_id", null).select("*").maybeSingle();
   if (!app) return;
   const mentor = await mentorById(app.mentor_id);
-  await sendMail({ to: app.email, subject: "You're enrolled: BirdBox Mentorship starts 4 January", ...plain([`Hi ${first(app.first_name)},`,
+  await sendToMentee(app, (L) => ({ to: app.email, subject: "You're enrolled: BirdBox Mentorship starts 4 January", ...plain([`Hi ${first(app.first_name)},`,
     `You're enrolled in BirdBox Mentorship with ${mentor.name}, starting Monday 4 January 2027. Your first payment is taken then, and every 4 weeks after. You can manage or cancel your mentorship in your BirdBox account, under Mentorship.`,
-    `${first(mentor.name)} will be in touch about your first weekly call.`, `BirdBox Coaching`]), onceKey: `ma-enrolled-${app.id}` });
+    `${first(mentor.name)} will be in touch about your first weekly call.`, `BirdBox Coaching`]), onceKey: `ma-enrolled-${app.id}` }));
   if (mentor.email) await sendMail({ to: mentor.email, subject: `Enrolled: ${nameOf(app)}`, ...plain([`Hi ${first(mentor.name)},`, `${nameOf(app)} has confirmed their mentorship with you, starting Monday 4 January 2027.`, `BirdBox Coaching`]) });
   await sendMail({ to: OFFICE, subject: `Enrolled: ${nameOf(app)} with ${mentor.name}`, ...plain([`${nameOf(app)} (${app.email}) confirmed their BirdBox Mentorship subscription with ${mentor.name}. Stripe subscription ${sub}.`]) });
 }
@@ -605,10 +631,10 @@ export async function onSubscriptionPaymentFailed(invoice) {
     onceKey: `ma-subfail-${invoice.id}-${invoice.attempt_count || 1}` });
   if (app) {
     const link = learnStartLink(app.email, 14);
-    await sendMail({ to: app.email, subject: "We couldn't take your mentorship payment",
-      text: [`Hi ${first(app.first_name)},`, `Your BirdBox Mentorship payment of ${amount} didn't go through.${next ? ` We'll try again on ${next.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.` : ""}`, `You can update your card in your BirdBox account, under Mentorship → Manage payments: ${link}`, `If anything's changed, just reply to this email.`, `BirdBox Coaching`].join("\n\n"),
-      html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>Your BirdBox Mentorship payment of ${esc(amount)} didn't go through.${next ? ` We'll try again on ${esc(next.toLocaleDateString("en-GB", { day: "numeric", month: "long" }))}.` : ""}</p><p>You can update your card in your BirdBox account, under Mentorship → Manage payments.</p>${button(link, "Update my card")}<p>If anything's changed, just reply to this email.</p><p>BirdBox Coaching</p>`),
-      onceKey: `ma-subfail-mentee-${invoice.id}-${invoice.attempt_count || 1}` });
+    await sendToMentee(app, (L) => ({ to: app.email, subject: "We couldn't take your mentorship payment",
+      text: [`Hi ${first(app.first_name)},`, `Your BirdBox Mentorship payment of ${amount} didn't go through.${next ? ` We'll try again on ${next.toLocaleDateString(L === "en" ? "en-GB" : L, { day: "numeric", month: "long" })}.` : ""}`, `You can update your card in your BirdBox account, under Mentorship → Manage payments: ${link}`, `If anything's changed, just reply to this email.`, `BirdBox Coaching`].join("\n\n"),
+      html: shell(`<p>Hi ${esc(first(app.first_name))},</p><p>Your BirdBox Mentorship payment of ${esc(amount)} didn't go through.${next ? ` We'll try again on ${esc(next.toLocaleDateString(L === "en" ? "en-GB" : L, { day: "numeric", month: "long" }))}.` : ""}</p><p>You can update your card in your BirdBox account, under Mentorship → Manage payments.</p>${button(link, "Update my card")}<p>If anything's changed, just reply to this email.</p><p>BirdBox Coaching</p>`),
+      onceKey: `ma-subfail-mentee-${invoice.id}-${invoice.attempt_count || 1}` }));
     if (lastTry && mentor?.email) await sendMail({ to: mentor.email, subject: `Payment problem: ${nameOf(app)}`, ...plain([`Hi ${first(mentor.name)},`, `${nameOf(app)}'s mentorship payment has failed and Stripe won't retry it again. The office is following up; you don't need to do anything, but you may want to hold off booking their next call until it's sorted.`, `BirdBox Coaching`]) });
   }
 }
