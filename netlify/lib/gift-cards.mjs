@@ -27,9 +27,8 @@ import { db, sendMail, esc, SITE_URL, OFFICE } from "./directory.mjs";
 import { localise, siteLang } from "./email-lang.mjs";
 
 // A gift card bought on the Spanish site (14 Dec 2026): the buyer's,
-// recipient's and bonus emails sent with the sale are in Spanish. card.lang
-// is set at the sale only; emails sent later (a chosen send date, expiry
-// reminders) are in English for now.
+// recipient's and bonus emails are in Spanish, and so are the ones sent
+// later (a chosen send date, expiry reminders): gift_cards.site_language.
 async function sendIn(lang, msg) {
   const out = localise({ subject: msg.subject, text: msg.text, html: msg.html }, lang, msg.keep || []);
   if (out.missing.length) console.error("gift card email sent in English to", msg.to, "— no Spanish yet for:", out.missing);
@@ -250,6 +249,7 @@ export async function onGiftSaleCompleted(session) {
     send_on: m.send_on || null,
     stripe_session_id: session.id,
     stripe_customer_id: session.customer || null,
+    site_language: ["es"].includes(m.site_language) ? m.site_language : null,
   };
 
   let card = null;
@@ -262,7 +262,7 @@ export async function onGiftSaleCompleted(session) {
     row.token = newToken();
   }
   if (!card) throw new Error("Could not issue a unique gift card code");
-  card.lang = siteLang(m.site_language);
+  card.lang = siteLang(card.site_language || m.site_language);
 
   await sendBuyerEmail(card);
 
@@ -317,7 +317,7 @@ async function issueBonus(card, at) {
 }
 
 export async function sendBonusEmail(bonus, card) {
-  const L = siteLang(card.lang);
+  const L = siteLang(card.lang || card.site_language);
   const first = (bonus.buyer_name || "").split(" ")[0] || "there";
   const when = `${niceDate(bonus.valid_from, L)} to ${niceDate(bonus.expires_at, L)}`;
   const html = emailShell(`
@@ -353,7 +353,7 @@ ${inner}
 // px, narrow enough for a phone) and centred, so it looks like a card rather than a banner. Tables
 // with fixed sizes, because email clients ignore most CSS layout.
 function cardBlock(card) {
-  const L = siteLang(card.lang);
+  const L = siteLang(card.lang || card.site_language);
   const W = 300, H = 189, BAR = 13;
   const isBonus = card.kind === "bonus";
   const bar = (c, h) => `<tr><td style="background:${c};height:${h}px;font-size:0;line-height:0">&nbsp;</td></tr>`;
@@ -390,7 +390,7 @@ const button = (href, label) =>
   `<a href="${href}" style="display:inline-block;background:#16181b;color:#fff;text-decoration:none;font-weight:700;padding:13px 20px;border-radius:6px">${label}</a>`;
 
 export async function sendBuyerEmail(card) {
-  const L = siteLang(card.lang);
+  const L = siteLang(card.lang || card.site_language);
   const to = card.recipient_email;
   const later = to && card.send_on && card.send_on > new Date().toISOString().slice(0, 10);
   const whatHappens = !to
@@ -418,7 +418,7 @@ ${cardBlock(card)}
 }
 
 export async function sendRecipientEmail(card) {
-  const L = siteLang(card.lang);
+  const L = siteLang(card.lang || card.site_language);
   if (!card.recipient_email) return false;
   const from = card.buyer_name || "Someone";
   const html = emailShell(`
@@ -456,11 +456,12 @@ ${cardBlock(card)}
 // To whoever has the card: the recipient if we emailed it to someone,
 // otherwise the buyer. Shows what is left, not what it started at.
 export async function sendExpiryReminder(card) {
+  const L = siteLang(card.site_language);
   const to = card.recipient_email || card.buyer_email;
   if (!to) return false;
   const first = card.recipient_email ? (card.recipient_name || "there") : ((card.buyer_name || "").split(" ")[0] || "there");
-  const left = money(card.balance_cents, card.currency);
-  const when = niceDate(card.expires_at);
+  const left = money(card.balance_cents, card.currency, L);
+  const when = niceDate(card.expires_at, L);
   const shown = { ...card, amount_cents: card.balance_cents };
 
   const html = emailShell(`
@@ -478,6 +479,6 @@ ${cardBlock(shown)}
     `Seminars: ${SITE_URL}/seminars/`, `All courses: ${SITE_URL}/`,
   ].join("\n");
 
-  return sendMail({ to, subject: `Your BirdBox gift card has ${left} left, and expires on ${when}`, html, text });
+  return sendIn(L, { keep: [first], to, subject: `Your BirdBox gift card has ${left} left, and expires on ${when}`, html, text });
 }
 

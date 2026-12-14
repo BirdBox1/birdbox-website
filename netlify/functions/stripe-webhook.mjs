@@ -297,6 +297,8 @@ async function onCheckoutCompleted(session) {
       first_name: firstName,
       last_name: lastName,
       email: meta.locked_email || details.email,
+      // booked on the Spanish site: later emails go in Spanish too
+      site_language: ["es"].includes(meta.site_language) ? meta.site_language : null,
       phone: details.phone || null,
       country: details.address?.country || null,
       waiver_signed_at: signedAt,

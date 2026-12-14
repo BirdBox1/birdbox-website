@@ -78,6 +78,8 @@ export function makeDict(pairs) {
         if (!m) return esc(part);
         names.push(m[1]);
         if (/^(n|num|count|percent|days|months)$/i.test(m[1])) return "(\\d[\\d.,]*)";
+        // {t1}, {t2}…: a clock time ("09:00", "9.30", "5pm"), never words
+        if (/^t\d+$/i.test(m[1])) return "(\\d{1,2}(?:[:.h]\\d{2})?\\s*(?:[ap]\\.?m\\.?)?)";
         const edge = bits.slice(0, i).join("") === "" || bits.slice(i + 1).join("") === "";
         const fixedLen = key.replace(/\{[a-z0-9_]+\}/gi, "").trim().length;
         // and no value ever runs on into the next sentence

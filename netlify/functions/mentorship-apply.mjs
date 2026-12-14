@@ -82,6 +82,7 @@ const __watched = async (req) => {
       email, first_name: first, last_name: last, phone: clean(b.phone, 40) || null, country, tz: clean(b.tz, 60) || null,
       answers, preferred_mentor: pref, business_name: business, vat_number: vat ? vat.value : null,
       vat_checked: vatChecked, reverse_charge: reverse, stripe_customer_id: customerId, status: "pending_card", updated_at: new Date().toISOString(),
+      site_language: ["es"].includes(b.lang) ? b.lang : null,
     };
     let id = prev?.id;
     if (id) { const r = await db.from("mentor_applications").update(row).eq("id", id); if (r.error) throw r.error; }
