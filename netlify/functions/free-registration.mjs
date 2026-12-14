@@ -231,6 +231,7 @@ const __watched = async (req) => {
       option: "full",
       balanceCents: 0,
       online: null,
+      lang: body.lang,
     });
 
     return json({ ok: true, registrationId: registration.id });

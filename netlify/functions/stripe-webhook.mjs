@@ -38,6 +38,7 @@ import { isOnlineSale, onOnlineSaleCompleted, onlinePlanMeta, onOnlinePlanFailed
 import { isGiftSale, onGiftSaleCompleted, redeemCard } from "../lib/gift-cards.mjs";
 import { bookingEarnsHoodie } from "../lib/hoodie.mjs";
 import { learnerHistory, welcomeBack } from "../lib/learner-history.mjs";
+import { localise, siteLang } from "../lib/email-lang.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -467,6 +468,7 @@ async function onCheckoutCompleted(session) {
     balanceCents,
     online,
     planMonths: Number(meta.plan_months || 0),
+    lang: meta.site_language,
   });
 
   // ---- monthly payments -----------------------------------------
@@ -1841,7 +1843,12 @@ async function confirmationNotSent(email, courseId, why) {
     `They are registered, but have not been told. Send it from the portal or by hand.`);
 }
 
-export async function sendConfirmation({ courseId, email, firstName, option, balanceCents, online, planMonths }) {
+// lang: "es" for a booking made on the Spanish site (Stripe metadata
+// site_language, 14 Dec 2026); the email is written in English as before
+// and translated just before sending (lib/email-lang.mjs).
+export async function sendConfirmation({ courseId, email, firstName, option, balanceCents, online, planMonths, lang }) {
+  const L = siteLang(lang);
+  const dateLocale = L === "en" ? "en-GB" : L;
   if (!email) { await confirmationNotSent(email, courseId, "the booking has no email address"); return "failed"; }
 
   try {
@@ -1906,7 +1913,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
       ? (endClock ? `${startClock} to ${endClock}.` : `Starts at ${startClock}.`) +
         (arriveClock ? ` Please arrive at ${arriveClock} so we can start on time.` : "")
       : "We will confirm the timings closer to the day.";
-    const dates = formatDates(course);
+    const dates = formatDates(course, dateLocale);
     const place = [course.city, course.country].filter(Boolean).join(", ");
     const fullAddress = addressLine(course);
 
@@ -1965,7 +1972,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     const courseDays = (() => {
       if (!course.starts_at) return [];
       const tz = course.timezone || "UTC";
-      const label = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: tz });
+      const label = (d) => new Date(d).toLocaleDateString(dateLocale, { weekday: "long", day: "numeric", month: "long", timeZone: tz });
       const days = [];
       const end = new Date(course.ends_at || course.starts_at).getTime();
       for (let t = new Date(course.starts_at).getTime(); t <= end + 3600000 && days.length < 5; t += 86400000) {
@@ -1979,7 +1986,7 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     // already know BirdBox Learn from an online course, programming or
     // another seminar (Nathan, 20 Nov 2026).
     const history = await learnerHistory(email, { exceptCourseId: courseId }).catch(() => ({ any: false }));
-    const welcome = history.any ? welcomeBack(history, course) : "";
+    const welcome = history.any ? welcomeBack(history, course, L) : "";
     const LEARN_LINK = learnStartLink(email);
     // Nathan's wording, 20 Nov 2026
     const learnIntro = "Your learner area is on our website. Tap the button below, or click Log in at the top of our website, to go to BirdBox Learn. " +
@@ -2159,6 +2166,14 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
   </p>
 </div>`;
 
+    // In the language they booked in; the English email if any line of it
+    // has no translation yet, and the office is told which (14 Dec 2026).
+    const out = localise({ subject, text, html }, L);
+    if (out.missing.length) {
+      await alert("Spanish confirmation sent in English",
+        `The confirmation to ${email} for ${courseName} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n"));
+    }
+
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -2169,9 +2184,9 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
         from: process.env.CONFIRM_FROM || process.env.ALERT_FROM || REPLY_TO,
         to: [email],
         reply_to: REPLY_TO,
-        subject: subject,
-        text: text,
-        html: html,
+        subject: out.subject,
+        text: out.text,
+        html: out.html,
         ...(logo ? { attachments: [logo] } : {}),
       }),
     });
@@ -2212,18 +2227,18 @@ function addressLine(course) {
 }
 
 // Sunday 25 January 2026 · 25–26 July 2026 · 30 July – 1 August 2026
-function formatDates(course) {
+function formatDates(course, locale = "en-GB") {
   const zone = course.timezone || "UTC";
   const long = { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: zone };
   const start = new Date(course.starts_at);
-  const startStr = start.toLocaleDateString("en-GB", long);
+  const startStr = start.toLocaleDateString(locale, long);
   if (!course.ends_at) return startStr;
 
   const end = new Date(course.ends_at);
   const dayIn = (d) => d.toLocaleDateString("en-GB", { timeZone: zone });
   if (dayIn(start) === dayIn(end)) return startStr;
 
-  const part = (d, opts) => d.toLocaleDateString("en-GB", { ...opts, timeZone: zone });
+  const part = (d, opts) => d.toLocaleDateString(locale, { ...opts, timeZone: zone });
   const sameMonth =
     part(start, { month: "long", year: "numeric" }) ===
     part(end, { month: "long", year: "numeric" });

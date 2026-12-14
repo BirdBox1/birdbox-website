@@ -81,15 +81,26 @@ export async function learnerHistory(email, { exceptCourseId } = {}) {
 
 // "your TGC Level 1 online course, your BirdBox programming and your TCC
 // Level 1 seminar (Madrid, 2024)": at most three things, newest seminar first.
-export function historyLine(h) {
+// lang "es": the same in Spanish, for a booking made on the Spanish site
+// (14 Dec 2026), e.g. "tu curso online de TGC Nivel 1 y tu programación de
+// BirdBox".
+const ES_LABEL = (label) => label
+  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => "curso online de " + b + (d ? " Nivel " + d : ""))
+  .replace(/^(\w+) Level (\d+) seminar$/, "seminario de $1 Nivel $2")
+  .replace(/^(\w+) seminar$/, "seminario de $1")
+  .replace(/^(\w+) workshop$/, "taller de $1");
+const ES_NAME = (name) => name.replace(/ Level (\d+)$/, " Nivel $1");
+
+export function historyLine(h, lang = "en") {
+  const es = lang === "es";
   const parts = [];
-  for (const o of h.online.slice(0, 2)) parts.push("your " + o);
-  if (h.programming) parts.push("your BirdBox programming");
+  for (const o of h.online.slice(0, 2)) parts.push(es ? "tu " + ES_LABEL(o) : "your " + o);
+  if (h.programming) parts.push(es ? "tu programación de BirdBox" : "your BirdBox programming");
   const s = h.seminars[0];
-  if (s) parts.push("your " + s.label + (s.city || s.year ? " (" + [s.city, s.year].filter(Boolean).join(", ") + ")" : ""));
+  if (s) parts.push((es ? "tu " + ES_LABEL(s.label) : "your " + s.label) + (s.city || s.year ? " (" + [s.city, s.year].filter(Boolean).join(", ") + ")" : ""));
   const list = parts.slice(0, 3);
   if (list.length <= 1) return list.join("");
-  return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+  return list.slice(0, -1).join(", ") + (es ? " y " : " and ") + list[list.length - 1];
 }
 
 // The first line under "Your BirdBox Learn account" for someone we know
@@ -97,11 +108,20 @@ export function historyLine(h) {
 //   a past seminar of this course -> great to see you retaking it
 //   this course online            -> great to see you taking it live
 //   anything else                 -> we know you from ...
-export function welcomeBack(h, course) {
+export function welcomeBack(h, course, lang = "en") {
   const key = String(course.brand || "").toLowerCase() + level(course.level);
   const name = (NAME[course.brand] || "BirdBox") + level(course.level);
   // the first time they took it (seminars are newest first)
   const same = h.seminars.filter((s) => s.key === key).pop();
+  if (lang === "es") {
+    const n = ES_NAME(name);
+    if (same) return "Nos alegra mucho volver a verte: has decidido repetir " + n +
+      (same.city || same.year ? " (la primera vez fue" + (same.city ? " en " + same.city : "") + (same.year ? (same.city ? ", en " : " en ") + same.year : "") + ")" : "") + ".";
+    if (h.onlineKeys.includes(key)) return "Nos alegra mucho volver a verte y que hagas " + n + " en presencial después del curso online.";
+    const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
+    const l = historyLine(rest, "es");
+    return l ? "Nos alegra volver a verte: te conocemos por " + l + "." : "Nos alegra volver a verte.";
+  }
   if (same) {
     return "Welcome back, it is great to see you have decided to retake " + name +
       (same.city || same.year ? " (you first took it" + (same.city ? " in " + same.city : "") + (same.year ? (same.city ? ", " : " in ") + same.year : "") + ")" : "") + ".";

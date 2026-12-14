@@ -27,6 +27,17 @@ function dictFor(lang) {
   return DICTS[lang];
 }
 
+// "WHAT TO BRING" -> "QUÉ LLEVAR": the capitals version of each line
+const UPPER = new WeakMap();
+function upper(dict) {
+  if (!UPPER.has(dict)) {
+    const m = new Map();
+    for (const [k, v] of dict.exact) m.set(k.toUpperCase(), String(v).toUpperCase());
+    UPPER.set(dict, m);
+  }
+  return UPPER.get(dict);
+}
+
 // The language to write to someone in: one the site speaks, else English.
 export function siteLang(v) {
   const s = String(v || "").trim().toLowerCase();
@@ -50,6 +61,8 @@ const ENGLISH = /\b(the|you|your|we|our|is|are|will|with|for|and|this|that|have|
 function untranslated(missing) {
   return [...missing].filter((t) => {
     const plain = t.replace(/<[^>]+>/g, " ");
+    // already in Spanish (written in that language by the code itself)
+    if (/[áéíóúñ¿¡]/i.test(plain) || /\b(que|para|con|tu|una|los|las|del|por|nos|te)\b/i.test(plain)) return false;
     return (plain.match(/[A-Za-z]{2,}/g) || []).length >= 3 && ENGLISH.test(plain);
   });
 }
@@ -84,7 +97,9 @@ export function localise(email, lang) {
       if (!t || !/[A-Za-z]{2}/.test(t) || /^https?:\/\/\S+$/.test(t)) return line.replace(/https?:\/\/\S+/g, (u) => localUrl(u, lang));
       const lead = line.match(/^\s*(?:[-•*]\s+)?/)[0];
       const body = line.slice(lead.length);
-      const r = lookup(dict, body);
+      let r = lookup(dict, body);
+      // headings written in capitals in the plain-text email
+      if (r == null && body === body.toUpperCase()) r = upper(dict).get(norm(body)) ?? null;
       if (r == null) { missing.add(norm(body)); return line; }
       return lead + r.replace(/https?:\/\/\S+/g, (u) => localUrl(u, lang));
     }).join("\n");
