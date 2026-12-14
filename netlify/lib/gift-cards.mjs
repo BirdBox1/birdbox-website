@@ -377,7 +377,7 @@ function cardBlock(card) {
 </tr></table>
 <table role="presentation" cellpadding="0" cellspacing="0" width="${W}" style="width:${W}px;margin-top:16px"><tr>
 <td style="font-size:12px;color:#6b6f75;text-align:left">Code</td><td style="font-size:12px;color:#6b6f75;text-align:right">${card.valid_from ? "Use it" : "Valid until"}</td></tr><tr>
-<td style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;font-weight:700;letter-spacing:.04em;color:#16181b;text-align:left">${esc(card.code)}</td>
+<td style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;font-weight:700;letter-spacing:.04em;color:#16181b;text-align:left;white-space:nowrap;padding-right:10px">${esc(card.code)}</td>
 <td style="font-size:14px;color:#16181b;text-align:right">${esc(card.valid_from ? niceDate(card.valid_from, L) + " – " + niceDate(card.expires_at, L) : niceDate(card.expires_at, L))}</td></tr></table>
 </td></tr></table>`;
 }
