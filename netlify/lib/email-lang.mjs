@@ -59,10 +59,16 @@ function localUrl(href, lang) {
 const ENGLISH = /\b(the|you|your|we|our|is|are|will|with|for|and|this|that|have|has|to|of|on|in|at|be|it|please|can|not)\b/i;
 
 function untranslated(missing) {
-  return [...missing].filter((t) => {
-    const plain = t.replace(/<[^>]+>/g, " ");
+  // each sentence on its own: a line can be half Spanish, half English
+  const sentences = [];
+  for (const t of missing) for (const part of String(t).split(/(?<=[.!?:])\s+/)) if (part.trim()) sentences.push(part.trim());
+  return sentences.filter((t) => {
+    // course and company names are English on purpose
+    const plain = t.replace(/<[^>]+>/g, " ")
+      .replace(/\bThe (Gymnastics|Coaches|Endurance|Weightlifting) Course\b/gi, " ")
+      .replace(/\bBirdBox( Coaching( Limited| Ltd)?| Learn| Academy| Mentorship)?\b/gi, " ");
     // already in Spanish (written in that language by the code itself)
-    if (/[áéíóúñ¿¡]/i.test(plain) || /\b(que|para|con|tu|una|los|las|del|por|nos|te)\b/i.test(plain)) return false;
+    if (/[áéíóúñ¿¡]/i.test(plain) || /\b(que|para|con|tu|una|los|las|del|por|nos|te|el|la|de|en|y|fue|es|un)\b/i.test(plain)) return false;
     return (plain.match(/[A-Za-z]{2,}/g) || []).length >= 3 && ENGLISH.test(plain);
   });
 }
@@ -105,7 +111,19 @@ export function localise(email, lang) {
     }).join("\n");
   }
 
-  const gaps = untranslated(missing);
+  // Last check, on what would actually be sent: any English sentence left
+  // anywhere (for example inside a line matched as a whole) means the
+  // English email goes instead.
+  const left = new Set(missing);
+  if (out.text) for (const line of String(out.text).split("\n")) left.add(norm(line));
+  if (out.html) {
+    const { document } = parseHTML(`<!DOCTYPE html><html><body>${out.html}</body></html>`);
+    const walk = (n) => { for (const c of n.childNodes) { if (c.nodeType === 3) left.add(norm(c.nodeValue)); else if (c.nodeType === 1 && !/^(SCRIPT|STYLE)$/i.test(c.tagName)) walk(c); } };
+    walk(document.body);
+  }
+  if (out.subject) left.add(norm(out.subject));
+  const done = (t) => dict.outputs.has(t) || [...upper(dict).values()].includes(t);
+  const gaps = untranslated(new Set([...left].filter((t) => !done(t))));
   if (gaps.length) return { ...email, lang: "en", missing: gaps };
   return { ...out, lang, missing: [] };
 }

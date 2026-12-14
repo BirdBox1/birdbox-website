@@ -24,6 +24,17 @@
 // The redemption rows are what the accountant needs for that.
 
 import { db, sendMail, esc, SITE_URL, OFFICE } from "./directory.mjs";
+import { localise, siteLang } from "./email-lang.mjs";
+
+// A gift card bought on the Spanish site (14 Dec 2026): the buyer's,
+// recipient's and bonus emails sent with the sale are in Spanish. card.lang
+// is set at the sale only; emails sent later (a chosen send date, expiry
+// reminders) are in English for now.
+async function sendIn(lang, msg) {
+  const out = localise({ subject: msg.subject, text: msg.text, html: msg.html }, lang);
+  if (out.missing.length) console.error("gift card email sent in English to", msg.to, "— no Spanish yet for:", out.missing);
+  return sendMail({ ...msg, subject: out.subject, text: out.text, html: out.html });
+}
 
 export const GIFT_CURRENCIES = ["EUR", "GBP", "USD", "AUD", "CAD", "ZAR"];
 export const GIFT_PRESETS = [100, 250, 500];   // in whole units of the currency
@@ -84,14 +95,14 @@ export function newToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function money(cents, currency) {
-  return new Intl.NumberFormat("en", {
+export function money(cents, currency, lang = "en") {
+  return new Intl.NumberFormat(lang === "en" ? "en" : lang, {
     style: "currency", currency, minimumFractionDigits: cents % 100 ? 2 : 0,
   }).format(cents / 100);
 }
 
-export function niceDate(iso) {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export function niceDate(iso, lang = "en") {
+  return new Date(iso).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 // Looks like a gift card code? Saves a database trip for every
@@ -250,6 +261,7 @@ export async function onGiftSaleCompleted(session) {
     row.token = newToken();
   }
   if (!card) throw new Error("Could not issue a unique gift card code");
+  card.lang = siteLang(m.site_language);
 
   await sendBuyerEmail(card);
 
@@ -293,6 +305,7 @@ async function issueBonus(card, at) {
     row.code = newCode(); row.token = newToken();
   }
   if (!bonus) return;
+  bonus.lang = card.lang;
   await sendBonusEmail(bonus, card);
   await sendMail({
     to: OFFICE,
@@ -303,20 +316,21 @@ async function issueBonus(card, at) {
 }
 
 export async function sendBonusEmail(bonus, card) {
+  const L = siteLang(card.lang);
   const first = (bonus.buyer_name || "").split(" ")[0] || "there";
-  const when = `${niceDate(bonus.valid_from)} to ${niceDate(bonus.expires_at)}`;
+  const when = `${niceDate(bonus.valid_from, L)} to ${niceDate(bonus.expires_at, L)}`;
   const html = emailShell(`
 <p>Hi ${esc(first)},</p>
-<p>Thank you for buying a ${esc(money(card.amount_cents, card.currency))} gift card. As it is our Christmas offer, here is a <b>${esc(money(bonus.amount_cents, bonus.currency))} bonus card</b> for you, on us.</p>
+<p>Thank you for buying a ${esc(money(card.amount_cents, card.currency, L))} gift card. As it is our Christmas offer, here is a <b>${esc(money(bonus.amount_cents, bonus.currency, L))} bonus card</b> for you, on us.</p>
 ${cardBlock(bonus)}
 <p>${button(cardUrl(bonus), "Open your bonus card")}</p>
 <p style="font-size:14px;color:#4a4e54">You can use it from ${esc(when)}. ${esc(howToUse(bonus))}</p>`);
   const text = [
     `Hi ${first},`, "",
-    `Thank you for buying a ${money(card.amount_cents, card.currency)} gift card. As it is our Christmas offer, here is a ${money(bonus.amount_cents, bonus.currency)} bonus card for you, on us.`, "",
+    `Thank you for buying a ${money(card.amount_cents, card.currency, L)} gift card. As it is our Christmas offer, here is a ${money(bonus.amount_cents, bonus.currency, L)} bonus card for you, on us.`, "",
     `Code: ${bonus.code}`, `Use it: ${when}`, "", `Your bonus card: ${cardUrl(bonus)}`, "", howToUse(bonus),
   ].join("\n");
-  await sendMail({ to: bonus.buyer_email, subject: `Your ${money(bonus.amount_cents, bonus.currency)} BirdBox bonus card`, html, text });
+  await sendIn(L, { to: bonus.buyer_email, subject: `Your ${money(bonus.amount_cents, bonus.currency, L)} BirdBox bonus card`, html, text });
 }
 
 export function cardUrl(card) {
@@ -338,6 +352,7 @@ ${inner}
 // px, narrow enough for a phone) and centred, so it looks like a card rather than a banner. Tables
 // with fixed sizes, because email clients ignore most CSS layout.
 function cardBlock(card) {
+  const L = siteLang(card.lang);
   const W = 300, H = 189, BAR = 13;
   const isBonus = card.kind === "bonus";
   const bar = (c, h) => `<tr><td style="background:${c};height:${h}px;font-size:0;line-height:0">&nbsp;</td></tr>`;
@@ -352,7 +367,7 @@ function cardBlock(card) {
 <td style="padding:18px 16px 0 0;vertical-align:top;text-align:right;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#9aa1a9">${isBonus ? "Bonus card" : "Gift card"}</td>
 </tr>
 <tr><td colspan="2" style="padding:4px 18px 0">
-<div style="font-size:38px;font-weight:800;line-height:1;color:#c9a24a">${esc(money(card.amount_cents, card.currency))}</div>
+<div style="font-size:38px;font-weight:800;line-height:1;color:#c9a24a">${esc(money(card.amount_cents, card.currency, L))}</div>
 <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#9aa1a9;margin-top:8px">BirdBox Coaching</div>
 </td></tr>
 </table>
@@ -362,7 +377,7 @@ function cardBlock(card) {
 <table role="presentation" cellpadding="0" cellspacing="0" width="${W}" style="width:${W}px;margin-top:16px"><tr>
 <td style="font-size:12px;color:#6b6f75;text-align:left">Code</td><td style="font-size:12px;color:#6b6f75;text-align:right">${card.valid_from ? "Use it" : "Valid until"}</td></tr><tr>
 <td style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;font-weight:700;letter-spacing:.04em;color:#16181b;text-align:left">${esc(card.code)}</td>
-<td style="font-size:14px;color:#16181b;text-align:right">${esc(card.valid_from ? niceDate(card.valid_from) + " – " + niceDate(card.expires_at) : niceDate(card.expires_at))}</td></tr></table>
+<td style="font-size:14px;color:#16181b;text-align:right">${esc(card.valid_from ? niceDate(card.valid_from, L) + " – " + niceDate(card.expires_at, L) : niceDate(card.expires_at, L))}</td></tr></table>
 </td></tr></table>`;
 }
 
@@ -374,12 +389,13 @@ const button = (href, label) =>
   `<a href="${href}" style="display:inline-block;background:#16181b;color:#fff;text-decoration:none;font-weight:700;padding:13px 20px;border-radius:6px">${label}</a>`;
 
 export async function sendBuyerEmail(card) {
+  const L = siteLang(card.lang);
   const to = card.recipient_email;
   const later = to && card.send_on && card.send_on > new Date().toISOString().slice(0, 10);
   const whatHappens = !to
     ? "Here it is to pass on however you like. Open the printable card below to print it or save it as a PDF."
     : later
-      ? `We will email it to ${card.recipient_name || to} on ${niceDate(card.send_on)}. A copy is below in case you would also like to print it.`
+      ? `We will email it to ${card.recipient_name || to} on ${niceDate(card.send_on, L)}. A copy is below in case you would also like to print it.`
       : `We have emailed it to ${card.recipient_name || to} just now. A copy is below in case you would also like to print it.`;
 
   const html = emailShell(`
@@ -393,14 +409,15 @@ ${cardBlock(card)}
   const text = [
     `Hi ${(card.buyer_name || "").split(" ")[0] || "there"},`, "",
     `Thank you for buying a BirdBox Coaching gift card${card.recipient_name ? " for " + card.recipient_name : ""}. ${whatHappens}`, "",
-    `Amount: ${money(card.amount_cents, card.currency)}`, `Code: ${card.code}`, `Valid until: ${niceDate(card.expires_at)}`, "",
+    `Amount: ${money(card.amount_cents, card.currency, L)}`, `Code: ${card.code}`, `Valid until: ${niceDate(card.expires_at, L)}`, "",
     `Printable card: ${cardUrl(card)}`, "", howToUse(card),
   ].join("\n");
 
-  await sendMail({ to: card.buyer_email, subject: "Your BirdBox Coaching gift card", html, text });
+  await sendIn(L, { to: card.buyer_email, subject: "Your BirdBox Coaching gift card", html, text });
 }
 
 export async function sendRecipientEmail(card) {
+  const L = siteLang(card.lang);
   if (!card.recipient_email) return false;
   const from = card.buyer_name || "Someone";
   const html = emailShell(`
@@ -416,12 +433,12 @@ ${cardBlock(card)}
     `Hi ${card.recipient_name || "there"},`, "",
     `${from} has sent you a BirdBox Coaching gift card.`, "",
     ...(card.message ? [card.message, ""] : []),
-    `Amount: ${money(card.amount_cents, card.currency)}`, `Code: ${card.code}`, `Valid until: ${niceDate(card.expires_at)}`, "",
+    `Amount: ${money(card.amount_cents, card.currency, L)}`, `Code: ${card.code}`, `Valid until: ${niceDate(card.expires_at, L)}`, "",
     `Your card: ${cardUrl(card)}`, "", howToUse(card),
     "", `Seminars: ${SITE_URL}/seminars/`, `All courses: ${SITE_URL}/`,
   ].join("\n");
 
-  const ok = await sendMail({
+  const ok = await sendIn(L, {
     to: card.recipient_email,
     subject: `${from} sent you a BirdBox Coaching gift card`,
     html, text, replyTo: card.buyer_email,

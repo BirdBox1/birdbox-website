@@ -80,7 +80,8 @@ export function makeDict(pairs) {
         if (/^(n|num|count|percent|days|months)$/i.test(m[1])) return "(\\d[\\d.,]*)";
         const edge = bits.slice(0, i).join("") === "" || bits.slice(i + 1).join("") === "";
         const fixedLen = key.replace(/\{[a-z0-9_]+\}/gi, "").trim().length;
-        return edge && fixedLen < 10 ? "([^.!?]{1,25}?)" : "(.+?)";
+        // and no value ever runs on into the next sentence
+        return edge && fixedLen < 10 ? "([^.!?]{1,25}?)" : "((?:(?![.!?]\\s+[A-Z¿¡“\"(]).)+?)";
       }).join("") + "$");
       patterns.push({ re, names, out, fixed: key.replace(/\{[a-z0-9_]+\}/gi, "").length });
     } else {
