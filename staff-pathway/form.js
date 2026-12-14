@@ -101,7 +101,7 @@
         <input id="mv-${i}" type="url" placeholder="or paste a link: https://" aria-label="${esc(m.group + " " + m.name)} video link"></div></div>`).join("");
     document.querySelectorAll(".file[data-slot]").forEach(drawFile);
     // Only a paid pathway shows prices.
-    const p = cfg.price, eur = (n) => "€" + n.toLocaleString("en-IE");
+    const p = cfg.price, eur = (n) => "€" + n.toLocaleString(window.BB_LANG || "en-IE");
     if (p && $("p-monthly")) {
       $("p-monthly").textContent = eur(p.monthly) + " a month";
       $("p-months").textContent = "for " + p.months + " months";

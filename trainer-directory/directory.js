@@ -43,8 +43,10 @@ export function badges(courses, { compact = false } = {}) {
   return out.join("");
 }
 
+// On the translated site (/es/...) the country is said in that language.
 export function place(c) {
-  return [c.city, c.country].filter(Boolean).join(", ");
+  const country = c.country && window.bbT ? window.bbT(c.country) : c.country;
+  return [c.city, country].filter(Boolean).join(", ");
 }
 
 export function avatar(c, cls = "td-avatar") {
@@ -56,7 +58,7 @@ export function monthYear(ym) {
   if (!ym) return "";
   const [y, m] = String(ym).split("-");
   if (!m) return y;
-  return new Date(Date.UTC(+y, +m - 1, 1)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+  return new Date(Date.UTC(+y, +m - 1, 1)).toLocaleDateString(window.BB_LANG || "en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 // Kilometres between two points, for "near me".

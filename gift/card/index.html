@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/i18n/picker.js" id="bb-lang-js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
@@ -160,11 +161,11 @@
   var SITE = location.origin;
   function money(c, cur) {
     var n = c / 100;
-    return (SYMBOL[cur] || cur + " ") + (n % 1 ? n.toFixed(2) : n.toLocaleString("en-GB"));
+    return (SYMBOL[cur] || cur + " ") + (n % 1 ? n.toFixed(2) : n.toLocaleString(window.BB_LANG || "en-GB"));
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function img(src, alt) { var i = el("img"); i.src = src; i.alt = alt || ""; return i; }
-  function date(iso, short) { return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: short ? "short" : "long", year: "numeric" }); }
+  function date(iso, short) { return new Date(iso).toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: short ? "short" : "long", year: "numeric" }); }
 
   // ---- the four panels ------------------------------------------
   function panelFront(d) {

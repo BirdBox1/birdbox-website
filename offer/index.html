@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/i18n/picker.js" id="bb-lang-js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
@@ -220,7 +221,7 @@
 
   function money(cents, cur) {
     var n = cents / 100;
-    var txt = n % 1 === 0 ? n.toLocaleString("en-IE") : n.toLocaleString("en-IE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var txt = n % 1 === 0 ? n.toLocaleString(window.BB_LANG || "en-IE") : n.toLocaleString(window.BB_LANG || "en-IE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return (SYMBOL[cur] || cur + " ") + txt;
   }
 
@@ -233,7 +234,7 @@
 
   var CODES = ("AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FR GA GB GD GE GH GI GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KM KN KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NZ OM PA PE PG PH PK PL PR PS PT PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS SV SY SZ TD TG TH TJ TL TM TN TO TR TT TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW").split(" ");
   var names = null;
-  try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) {}
+  try { names = new Intl.DisplayNames([window.BB_LANG || "en"], { type: "region" }); } catch (e) {}
   function countryName(c) {
     if (c === "XK") return "Kosovo";
     try { return (names && names.of(c)) || c; } catch (e) { return c; }
@@ -406,6 +407,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         offer: token, preview: preview || undefined, option: state.option, months: state.months,
+        lang: window.BB_LANG || undefined,
         language: state.language, currency: state.currency, country: state.country,
         name: bill.name, line1: bill.line1, line2: bill.line2, city: bill.city, postcode: bill.postcode,
         business: state.business || undefined, business_name: biz || undefined,

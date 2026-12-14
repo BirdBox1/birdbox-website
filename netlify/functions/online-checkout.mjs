@@ -399,7 +399,7 @@ async function checkout(req, body) {
       },
     },
     metadata,
-    success_url: `${origin}/online-welcome/?session_id={CHECKOUT_SESSION_ID}${(await isOnSite(product.lw_course_id)) ? "&site=1" : ""}`,
+    success_url: `${origin}${siteLangPath(body)}/online-welcome/?session_id={CHECKOUT_SESSION_ID}${(await isOnSite(product.lw_course_id)) ? "&site=1" : ""}`,
     cancel_url: `${origin}${back}`,
   };
 
@@ -763,8 +763,8 @@ async function seminarCheckout(req, body) {
       },
     },
     metadata,
-    success_url: `${origin}/online-welcome/?session_id={CHECKOUT_SESSION_ID}${(await isOnSite(product.lw_course_id)) ? "&site=1" : ""}`,
-    cancel_url: `${origin}/offer/?t=${encodeURIComponent(o.token)}`,
+    success_url: `${origin}${siteLangPath(body)}/online-welcome/?session_id={CHECKOUT_SESSION_ID}${(await isOnSite(product.lw_course_id)) ? "&site=1" : ""}`,
+    cancel_url: `${origin}${siteLangPath(body)}/offer/?t=${encodeURIComponent(o.token)}`,
   };
 
   if (option === "plan") {
@@ -1072,6 +1072,12 @@ async function alert(subject, body) {
   } catch (err) {
     console.error("Could not send alert email:", err);
   }
+}
+
+// Bought on the Spanish site (/es/...): back to the Spanish pages after
+// paying (Nathan, 14 Dec 2026). Anything else returns to English as before.
+function siteLangPath(body) {
+  return ["es"].includes(body && body.lang) ? "/" + body.lang : "";
 }
 
 function json(body, status = 200, extra = {}) {

@@ -1,0 +1,334 @@
+// /i18n/core.js
+//
+// The website in other languages (Nathan, 14 Dec 2026).
+//
+// There is one website. Each page is written once, in English. A visitor
+// who picks Spanish sees the same pages at /es/..., with the English words
+// swapped for Spanish ones from /i18n/es.json, a plain list of
+// "English": "Spanish" pairs. Nothing is copied, so a design change or a
+// fix is made once and every language has it.
+//
+// This file does the swapping. It runs in two places with the same rules:
+//   - the edge function (netlify/edge-functions/lang.js), before the page
+//     leaves Netlify, so Google and link previews see the Spanish page;
+//   - the browser (/i18n/runtime.js), for the words a page adds while it
+//     runs (seminar lists, messages, buttons drawn by JavaScript).
+//
+// How a match works:
+//   - The English text is matched whole, ignoring spacing and line breaks.
+//     "Upcoming Seminars" matches; "Upcoming" alone does not.
+//   - A sentence with bold or italic words inside it is matched with its
+//     tags, e.g. "Develop <em>better</em> coaches." The Spanish keeps tags.
+//   - A line with a value in it uses {name}, e.g. "{n} places left" ->
+//     "{n} plazas disponibles".
+//   - Anything with no Spanish yet stays English, so a page is never blank,
+//     and it is listed by scripts/i18n-missing.mjs for translating.
+//
+// Links stay in the language: every link to one of our own pages gets the
+// /es/ in front, except the places that are English only (the shop, the
+// staff portal, files).
+
+export const LANGUAGES = ["es"];
+
+// Pages that stay English whatever language is picked (Nathan, 14 Dec
+// 2026: the shop stays English; the staff portal is staff only).
+// The portfolio tools and course rating pages come with the course's own
+// language (an online course is bought in a language), so they are left
+// as they are.
+const ENGLISH_ONLY = [/^\/shop(\/|$)/, /^\/portal(\/|$)/, /^\/\.netlify\//, /^\/api\//,
+  /^\/learn\/portfolio(\/|$)/, /^\/learn\/rate(\/|$)/, /^\/manuals(\/|$)/];
+const FILE = /\.(pdf|png|jpe?g|gif|webp|svg|ico|mp4|mov|zip|json|xml|txt|css|js|mjs)$/i;
+
+const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA", "TEMPLATE", "svg", "SVG"]);
+const INLINE = new Set(["EM", "STRONG", "B", "I", "BR", "SPAN", "A", "SMALL", "SUP", "SUB", "U", "MARK"]);
+const ATTRS = ["placeholder", "alt", "title", "aria-label"];
+
+export function norm(s) {
+  return String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+}
+
+// html tags written the same way whichever parser produced them
+function normHtml(s) {
+  return norm(s).replace(/\s*<br\s*\/?>\s*/gi, "<br>").replace(/>\s+</g, "> <");
+}
+
+function esc(s) {
+  return s.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+}
+
+// Build the lookup once per language.
+export function makeDict(pairs) {
+  const exact = new Map();
+  const patterns = [];
+  // the translations themselves, so they are never reported as missing
+  const outputs = new Set();
+  for (const [en, out] of Object.entries(pairs || {})) {
+    if (en.startsWith("_") || out == null || out === "") continue;
+    outputs.add(/<[a-z]/i.test(out) ? normHtml(out) : norm(out));
+    const key = /<[a-z]/i.test(en) ? normHtml(en) : norm(en);
+    if (/\{[a-z0-9_]+\}/i.test(key)) {
+      // What a value can be: {n} is always a number; a value at the very
+      // start or end of a line is short (a name, a price, a date), never a
+      // sentence, so "Level {n}" cannot swallow "Level 2 is the next step…"
+      // and "No. {x}" cannot swallow "No. There are no prerequisites…".
+      const names = [];
+      const bits = key.split(/(\{[a-z0-9_]+\})/i);
+      const re = new RegExp("^" + bits.map((part, i) => {
+        const m = part.match(/^\{([a-z0-9_]+)\}$/i);
+        if (!m) return esc(part);
+        names.push(m[1]);
+        if (/^(n|num|count|percent|days|months)$/i.test(m[1])) return "(\\d[\\d.,]*)";
+        const edge = bits.slice(0, i).join("") === "" || bits.slice(i + 1).join("") === "";
+        const fixedLen = key.replace(/\{[a-z0-9_]+\}/gi, "").trim().length;
+        return edge && fixedLen < 10 ? "([^.!?]{1,25}?)" : "(.+?)";
+      }).join("") + "$");
+      patterns.push({ re, names, out, fixed: key.replace(/\{[a-z0-9_]+\}/gi, "").length });
+    } else {
+      exact.set(key, out);
+    }
+  }
+  // the most specific pattern first: "{x} — Level {n}" after a longer one
+  patterns.sort((a, b) => b.fixed - a.fixed);
+  return { exact, patterns, outputs };
+}
+
+// Country names, said in the page's language, without listing them all:
+// the browser knows every country's name in every language. Names that
+// are also people's first names or US states are left out, so a coach
+// called Jordan is never turned into a country.
+const NOT_COUNTRIES = new Set(["Jordan", "Chad", "Georgia", "Jersey", "Guernsey", "Dominica", "Niger", "Unknown Region"]);
+export function addCountries(dict, lang) {
+  try {
+    const en = new Intl.DisplayNames(["en"], { type: "region" });
+    const local = new Intl.DisplayNames([lang], { type: "region" });
+    for (let x = 65; x <= 90; x++) for (let y = 65; y <= 90; y++) {
+      const code = String.fromCharCode(x, y);
+      let name, there;
+      try { name = en.of(code); there = local.of(code); } catch (e) { continue; }
+      if (!name || name === code || NOT_COUNTRIES.has(name) || dict.exact.has(name)) continue;
+      if (there && there !== name) { dict.exact.set(name, there); dict.outputs.add(there); }
+    }
+  } catch (e) { /* no country names in this browser: they stay English */ }
+  return dict;
+}
+
+export function lookup(dict, text) {
+  const key = norm(text);
+  if (!key) return null;
+  return whole(dict, key) ?? pieces(dict, key);
+}
+
+function whole(dict, key) {
+  if (dict.exact.has(key)) return dict.exact.get(key);
+  for (const p of dict.patterns) {
+    const m = key.match(p.re);
+    if (!m) continue;
+    let out = p.out;
+    // a value filled in by the page is translated too when it is a known
+    // word (a country, a course type): "Prices in € for France"
+    p.names.forEach((n, i) => {
+      const v = m[i + 1];
+      out = out.split("{" + n + "}").join(dict.exact.has(v) ? dict.exact.get(v) : v);
+    });
+    return out;
+  }
+  return null;
+}
+
+// Pages often join several short facts into one line ("Live seminar ·
+// September 2021 · CrossFit R2, Paris") or two sentences into one. With
+// no match for the whole line, each fact or sentence is looked up on its
+// own; names and dates that have no translation stay as they are.
+function pieces(dict, key) {
+  for (const sep of [" · ", /(?<=[.!?])\s+(?=[A-Z0-9“"(])/]) {
+    const parts = key.split(sep);
+    if (parts.length < 2) continue;
+    let changed = false;
+    const out = parts.map((part) => {
+      const t = whole(dict, norm(part));
+      if (t != null && t !== part) { changed = true; return t; }
+      return part;
+    });
+    if (changed) return out.join(typeof sep === "string" ? sep : " ");
+  }
+  return null;
+}
+
+// "/tgc/level-1/" -> "/es/tgc/level-1/". Leaves outside links, files,
+// anchors and English-only pages alone.
+export function localHref(href, lang) {
+  if (!href || typeof href !== "string") return href;
+  if (!href.startsWith("/") || href.startsWith("//")) return href;
+  const path = href.split(/[?#]/)[0];
+  for (const l of LANGUAGES) if (path === "/" + l || path.startsWith("/" + l + "/")) return href;
+  if (FILE.test(path)) return href;
+  if (ENGLISH_ONLY.some((re) => re.test(path))) return href;
+  // the two quizzes have their own language versions: /quiz/es/
+  const quiz = path.match(/^(\/(?:tgc\/)?quiz)\/?$/);
+  if (quiz) return quiz[1] + "/" + lang + "/" + href.slice(path.length);
+  return "/" + lang + (href === "/" ? "/" : href);
+}
+
+// The English address for a language one: "/es/tgc/" -> "/tgc/".
+export function stripLang(path) {
+  for (const l of LANGUAGES) {
+    if (path === "/" + l) return "/";
+    if (path.startsWith("/" + l + "/")) return path.slice(l.length + 1);
+  }
+  return path;
+}
+
+// Only write when something changes. Writing the same value again still
+// counts as a change to the browser, which would wake runtime.js's
+// watcher again, for ever.
+function setText(node, value) {
+  if (node.nodeValue !== value) node.nodeValue = value;
+}
+function setAttr(el, name, value) {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+
+// Note an English line with no translation yet (skipping lines that are
+// already in the other language).
+function miss(missing, dict, text) {
+  if (!missing || !text || dict.outputs.has(text)) return;
+  missing.add(text);
+}
+
+function keepSpace(original, replacement) {
+  const lead = original.match(/^\s*/)[0];
+  const trail = original.match(/\s*$/)[0];
+  return lead + replacement + trail;
+}
+
+// A sentence with formatting inside it: words directly in the element,
+// plus bold/italic/line breaks/links that themselves hold only words.
+// A box of separate items (a row of cards, a form) is not a sentence.
+function hasOnlyInline(el) {
+  let tags = 0;
+  let words = false;
+  for (const c of el.childNodes) {
+    if (c.nodeType === 3) {
+      if (/[A-Za-z]/.test(c.nodeValue)) words = true;
+    } else if (c.nodeType === 1) {
+      if (!INLINE.has(c.tagName.toUpperCase())) return false;
+      for (const g of c.childNodes) {
+        if (g.nodeType === 1 && g.tagName.toUpperCase() !== "BR") return false;
+      }
+      tags++;
+    }
+  }
+  return tags > 0 && words;
+}
+
+// Translate one element and everything inside it, in place.
+export function translateTree(root, dict, lang, missing) {
+  // some parsers split "Explore &rarr;" into two pieces of text; join them
+  if (root.normalize) root.normalize();
+  const visit = (el) => {
+    if (el.nodeType !== 1) return;
+    const tag = el.tagName;
+    if (SKIP.has(tag) || SKIP.has(tag.toUpperCase())) return;
+    if (el.hasAttribute && el.hasAttribute("data-i18n-skip")) return;
+
+    // A dropdown choice with no value of its own sends its words. Pin the
+    // English words as its value first, so a form sent from the Spanish
+    // page records the same answer as the English one.
+    if (tag.toUpperCase() === "OPTION" && !el.hasAttribute("value")) {
+      el.setAttribute("value", norm(el.textContent));
+    }
+
+    translateAttrs(el, dict, lang, missing);
+
+    // a sentence with bold/italic/line breaks inside it, matched whole
+    if (hasOnlyInline(el)) {
+      const html = normHtml(el.innerHTML);
+      const out = lookup(dict, html);
+      if (out != null) {
+        if (normHtml(out) !== html) el.innerHTML = out;
+        for (const a of el.querySelectorAll ? el.querySelectorAll("a[href]") : []) {
+          setAttr(a, "href", localHref(a.getAttribute("href"), lang));
+        }
+        return;
+      }
+      // no whole match: reported whole, and the pieces below are still
+      // translated one by one where they can be
+      miss(missing, dict, html);
+    }
+
+    for (const child of [...el.childNodes]) {
+      if (child.nodeType === 3) {
+        const text = child.nodeValue;
+        if (!norm(text) || !/[A-Za-z]/.test(text)) continue;
+        const out = lookup(dict, text);
+        if (out != null) setText(child, keepSpace(text, out));
+        else if (missing && !hasOnlyInline(el)) miss(missing, dict, norm(text));
+      } else if (child.nodeType === 1) {
+        visit(child);
+      }
+    }
+  };
+  visit(root);
+}
+
+export function translateAttrs(el, dict, lang, missing) {
+  for (const name of ATTRS) {
+    const v = el.getAttribute(name);
+    if (!v || !/[A-Za-z]/.test(v)) continue;
+    const out = lookup(dict, v);
+    if (out != null) setAttr(el, name, out);
+    else miss(missing, dict, norm(v));
+  }
+  const tag = el.tagName.toUpperCase();
+  // data-lang-keep: a link that must stay as written, e.g. "read the
+  // original in English" or the language picker
+  if (tag === "A" && el.hasAttribute("href") && !el.hasAttribute("data-lang-keep")) {
+    setAttr(el, "href", localHref(el.getAttribute("href"), lang));
+  }
+  if (tag === "FORM" && el.hasAttribute("action")) {
+    setAttr(el, "action", localHref(el.getAttribute("action"), lang));
+  }
+  if (tag === "INPUT" && /^(submit|button)$/i.test(el.getAttribute("type") || "")) {
+    const v = el.getAttribute("value");
+    const out = v && lookup(dict, v);
+    if (out != null) setAttr(el, "value", out);
+  }
+}
+
+// The <head>: title, description, link-preview text, language, and the
+// addresses of the other languages for Google.
+export function translateHead(doc, dict, lang, englishPath, site, missing) {
+  doc.documentElement.setAttribute("lang", lang);
+  const title = doc.querySelector("title");
+  if (title) {
+    const out = lookup(dict, title.textContent);
+    if (out != null) title.textContent = out;
+    else miss(missing, dict, norm(title.textContent));
+  }
+  for (const m of doc.querySelectorAll('meta[name="description"], meta[property="og:title"], meta[property="og:description"], meta[name="twitter:title"], meta[name="twitter:description"]')) {
+    const v = m.getAttribute("content");
+    const out = v && lookup(dict, v);
+    if (out != null) m.setAttribute("content", out);
+    else if (v) miss(missing, dict, norm(v));
+  }
+  const ogUrl = doc.querySelector('meta[property="og:url"]');
+  if (ogUrl) ogUrl.setAttribute("content", site + "/" + lang + englishPath);
+  const canon = doc.querySelector('link[rel="canonical"]');
+  if (canon) canon.setAttribute("href", site + "/" + lang + englishPath);
+
+  const head = doc.querySelector("head");
+  if (head && !doc.querySelector('link[hreflang]')) {
+    for (const l of ["en", ...LANGUAGES]) {
+      const link = doc.createElement("link");
+      link.setAttribute("rel", "alternate");
+      link.setAttribute("hreflang", l);
+      link.setAttribute("href", site + (l === "en" ? "" : "/" + l) + englishPath);
+      head.append(link);
+    }
+    const x = doc.createElement("link");
+    x.setAttribute("rel", "alternate");
+    x.setAttribute("hreflang", "x-default");
+    x.setAttribute("href", site + englishPath);
+    head.append(x);
+  }
+}

@@ -453,7 +453,7 @@ async function load() {
   }
   const countries = [...new Set(coaches.map((c) => c.country).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   drawChips();
-  $("country").innerHTML = `<option value="">All countries</option>` + countries.map((c) => `<option>${esc(c)}</option>`).join("");
+  $("country").innerHTML = `<option value="">All countries</option>` + countries.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
   if (coaches.length) {
     $("stats").innerHTML =
       `<div><strong>${coaches.length}</strong>Coaches</div>` +

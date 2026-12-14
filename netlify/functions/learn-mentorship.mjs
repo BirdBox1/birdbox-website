@@ -43,7 +43,9 @@ const __watched = async (req) => {
         return r.error ? json({ error: r.error }, 409) : json(r);
       }
       if (body.action === "subscribe" || body.action === "manage") {
-        const r = body.action === "subscribe" ? await subscriptionCheckout(a, new URL(req.url).origin) : await billingPortal(a, new URL(req.url).origin);
+        // back to the Spanish Learn page when they came from it (14 Dec 2026)
+        const back = new URL(req.url).origin + (["es"].includes(req.headers.get("x-bb-lang")) ? "/" + req.headers.get("x-bb-lang") : "");
+        const r = body.action === "subscribe" ? await subscriptionCheckout(a, back) : await billingPortal(a, back);
         return r.error ? json({ error: r.error }, 409) : json({ ok: true, url: r.url });
       }
       if (body.action === "cancel") {

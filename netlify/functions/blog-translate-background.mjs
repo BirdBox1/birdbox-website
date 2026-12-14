@@ -1,0 +1,181 @@
+// netlify/functions/blog-translate-background.mjs
+//
+// The blog in other languages (Nathan, 14 Dec 2026): posts are only
+// ever written in English. Every hour this finds each published post
+// that has no translation yet, or whose English has changed since it
+// was translated, and translates it into each website language. The
+// translation is stored in blog_post_translations and shown on
+// /es/blog/... with a line saying it was translated automatically and
+// a link to the English original.
+//
+// The name ends in -background so Netlify gives it up to fifteen
+// minutes; a long post takes a while. It does a few posts per run, so
+// a first run over every old post spreads across a few hours.
+//
+// What is translated: the title, the summary, the author's short bio,
+// headings, paragraphs, picture captions and download labels. What is
+// not: names, references (titles of papers stay as published), links
+// and pictures.
+import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { createClient } from "@supabase/supabase-js";
+import { createHash } from "node:crypto";
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY,
+  { auth: { persistSession: false } }
+);
+
+// Same model as the feedback email translation.
+const MODEL = "claude-sonnet-4-6";
+
+// The website's languages (must match LANGUAGES in /i18n/core.js).
+const LANGUAGES = { es: "Spanish (neutral, suitable for Spain and Latin America; use tú)" };
+
+// Posts per run, so one run stays well inside fifteen minutes.
+const PER_RUN = 8;
+
+// The parts of a post that get translated, in a fixed order.
+function source(post) {
+  const blocks = Array.isArray(post.blocks) ? post.blocks : [];
+  const parts = [];
+  blocks.forEach((b, i) => {
+    if (!b || typeof b !== "object") return;
+    if (["heading", "subheading", "text"].includes(b.type) && b.text) parts.push({ i, field: "text", en: b.text });
+    if (b.type === "image" && b.caption) parts.push({ i, field: "caption", en: b.caption });
+    if (b.type === "file" && b.label) parts.push({ i, field: "label", en: b.label });
+  });
+  return {
+    title: post.title || "",
+    excerpt: post.excerpt || "",
+    author_bio: post.author_bio || "",
+    parts,
+  };
+}
+
+function hashOf(src) {
+  return createHash("sha256").update(JSON.stringify(src)).digest("hex");
+}
+
+async function translate(src, language) {
+  const input = {
+    title: src.title,
+    excerpt: src.excerpt,
+    author_bio: src.author_bio,
+    parts: src.parts.map((p, n) => ({ n, text: p.en })),
+  };
+  const instruction = `
+You are translating an article from the BirdBox Coaching blog into ${language}.
+BirdBox teaches coaches: CrossFit-style strength and conditioning, gymnastics,
+endurance and weightlifting. Readers are coaches and athletes.
+
+Translate faithfully. Keep the author's meaning, tone and paragraph breaks
+(\\n). Do not add, drop, summarise or explain anything. Keep in English:
+people's names, gym names, course names (The Gymnastics Course, The Coaches
+Course, The Endurance Course, The Weightlifting Course, BirdBox), and
+CrossFit movement names that coaches normally say in English (for example
+kipping pull-up, muscle-up, toes to bar, snatch, clean and jerk) unless
+there is a common ${language.split(" ")[0]} name for it. Keep any web
+addresses and numbers exactly as they are.
+
+Reply with JSON only, no other text, in exactly the same shape as the input:
+the same keys, the same "n" numbers, every "text" translated.
+
+${JSON.stringify(input)}
+`.trim();
+
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": process.env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 32000,
+      messages: [{ role: "user", content: instruction }],
+    }),
+  });
+  if (!res.ok) throw new Error("translation service " + res.status + ": " + (await res.text()).slice(0, 300));
+  const data = await res.json();
+  if (data.stop_reason === "max_tokens") throw new Error("translation was cut off (post too long)");
+  const text = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+  const out = JSON.parse(text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
+  if (!out || !Array.isArray(out.parts) || out.parts.length !== src.parts.length) {
+    throw new Error("translation came back with the wrong number of parts");
+  }
+  return out;
+}
+
+// The post's blocks with the translated words put in place of the English.
+function applyTo(post, src, out) {
+  const blocks = JSON.parse(JSON.stringify(post.blocks || []));
+  const byN = new Map(out.parts.map((p) => [p.n, p.text]));
+  src.parts.forEach((p, n) => {
+    const t = byN.get(n);
+    if (typeof t === "string" && t.trim()) blocks[p.i][p.field] = t;
+  });
+  return blocks;
+}
+
+const __watched = async () => {
+  const { data: posts, error } = await supabase
+    .from("blog_posts")
+    .select("id, slug, title, excerpt, author_bio, blocks, published_at")
+    .eq("status", "published")
+    .order("published_at", { ascending: false });
+  if (error) throw new Error("could not read posts: " + error.message);
+
+  const { data: done, error: e2 } = await supabase
+    .from("blog_post_translations")
+    .select("post_id, lang, source_hash");
+  if (e2) throw new Error("could not read translations: " + e2.message);
+  const have = new Map((done || []).map((r) => [r.post_id + "|" + r.lang, r.source_hash]));
+
+  // newest first, so a newly published post is never stuck behind old ones
+  const work = [];
+  for (const post of posts || []) {
+    const src = source(post);
+    const hash = hashOf(src);
+    for (const lang of Object.keys(LANGUAGES)) {
+      if (have.get(post.id + "|" + lang) !== hash) work.push({ post, src, hash, lang });
+    }
+  }
+
+  const results = [];
+  for (const job of work.slice(0, PER_RUN)) {
+    try {
+      const out = await translate(job.src, LANGUAGES[job.lang]);
+      const row = {
+        post_id: job.post.id,
+        lang: job.lang,
+        title: out.title || job.src.title,
+        excerpt: out.excerpt || null,
+        author_bio: out.author_bio || null,
+        blocks: applyTo(job.post, job.src, out),
+        source_hash: job.hash,
+        model: MODEL,
+        translated_at: new Date().toISOString(),
+      };
+      const { error: e3 } = await supabase.from("blog_post_translations").upsert(row);
+      if (e3) throw new Error(e3.message);
+      results.push({ slug: job.post.slug, lang: job.lang, ok: true });
+    } catch (e) {
+      console.error("blog translation failed", job.post.slug, job.lang, e.message);
+      results.push({ slug: job.post.slug, lang: job.lang, ok: false, error: e.message });
+    }
+  }
+
+  // a failed post answers as an error, so the hourly health check tells info@
+  const failed = results.some((r) => !r.ok);
+  return new Response(JSON.stringify({ waiting: work.length, results }, null, 2), {
+    status: failed ? 500 : 200,
+    headers: { "Content-Type": "application/json" },
+  });
+};
+
+// every hour, at twenty past
+export const config = { schedule: "20 * * * *" };
+
+export default watch("blog-translate-background", __watched);

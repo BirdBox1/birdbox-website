@@ -37,7 +37,11 @@ import { BRANDS, discountsFor, lockedName, makePass, passUsed, PASS_PERCENT } fr
 import { shopFor } from "../lib/programming-shop.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-const RETURN_URL = "https://www.birdboxcoaching.com/learn/#programming";
+// Where Stripe sends them back to: the Spanish Learn page when they came
+// from it (X-BB-Lang, 14 Dec 2026). Set at the start of each request; a
+// function instance handles one request at a time.
+let LANG_PREFIX = "";
+const site = (path) => "https://www.birdboxcoaching.com" + LANG_PREFIX + path;
 const train = () => db.schema("train");
 
 // the plan names the buyer saw (train.stripe_prices labels), as on the
@@ -53,6 +57,7 @@ const TIER = {
 };
 
 const __watched = async (req, context) => {
+  LANG_PREFIX = ["es"].includes(req.headers.get("x-bb-lang")) ? "/" + req.headers.get("x-bb-lang") : "";
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
   const email = String(user.email || "").trim().toLowerCase();
@@ -569,8 +574,8 @@ async function moveStart(email, tier, context) {
     subscription_data: { metadata: meta, ...(free ? { trial_end: ends } : {}) },
     metadata: meta,
     custom_text: free ? { submit: { message: "Nothing is charged until " + new Date(ends * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + ", the end of what you paid CoachRx for." } } : undefined,
-    success_url: "https://www.birdboxcoaching.com/learn/?moved=1#programming",
-    cancel_url: RETURN_URL,
+    success_url: site("/learn/?moved=1#programming"),
+    cancel_url: site("/learn/#programming"),
   });
   return json({ url: session.url });
 }
@@ -727,8 +732,8 @@ async function comebackStart(user, email, context) {
     subscription_data: { metadata: meta, ...(firstAt ? { trial_end: firstAt } : {}) },
     metadata: meta,
     custom_text: { submit: { message: note } },
-    success_url: "https://www.birdboxcoaching.com/learn/?moved=1#programming",
-    cancel_url: RETURN_URL,
+    success_url: site("/learn/?moved=1#programming"),
+    cancel_url: site("/learn/#programming"),
   });
   return json({ url: session.url });
 }
@@ -851,11 +856,11 @@ async function changePlan(user, email, subId, tier) {
   if (s.schedule) await stripe.subscriptionSchedules.release(typeof s.schedule === "string" ? s.schedule : s.schedule.id);
   const session = await stripe.billingPortal.sessions.create({
     customer: typeof s.customer === "string" ? s.customer : s.customer.id,
-    return_url: RETURN_URL,
+    return_url: site("/learn/#programming"),
     flow_data: {
       type: "subscription_update_confirm",
       subscription_update_confirm: { subscription: subId, items: [{ id: item.id, price: price.price_id, quantity: 1 }] },
-      after_completion: { type: "redirect", redirect: { return_url: RETURN_URL } },
+      after_completion: { type: "redirect", redirect: { return_url: site("/learn/#programming") } },
     },
   });
   return json({ url: session.url });
@@ -893,12 +898,12 @@ async function portal(user, email, subId, only) {
   const step = only === "cancel" || only === "card" ? only : paused ? "card" : "";
   const flow = !step ? null
     : step === "cancel" ? { type: "subscription_cancel", subscription_cancel: { subscription: subId },
-        after_completion: { type: "redirect", redirect: { return_url: RETURN_URL } } }
+        after_completion: { type: "redirect", redirect: { return_url: site("/learn/#programming") } } }
     : { type: "payment_method_update",
-        after_completion: { type: "redirect", redirect: { return_url: RETURN_URL } } };
+        after_completion: { type: "redirect", redirect: { return_url: site("/learn/#programming") } } };
   const session = await stripe.billingPortal.sessions.create({
     customer: typeof s.customer === "string" ? s.customer : s.customer.id,
-    return_url: RETURN_URL,
+    return_url: site("/learn/#programming"),
     ...(flow ? { flow_data: flow } : {}),
   });
   return json({ url: session.url });

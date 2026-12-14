@@ -254,7 +254,7 @@
     : supabase.storage.from("blog").getPublicUrl(path).data.publicUrl;
 
   const fmtDate = (iso) => iso
-    ? new Date(iso).toLocaleDateString("en-GB",
+    ? new Date(iso).toLocaleDateString(window.BB_LANG || "en-GB",
         { day: "numeric", month: "long", year: "numeric" })
     : "";
 
@@ -389,7 +389,7 @@
     // draft cannot appear here even by accident.
     const { data, error } = await supabase
       .from("blog_posts")
-      .select("slug, title, excerpt, hero_path, author_name, author_photo_path, published_at")
+      .select("id, slug, title, excerpt, hero_path, author_name, author_photo_path, published_at")
       .eq("status", "published")
       .order("published_at", { ascending: false });
 
@@ -400,6 +400,20 @@
     }
 
     const posts = data || [];
+
+    // On /es/ etc., each post's translated title and summary where there
+    // is one; a post not translated yet stays in English.
+    if (window.BB_LANG && posts.length) {
+      const { data: tr } = await supabase
+        .from("blog_post_translations")
+        .select("post_id, title, excerpt")
+        .eq("lang", window.BB_LANG);
+      const byId = new Map((tr || []).map((r) => [r.post_id, r]));
+      for (const p of posts) {
+        const t = byId.get(p.id);
+        if (t) { p.title = t.title || p.title; p.excerpt = t.excerpt || p.excerpt; }
+      }
+    }
 
     if (!posts.length) {
       state.textContent = "Nothing published yet. Check back shortly.";

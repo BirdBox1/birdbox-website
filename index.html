@@ -232,6 +232,8 @@
   .bb-person__who { flex: 1 1 auto; min-width: 0; }
   .bb-person__name { font-size: 14px; font-weight: 700; }
   .bb-person__role { font-size: 13px; color: var(--muted); }
+  /* on the translated site, under a testimonial written in another language */
+  .bb-quote__tr { margin: -6px 0 12px; font-size: 11px; letter-spacing: .04em; color: var(--muted); }
   /* Dots do not scale past a handful of entries, so this is arrows plus a
      counter: fixed width no matter how many testimonials are approved. */
   .bb-dots { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto; }
@@ -478,6 +480,7 @@
       <h2 class="bb-panel__title">Coaches Love BirdBox</h2>
       <div class="bb-stars" aria-label="Five stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
       <p class="bb-quote" id="bb-quote">&nbsp;</p>
+      <p class="bb-quote__tr" id="bb-quote-tr" hidden>Translated automatically</p>
       <div class="bb-person">
         <span id="bb-quote-avatar"><span class="bb-person__initials">&nbsp;</span></span>
         <span class="bb-person__who">
@@ -579,7 +582,7 @@
      which covers older rows that still hold a full name. */
   const REGION_NAMES = (() => {
     try {
-      return new Intl.DisplayNames(["en"], { type: "region" });
+      return new Intl.DisplayNames([window.BB_LANG || "en"], { type: "region" });
     } catch (e) {
       return null;
     }
@@ -605,12 +608,14 @@
   // local date rather than the visitor's.
   function formatWhen(startsAt, endsAt, tz) {
     const zone = tz || "UTC";
+    // in the page's language on /es/ etc. (set by the translation edge function)
+    const loc = window.BB_LANG || "en-GB";
     const day = { timeZone: zone, day: "numeric", month: "short" };
     const start = new Date(startsAt);
-    const year = new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric" }).format(start);
-    const startTxt = new Intl.DateTimeFormat("en-GB", day).format(start);
+    const year = new Intl.DateTimeFormat(loc, { timeZone: zone, year: "numeric" }).format(start);
+    const startTxt = new Intl.DateTimeFormat(loc, day).format(start);
     if (!endsAt) return `${startTxt} ${year}`;
-    const endTxt = new Intl.DateTimeFormat("en-GB", day).format(new Date(endsAt));
+    const endTxt = new Intl.DateTimeFormat(loc, day).format(new Date(endsAt));
     return startTxt === endTxt ? `${startTxt} ${year}` : `${startTxt}\u2013${endTxt} ${year}`;
   }
 
@@ -696,10 +701,6 @@
     return name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
   }
 
-  function credit(t) {
-    return [t.role, countryName(t.country)].filter(Boolean).join(", ");
-  }
-
   /* Several coaches have written about more than one course, so their
      entries sit next to each other in sort_order and the panel shows the
      same face twice running. This groups by name, shuffles, then draws
@@ -757,7 +758,18 @@
     if (!t) return;
     quoteEl.textContent = `\u201C${t.quote_short || t.quote}\u201D`;
     nameEl.textContent = t.name;
-    roleEl.textContent = credit(t);
+    // role and country as separate pieces, so each can be translated
+    roleEl.textContent = "";
+    const bits = [t.role, countryName(t.country)].filter(Boolean);
+    bits.forEach((bit, n) => {
+      if (n) roleEl.append(", ");
+      const span = document.createElement("span");
+      span.textContent = bit;
+      roleEl.append(span);
+    });
+    // on /es/ etc., say when the words were translated from another language
+    const tr = document.getElementById("bb-quote-tr");
+    if (tr) tr.hidden = !(window.BB_LANG && (t.language || "en") !== window.BB_LANG);
 
     avatarEl.textContent = "";
     if (t.photo) {
@@ -796,7 +808,7 @@
   async function loadQuotes() {
     const { data, error } = await supabase
       .from("testimonials")
-      .select("quote, quote_short, name, role, country, photo, rating")
+      .select("quote, quote_short, name, role, country, photo, rating, language")
       .eq("approved", true)
       .eq("featured", true)
       .order("sort_order", { ascending: true });

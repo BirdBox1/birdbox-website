@@ -24,7 +24,7 @@ const el = (tag, cls, txt) => {
   if (txt != null) x.textContent = txt;
   return x;
 };
-const money = (cents, cur) => new Intl.NumberFormat("en-IE", {
+const money = (cents, cur) => new Intl.NumberFormat(window.BB_LANG || "en-IE", {
   style: "currency", currency: String(cur || "eur").toUpperCase(),
   minimumFractionDigits: cents % 100 ? 2 : 0,
 }).format((cents || 0) / 100);
@@ -44,7 +44,7 @@ const COUNTRIES = ["IE", "GB", "US", "CA", "AU", "NZ", "AT", "BE", "BG", "HR", "
   "DE", "GR", "HU", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "CH", "NO",
   "IS", "LI", "AE", "SA", "QA", "IL", "ZA", "MX", "BR", "AR", "CL", "CO", "JP", "KR", "SG", "HK", "IN", "TH",
   "MY", "PH", "ID", "CN", "TW", "TR", "UA", "RS"];
-const regionName = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c); } catch { return c; } };
+const regionName = (c) => { try { return new Intl.DisplayNames([window.BB_LANG || "en"], { type: "region" }).of(c); } catch { return c; } };
 const CURRENCY_WORD = { eur: "euros (€)", gbp: "pounds (£)", usd: "US dollars ($)", aud: "Australian dollars", cad: "Canadian dollars" };
 let shopCountry = "";
 

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="/i18n/picker.js" id="bb-lang-js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
@@ -100,11 +101,11 @@ function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 function money(c, cur) {
-  try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: cur }).format(c / 100); }
+  try { return new Intl.NumberFormat(window.BB_LANG || "en-GB", { style: "currency", currency: cur }).format(c / 100); }
   catch (e) { return cur + " " + (c / 100).toFixed(2); }
 }
 function day(iso) {
-  return new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return new Date(iso + "T12:00:00Z").toLocaleDateString(window.BB_LANG || "en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
 function fail(h, m) {

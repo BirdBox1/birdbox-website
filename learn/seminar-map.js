@@ -44,10 +44,10 @@ const formatWhen = (startsAt, endsAt, tz) => {
   const zone = tz || "UTC";
   const day = { timeZone: zone, day: "numeric", month: "short" };
   const start = new Date(startsAt);
-  const year = new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric" }).format(start);
-  const s = new Intl.DateTimeFormat("en-GB", day).format(start);
+  const year = new Intl.DateTimeFormat(window.BB_LANG || "en-GB", { timeZone: zone, year: "numeric" }).format(start);
+  const s = new Intl.DateTimeFormat(window.BB_LANG || "en-GB", day).format(start);
   if (!endsAt) return s + " " + year;
-  const e = new Intl.DateTimeFormat("en-GB", day).format(new Date(endsAt));
+  const e = new Intl.DateTimeFormat(window.BB_LANG || "en-GB", day).format(new Date(endsAt));
   return s === e ? s + " " + year : s + " – " + e + " " + year;
 };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

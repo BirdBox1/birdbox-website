@@ -98,8 +98,8 @@ const __watched = async (req) => {
       metadata: meta,
       setup_intent_data: { metadata: meta, description: "BirdBox Mentorship: card saved to hold your place (nothing charged)" },
       custom_text: { submit: { message: "Nothing is charged now. The €150 discovery call fee is only taken once your call is booked and confirmed." } },
-      success_url: `${origin}/mentorship/welcome/?a=${id}`,
-      cancel_url: `${origin}/mentorship/apply/?cancelled=1`,
+      success_url: `${origin}${["es"].includes(b.lang) ? "/" + b.lang : ""}/mentorship/welcome/?a=${id}`,
+      cancel_url: `${origin}${["es"].includes(b.lang) ? "/" + b.lang : ""}/mentorship/apply/?cancelled=1`,
     });
     return json({ url: session.url });
   } catch (err) {

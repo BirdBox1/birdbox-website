@@ -117,10 +117,12 @@ const __watched = async (req, context) => {
       }
     }
 
+    // someone asking from the Spanish site comes back to it (14 Dec 2026)
+    const lang = ["es"].includes(body.lang) ? "/" + body.lang : "";
     const { data, error } = await db.auth.admin.generateLink({
       type: "magiclink",
       email,
-      options: { redirectTo: origin + (known ? next : "/learn/directory/") },
+      options: { redirectTo: origin + lang + (known ? next : "/learn/directory/") },
     });
     if (error || !data?.properties?.action_link) {
       console.error("learn-access generateLink:", error?.message);

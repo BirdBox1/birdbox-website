@@ -15,7 +15,7 @@
 let fileUrl = () => null;
 
 const fmtDate = (iso) => iso
-  ? new Date(iso).toLocaleDateString("en-GB",
+  ? new Date(iso).toLocaleDateString(window.BB_LANG || "en-GB",
       { day: "numeric", month: "long", year: "numeric" })
   : "";
 
