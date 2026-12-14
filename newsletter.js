@@ -34,7 +34,7 @@
       fetch("/.netlify/functions/newsletter-signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email, brand: brand, page: location.pathname, website: trap.value })
+        body: JSON.stringify({ email: email, brand: brand, page: location.pathname, website: trap.value, lang: window.BB_LANG || undefined })
       })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (x) {
