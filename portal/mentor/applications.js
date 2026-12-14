@@ -242,8 +242,9 @@ function wire(el, redraw) {
     catch (e) { b.disabled = false; toast(e.message); }
   });
   el.querySelectorAll("[data-transcript]").forEach((b) => b.onclick = () => showTranscript(b.dataset.transcript));
-  el.querySelectorAll("[data-draft]").forEach((b) => b.onclick = () => { b.disabled = true; draftReport(b.dataset.draft); });
+  el.querySelectorAll("[data-draft]").forEach((b) => b.onclick = () => { if (b.dataset.replace && !confirm("Replace what you've written so far with a draft from the transcript?")) return; b.disabled = true; draftReport(b.dataset.draft); });
   el.querySelectorAll("[data-report]").forEach((b) => b.onclick = () => reportDialog(b.dataset.report));
+  el.querySelectorAll("[data-byhand]").forEach((b) => b.onclick = () => writeByHand(b.dataset.byhand));
   el.querySelectorAll("[data-alloc]").forEach((b) => b.onclick = () => {
     const id = b.dataset.alloc, sel = b.closest(".card").querySelector(`[data-pick="${id}"]`);
     allocateDialog(id, sel.value, redraw);
@@ -311,16 +312,34 @@ function reportBox(a) {
   const canAct = STATE.me.admin || a.mentor_id === STATE.me.id;
   if (!["call_booked", "accepted", "declined"].includes(a.status) || !canAct) return "";
   if (r?.status === "sent") return `<div class="small" style="border-top:1px solid var(--rule);padding-top:8px"><b>Discovery Report sent</b> ${when(r.sent_at)} · ${r.outcome === "offer" ? (a.enrolled_at ? "enrolled" : "offered mentorship") : "not a fit"} <button class="linkish small" data-report="${a.id}">View</button></div>`;
-  if (r?.status === "drafting") { setTimeout(() => { if (location.hash.includes("allocate") || location.hash.includes("new")) route(); }, 15000); return `<div class="small muted" style="border-top:1px solid var(--rule);padding-top:8px">Drafting the Discovery Report from the transcript… (a minute or two)</div>`; }
-  if (r?.status === "draft") return `<div style="border-top:1px solid var(--rule);padding-top:8px"><button class="btn pri sm" data-report="${a.id}">Edit and send the Discovery Report</button></div>`;
-  if (!b?.transcript_ready_at) return "";
-  return `<div style="border-top:1px solid var(--rule);padding-top:8px">${r?.status === "failed" ? `<div class="small" style="color:var(--bad)">${esc(r.error || "The draft failed.")}</div>` : ""}<button class="btn sm" data-draft="${a.id}">${r?.status === "failed" ? "Try drafting again" : "Draft the Discovery Report"}</button></div>`;
+  const top = `<div style="border-top:1px solid var(--rule);padding-top:8px">`;
+  const byHand = `<button class="btn ghost sm" data-byhand="${a.id}">Write it by hand</button>`;
+  // "drafting" that hasn't finished in 10 minutes has died (timeout): let them try again
+  const stuck = r?.status === "drafting" && Date.now() - Date.parse(r.updated_at || 0) > 10 * 60000;
+  if (r?.status === "drafting" && !stuck) { setTimeout(() => { if (location.hash.includes("allocate") || location.hash.includes("new")) route(); }, 15000); return `<div class="small muted" style="border-top:1px solid var(--rule);padding-top:8px">Drafting the Discovery Report from the transcript… (a minute or two)</div>`; }
+  if (r?.status === "draft") return `${top}<div class="row" style="gap:8px;justify-content:flex-start"><button class="btn pri sm" data-report="${a.id}">Edit and send the Discovery Report</button>${!r.draft && b?.transcript_ready_at ? `<button class="btn sm" data-draft="${a.id}" data-replace="1">Draft it from the transcript</button>` : ""}</div></div>`;
+  const failed = r?.status === "failed" || stuck;
+  const failMsg = failed ? `<div class="small" style="color:var(--bad)">${esc(stuck ? "The draft didn't finish." : (r.error || "The draft failed."))}</div>` : "";
+  if (!b?.transcript_ready_at) {
+    // no transcript: once the call time is over, the mentor can still write it from their notes
+    const over = b && Date.parse(b.ends_at) < Date.now();
+    if (!over && !failed) return "";
+    return `${top}${failMsg}<div class="small muted" style="margin-bottom:6px">No transcript has come through yet (it usually arrives within an hour of the call). You can write the report from your notes.</div>${byHand}</div>`;
+  }
+  return `${top}${failMsg}<div class="row" style="gap:8px;justify-content:flex-start"><button class="btn sm" data-draft="${a.id}">${failed ? "Try drafting again" : "Draft the Discovery Report"}</button>${byHand}</div></div>`;
 }
 async function draftReport(appId) {
   if (LOCAL) { MK.reports[appId] = { status: "draft", body: { where_you_are: "You lead a busy 6am class and want your feedback to change how people move.", what_you_want: "To feel confident coaching a team by spring.", strengths: ["Members trust you", "You notice faults quickly"], focus_areas: [{ title: "Fewer, better cues", why: "You said you talk through every rep." }, { title: "Leading your coaches", why: "You've just become head coach." }, { title: "Class flow", why: "Warm-ups run over." }], first_steps: ["Film one class this week"], starting_topics: ["Cueing", "Running a group class"] } }; route(); return; }
   const { data: { session } } = await window.MENTOR_DB.auth.getSession();
   await fetch("/.netlify/functions/mentor-report-background", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify({ application_id: appId }) });
   toast("Drafting the report. It takes a minute or two."); setTimeout(() => route(), 1500);
+}
+async function writeByHand(appId) {
+  try {
+    const rep = LOCAL ? (MK.reports[appId] = { status: "draft", body: {} }) : (await api("POST", { action: "write_by_hand", id: appId })).report;
+    (STATE.reports ||= {})[appId] = rep;
+    route(); reportDialog(appId);
+  } catch (e) { toast(e.message); }
 }
 function reportDialog(appId) {
   const a = STATE.applications.find((x) => x.id === appId), r = STATE.reports?.[appId]; if (!r) return;
@@ -330,7 +349,7 @@ function reportDialog(appId) {
   const d = document.createElement("div"); d.className = "pal-bg"; d.style.alignItems = "flex-start";
   d.innerHTML = `<div class="pal" style="width:min(820px,94vw);padding:18px;display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow-y:auto">
     <div class="row between"><b style="font-size:17px">Discovery Report: ${esc(nameOf(a))}</b><button class="btn ghost sm" data-x>✕</button></div>
-    <p class="small muted" style="margin:0">${sent ? "Sent. This is what they see in their portfolio." : "Drafted from the call transcript. Check every line: it goes to " + esc(first(a.first_name) || "them") + " as written."}</p>
+    <p class="small muted" style="margin:0">${sent ? "Sent. This is what they see in their portfolio." : (r.draft ? "Drafted from the call transcript. Check every line: it" : "Write each part. It") + " goes to " + esc(first(a.first_name) || "them") + " as written."}</p>
     ${Object.entries(REPORT_HELP).map(([k, label]) => `<label class="small"><b>${label}</b><textarea class="in" data-f="${k}" rows="${["where_you_are", "what_you_want", "focus_areas"].includes(k) ? 4 : 3}" ${sent ? "readonly" : ""} style="margin-top:4px">${esc(val[k])}</textarea></label>`).join("")}
     ${sent ? "" : `<div class="stack" style="gap:6px;border-top:1px solid var(--rule);padding-top:10px">
       <label class="row" style="gap:8px;justify-content:flex-start"><input type="radio" name="rp-out" value="offer" checked style="width:auto"> <span><b>Offer mentorship</b>: they can confirm in BirdBox Learn (first payment 4 January)</span></label>

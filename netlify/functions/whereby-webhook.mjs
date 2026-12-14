@@ -43,18 +43,26 @@ const __watched = async (req) => {
   const d = event.data || {};
   if (!["transcription.finished", "transcription.failed"].includes(event.type)) return json({ ok: true });
 
-  // roomName is the last part of the room's address
+  // Found by the meeting id we saved when the room was made; the room name is the fallback.
+  const cols = "id, mentor_id, mentee_name, transcript, transcription_id";
+  let b = null;
+  if (d.meetingId) ({ data: b } = await db.from("mentor_bookings").select(cols).eq("meeting_id", String(d.meetingId)).maybeSingle());
   const tail = String(d.roomName || "").replace(/^\//, "");
-  if (!tail) return json({ ok: true });
-  const { data: b } = await db.from("mentor_bookings").select("id, mentor_id, mentee_name, transcript").like("room_url", `%/${tail}`).maybeSingle();
-  if (!b) return json({ ok: true }); // not a mentorship call
+  if (!b && tail) ({ data: b } = await db.from("mentor_bookings").select(cols).like("room_url", `%/${tail}`).maybeSingle());
+  if (!b) { if (d.meetingId || tail) console.log("whereby-webhook: no mentorship call for", d.meetingId, tail); return json({ ok: true }); } // e.g. the programming app's calls
 
   if (event.type === "transcription.failed") {
     await sendMail({ to: OFFICE, subject: `Transcript failed: call with ${b.mentee_name}`, text: `Whereby couldn't make the transcript for the call with ${b.mentee_name} (${d.error || "no reason given"}). The mentor will need to write the Discovery Report from their notes.` });
     return json({ ok: true });
   }
-  if (b.transcript) return json({ ok: true });
-  await db.from("mentor_bookings").update({ transcription_id: d.transcriptionId || null }).eq("id", b.id);
+  if (!d.transcriptionId) { console.error("whereby-webhook: finished without a transcriptionId", b.id); return json({ ok: true }); }
+  const ids = String(b.transcription_id || "").split(/\s+/).filter(Boolean);
+  if (ids.includes(String(d.transcriptionId))) { if (b.transcript) return json({ ok: true }); }
+  else {
+    // a second part (the call dropped and restarted): add it, and rebuild the whole transcript
+    ids.push(String(d.transcriptionId));
+    await db.from("mentor_bookings").update({ transcription_id: ids.join(" "), transcript: null, transcript_ready_at: null }).eq("id", b.id);
+  }
   try { await fetchTranscript(b.id, 3500); } catch (err) { console.error("whereby-webhook fetch", err.message); }
   return json({ ok: true });
 };

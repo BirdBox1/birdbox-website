@@ -68,7 +68,10 @@ export async function onMentorshipCardSaved(session) {
   if (made.data?.user) userId = made.data.user.id;
   else if (made.error && !/already|registered|exists/i.test(made.error.message || "")) console.error("mentorship-apply createUser:", made.error.message);
 
-  await db.from("mentor_applications").update({ status: "applied", payment_method_id: pm, user_id: userId, updated_at: new Date().toISOString() }).eq("id", id);
+  // only the first delivery moves it on and sends the emails (Stripe can send the event twice at once)
+  const { data: moved } = await db.from("mentor_applications").update({ status: "applied", payment_method_id: pm, user_id: userId, updated_at: new Date().toISOString() })
+    .eq("id", id).eq("status", "pending_card").select("id").maybeSingle();
+  if (!moved) return;
   await Promise.all([welcomeEmail(app), officeEmail(app)]);
 }
 

@@ -100,22 +100,27 @@ const __watched = async (req) => {
   if (me.role !== "admin" && app.mentor_id !== me.id) return new Response("Not your mentee", { status: 403 });
   const { data: booking } = await db.from("mentor_bookings").select("*").eq("application_id", app.id).not("transcript", "is", null).order("starts_at", { ascending: false }).limit(1).maybeSingle();
   if (!booking) return new Response("No transcript yet", { status: 409 });
-  const { data: existing } = await db.from("mentor_reports").select("id, status").eq("application_id", app.id).maybeSingle();
+  const { data: existing } = await db.from("mentor_reports").select("id, status, draft").eq("application_id", app.id).maybeSingle();
   if (existing?.status === "sent") return new Response("Already sent", { status: 409 });
+  // never overwrite a Claude draft the mentor may have edited; an empty hand-written start can still be drafted
+  if (existing?.status === "draft" && existing.draft) return new Response("A draft is already there", { status: 409 });
 
   const now = new Date().toISOString();
   await db.from("mentor_reports").upsert({ application_id: app.id, booking_id: booking.id, mentor_id: app.mentor_id, status: "drafting", error: null, updated_at: now }, { onConflict: "application_id" });
   try {
     const { data: m } = await db.from("staff").select("full_name").eq("id", app.mentor_id).maybeSingle();
     const draft = await draftReport({ app, booking, mentorName: m?.full_name || "your mentor" });
-    await db.from("mentor_reports").update({ status: "draft", draft, body: draft, updated_at: new Date().toISOString() }).eq("application_id", app.id);
+    // only if still drafting: a report sent (or written by hand) meanwhile is never overwritten
+    const { error: upErr } = await db.from("mentor_reports").update({ status: "draft", draft, body: draft, updated_at: new Date().toISOString() }).eq("application_id", app.id).eq("status", "drafting");
+    if (upErr) throw upErr;
   } catch (err) {
     console.error("mentor-report", err);
     const msg = err instanceof Anthropic.AuthenticationError ? "The Claude key was rejected. Check ANTHROPIC_API_KEY in Netlify."
       : err instanceof Anthropic.RateLimitError ? "Claude is busy right now. Press Draft again in a minute."
       : err instanceof Anthropic.APIError ? `The drafting service returned an error (${err.status}). Press Draft again.`
       : err.message || "The draft failed.";
-    await db.from("mentor_reports").update({ status: "failed", error: msg.slice(0, 300), updated_at: new Date().toISOString() }).eq("application_id", app.id);
+    const { error: upErr } = await db.from("mentor_reports").update({ status: "failed", error: msg.slice(0, 300), updated_at: new Date().toISOString() }).eq("application_id", app.id).eq("status", "drafting");
+    if (upErr) console.error("mentor-report save failure", upErr.message);
   }
   return new Response("ok");
 };
