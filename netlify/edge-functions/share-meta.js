@@ -50,7 +50,8 @@ export default async (request, context) => {
   try {
     // asked for by the Spanish site's edge function (lang.js): the preview
     // in that language (14 Dec 2026)
-    const lang = request.headers.get("x-bb-lang") === "es" ? "es" : "en";
+    const asked = request.headers.get("x-bb-lang") || url.searchParams.get("bb_lang");
+    const lang = asked === "es" ? "es" : "en";
     if (parts[0] === "c" && parts[1]) { meta = await seminar(parts[1], lang); missing = !meta; }
     else if (parts[0] === "blog" && parts[1] && parts[1] !== "index.html") meta = await post(parts[1], lang);
     else if (parts[0] === "trainer-directory" && parts[1] === "coach" && parts[2]) meta = await coach(parts[2], url.origin);

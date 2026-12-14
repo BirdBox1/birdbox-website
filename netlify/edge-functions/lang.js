@@ -23,6 +23,9 @@ export default async (request) => {
   // the English page this is a translation of
   const englishPath = stripLang(url.pathname);
   const english = new URL(englishPath + url.search, url);
+  // also as a query value, so the link-preview function (share-meta.js)
+  // knows which language to describe the page in
+  english.searchParams.set("bb_lang", lang);
   const res = await fetch(english, {
     headers: { "user-agent": request.headers.get("user-agent") || "", "accept": request.headers.get("accept") || "*/*", "x-bb-lang": lang },
     redirect: "manual",
