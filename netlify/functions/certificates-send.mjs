@@ -25,6 +25,7 @@ import { createClient } from "@supabase/supabase-js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { directoryInvite, certificateSavedNote } from "../lib/directory.mjs";
+import { localise, siteLang } from "../lib/email-lang.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -110,7 +111,7 @@ async function reissue(certificateId, me) {
 
   const { data: reg } = await supabase
     .from("registrations")
-    .select("id, first_name, last_name, email")
+    .select("id, first_name, last_name, email, site_language")
     .eq("id", cert.registration_id)
     .maybeSingle();
 
@@ -150,31 +151,42 @@ async function reissue(certificateId, me) {
     focus: focusText,
   });
 
-  const fields = {
-    first_name: reg.first_name || "there",
-    last_name: reg.last_name || "",
-    full_name: name,
-    course_title: course.title || "your course",
-    awarded_on: awardedText,
-    reference: cert.reference,
-    site_url: SITE_URL,
-  };
+  // The email in their language (the certificate itself stays English).
+  const build = (L) => {
+    const title = titleIn(course.title, L);
+    const awarded = L === "en" ? awardedText : new Date(cert.awarded_on + "T12:00:00Z")
+      .toLocaleDateString(L, { day: "numeric", month: "long", year: "numeric" });
+    const fields = {
+      first_name: reg.first_name || "there",
+      last_name: reg.last_name || "",
+      full_name: name,
+      course_title: title || "your course",
+      awarded_on: awarded,
+      reference: cert.reference,
+      site_url: SITE_URL,
+    };
 
-  // A short note in front of the original email, so it does not read
-  // as though they have just completed the course all over again.
-  const preamble =
+    // A short note in front of the original email, so it does not read
+    // as though they have just completed the course all over again.
+    const preamble =
 `Hi ${reg.first_name || "there"},
 
-Here is your certificate for ${course.title} again, as requested. It is the same certificate you were awarded on ${awardedText}, with the same reference — nothing has changed.
+Here is your certificate for ${title} again, as requested. It is the same certificate you were awarded on ${awarded}, with the same reference — nothing has changed.
 
 Worth saving somewhere you will find it. If you lose it again, just ask.
 
 `;
+    return {
+      subject: `Your certificate for ${title}`,
+      text: preamble + fill(template.body, fields),
+      keep: [title, course.title, reg.first_name, name, cert.reference],
+    };
+  };
 
   const ok = await sendEmail({
     to: reg.email,
-    subject: `Your certificate for ${course.title}`,
-    text: preamble + fill(template.body, fields),
+    lang: reg.site_language,
+    build,
     filename: `BirdBox certificate - ${name}.pdf`,
     pdf,
     brand: course.brand,
@@ -319,7 +331,7 @@ const __watched = async (request) => {
     // ---- who attended -----------------------------------------
     const { data: regs, error: rErr } = await supabase
       .from("registrations")
-      .select("id, first_name, last_name, email, attended, status, payment_status, certificate_sent_at")
+      .select("id, first_name, last_name, email, attended, status, payment_status, certificate_sent_at, site_language")
       .eq("course_id", courseId);
 
     if (rErr) throw new Error("registrations: " + rErr.message);
@@ -403,20 +415,32 @@ const __watched = async (request) => {
           focus: focusText,
         });
 
-        const fields = {
-          first_name: reg.first_name || "there",
-          last_name: reg.last_name || "",
-          full_name: name,
-          course_title: course.title || "your course",
-          awarded_on: awardedText,
-          reference,
-          site_url: SITE_URL,
+        // The email in their language (the certificate itself stays English).
+        const build = (L) => {
+          const title = titleIn(course.title, L);
+          const fields = {
+            first_name: reg.first_name || "there",
+            last_name: reg.last_name || "",
+            full_name: name,
+            course_title: title || "your course",
+            awarded_on: L === "en" ? awardedText : awardedOn.toLocaleDateString(L, {
+              day: "numeric", month: "long", year: "numeric",
+              timeZone: safeZone(course.timezone),
+            }),
+            reference,
+            site_url: SITE_URL,
+          };
+          return {
+            subject: fill(template.subject || "Your certificate", fields),
+            text: fill(template.body, fields),
+            keep: [title, course.title, reg.first_name, name, reference],
+          };
         };
 
         const ok = await sendEmail({
           to: reg.email,
-          subject: fill(template.subject || "Your certificate", fields),
-          text: fill(template.body, fields),
+          lang: reg.site_language,
+          build,
           filename: `BirdBox certificate - ${name}.pdf`,
           pdf,
           brand: course.brand,
@@ -794,17 +818,38 @@ function emailHtml(text, brand, extraHtml = "") {
 
 // Every certificate email ends by inviting them into the Trainer
 // Directory, where this course now shows on their profile.
-async function sendEmail({ to, subject, text, filename, pdf, brand, workshop = false }) {
+// build(lang) gives { subject, text, keep } for one language. The email
+// goes in the language they booked in (14 Dec 2026); if any line of it
+// has no translation yet, the whole email goes in English and the office
+// is told which lines to add.
+async function sendEmail({ to, lang, build, filename, pdf, brand, workshop = false }) {
   // Workshops do not qualify anyone for the Trainer Directory, so their
   // certificates go out without the invitation.
   const saved = certificateSavedNote(brand);
   const dir = workshop ? { text: "", html: "" } : directoryInvite(brand);
-  const invite = {
+  let invite = {
     text: [saved.text, dir.text].filter(Boolean).join("\n\n"),
     html: saved.html + dir.html,
   };
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn("No Resend key; certificate not sent to", to); return false; }
+
+  let { subject, text } = build("en");
+  const L = siteLang(lang);
+  if (L !== "en") {
+    const mine = build(L);
+    const body = localise({ subject: mine.subject, text: mine.text }, L, mine.keep);
+    const inv = localise({ text: invite.text, html: invite.html }, L);
+    const missing = [...body.missing, ...inv.missing];
+    if (!missing.length) {
+      subject = body.subject;
+      text = body.text;
+      invite = { text: inv.text, html: inv.html };
+    } else {
+      await officeNote(key, `Spanish certificate email sent in English: ${subject}`,
+        `The certificate email to ${to} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + missing.join("\n"));
+    }
+  }
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -829,6 +874,21 @@ async function sendEmail({ to, subject, text, filename, pdf, brand, workshop = f
     console.error("Could not send certificate to", to, err.message);
     return false;
   }
+}
+
+// "TGC Level 1 — Madrid" -> "TGC Nivel 1 — Madrid"
+function titleIn(title, lang) {
+  return lang === "es" ? String(title || "").replace(/\bLevel\b/g, "Nivel") : title;
+}
+
+async function officeNote(key, subject, text) {
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: `BirdBox Coaching <${FROM}>`, to: [OFFICE], subject: "[BirdBox] " + subject, text }),
+    });
+  } catch (err) { console.error("Could not tell the office:", err.message); }
 }
 
 export function safeZone(tz) {
