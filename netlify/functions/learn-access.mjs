@@ -31,6 +31,7 @@
 //      domain through Resend (Supabase's own emails are not set up for
 //      this project)
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { localise, siteLang } from "../lib/email-lang.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { knownToBirdBox } from "../lib/known.mjs";
@@ -69,6 +70,9 @@ const __watched = async (req, context) => {
     body.next = "/learn/?move_offer=1";
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return ok();
+  // asked from the Spanish site: the link goes back there and the email
+  // is in Spanish (14 Dec 2026)
+  const siteL = siteLang(body.lang);
 
   // Only ever send people back into /learn/ on this site.
   const origin = new URL(req.url).origin;
@@ -95,7 +99,7 @@ const __watched = async (req, context) => {
     if (body.offer === "back") {
       const { data: cb } = await db.schema("train").from("comeback_offers")
         .select("first_name,status").eq("email", email).maybeSingle();
-      if (!cb || !["emailed", "joined"].includes(cb.status)) { await sendNoOffer(email, origin); return ok(); }
+      if (!cb || !["emailed", "joined"].includes(cb.status)) { await sendNoOffer(email, origin, siteL); return ok(); }
     }
 
     const known = await knownToBirdBox(email, { strict: true });
@@ -108,7 +112,7 @@ const __watched = async (req, context) => {
     if (!known) {
       const { count: listed } = await db.from("directory_profiles")
         .select("id", { count: "exact", head: true }).ilike("email", email.replace(/[%_\\]/g, "\\$&"));
-      if (!listed) { await sendNoAccount(email, origin); return ok(); }
+      if (!listed) { await sendNoAccount(email, origin, siteL); return ok(); }
     } else {
       const { error: cErr } = await db.auth.admin.createUser({ email, email_confirm: true });
       if (cErr && !/already|registered|exists/i.test(cErr.message || "")) {
@@ -117,8 +121,7 @@ const __watched = async (req, context) => {
       }
     }
 
-    // someone asking from the Spanish site comes back to it (14 Dec 2026)
-    const lang = ["es"].includes(body.lang) ? "/" + body.lang : "";
+    const lang = siteL === "en" ? "" : "/" + siteL;
     const { data, error } = await db.auth.admin.generateLink({
       type: "magiclink",
       email,
@@ -130,7 +133,7 @@ const __watched = async (req, context) => {
         (madeErr ? `; making their login also failed (${madeErr})` : ""));
       return ok();
     }
-    await sendLink(email, data.properties.action_link, origin, known, await firstName(email));
+    await sendLink(email, data.properties.action_link, origin, known, await firstName(email), siteL);
   } catch (err) {
     console.error("learn-access:", err && (err.message || err));
     await tellOffice(email, `the request stopped part way (${String(err?.message || err).slice(0, 200)})`);
@@ -170,7 +173,7 @@ async function firstName(email) {
   return a?.[0]?.first_name || null;
 }
 
-async function sendLink(to, link, origin, known = true, name = null) {
+async function sendLink(to, link, origin, known = true, name = null, lang = "en") {
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn("No Resend key; login link not sent to", to); return; }
   const hi = `Hi ${String(name || "").trim() || "there"},`;
@@ -222,9 +225,7 @@ ${origin}/learn/`;
         from: `BirdBox Coaching <${FROM}>`,
         to: [to],
         reply_to: OFFICE,
-        subject: "Your BirdBox login link",
-        text,
-        html,
+        ...inLang({ subject: "Your BirdBox login link", text, html }, lang, to),
       }),
     });
     if (!res.ok) console.error("Resend rejected the login link to", to, await res.text());
@@ -235,7 +236,7 @@ ${origin}/learn/`;
 
 // Asked from the welcome back box with an email that has no offer
 // (Nathan, 7 Nov 2026): say so, and how to get in with the right one.
-async function sendNoOffer(to, origin) {
+async function sendNoOffer(to, origin, lang = "en") {
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn("No Resend key; no-offer note not sent to", to); return; }
   const p = "margin:0 0 14px;font-size:15px;line-height:1.6;color:#3d3936;";
@@ -270,7 +271,7 @@ ${origin}/learn/`;
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: `BirdBox Coaching <${FROM}>`, to: [to], reply_to: OFFICE,
-        subject: "Your BirdBox welcome back offer", text, html,
+        ...inLang({ subject: "Your BirdBox welcome back offer", text, html }, lang, to),
       }),
     });
     if (!res.ok) console.error("Resend rejected the no-offer note to", to, await res.text());
@@ -279,7 +280,7 @@ ${origin}/learn/`;
   }
 }
 
-async function sendNoAccount(to, origin) {
+async function sendNoAccount(to, origin, lang = "en") {
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn("No Resend key; no-account note not sent to", to); return; }
   const p = "margin:0 0 14px;font-size:15px;line-height:1.6;color:#3d3936;";
@@ -314,7 +315,7 @@ ${origin}/learn/`;
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: `BirdBox Coaching <${FROM}>`, to: [to], reply_to: OFFICE,
-        subject: "Your BirdBox login", text, html,
+        ...inLang({ subject: "Your BirdBox login", text, html }, lang, to),
       }),
     });
     if (!res.ok) console.error("Resend rejected the no-offer note to", to, await res.text());
@@ -322,5 +323,16 @@ ${origin}/learn/`;
     console.error("Could not send the no-offer note to", to, err.message);
   }
 }
+
+// The email in the language they asked in; the English one, and a note in
+// the function log, if any line has no translation yet.
+function inLang(email, lang, to) {
+  const out = localise(email, lang);
+  if (out.missing.length) console.error("learn-access: sent in English to", to, "— no Spanish yet for:", out.missing);
+  return { subject: out.subject, text: out.text, html: out.html };
+}
+
+// for the local email checks (.emailtest)
+export { sendLink, sendNoOffer, sendNoAccount };
 
 export default watch("learn-access", __watched);

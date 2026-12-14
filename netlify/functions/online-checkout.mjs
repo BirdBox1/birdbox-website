@@ -64,6 +64,7 @@
 //          plain subscription, no trial). Access on the first payment.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { localise } from "../lib/email-lang.mjs";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
@@ -382,6 +383,8 @@ async function checkout(req, body) {
   if (option === "plan") lineItem.price_data.recurring = { interval: "month" };
   if (vatRow) lineItem.tax_rates = [vatRow.id];
 
+  // bought on the Spanish site: the welcome email in Spanish (14 Dec 2026)
+  if (siteLangPath(body)) metadata.site_language = body.lang;
   const session = {
     // The buyer picked their currency on our page; Stripe's Adaptive
     // Pricing would offer them another one (CHF, say) on top. Off.
@@ -747,6 +750,8 @@ async function seminarCheckout(req, body) {
     return li;
   };
 
+  // bought on the Spanish site: the welcome email in Spanish (14 Dec 2026)
+  if (siteLangPath(body)) metadata.site_language = body.lang;
   const session = {
     // The buyer picked their currency on our page; Stripe's Adaptive
     // Pricing would offer them another one (CHF, say) on top. Off.
@@ -959,7 +964,7 @@ export async function onOnlineSaleCompleted(session) {
     return;
   }
 
-  const welcomed = await sendWelcome({ email, first, label: row.label, isNew: !!result.userWasCreated, onSite: !!result.onSite });
+  const welcomed = await sendWelcome({ email, first, label: row.label, isNew: !!result.userWasCreated, onSite: !!result.onSite, lang: meta.site_language });
   if (welcomed) {
     await supabase.from("online_sales").update({ welcome_sent_at: new Date().toISOString() }).eq("id", row.id);
   }
@@ -991,7 +996,7 @@ export async function onOnlinePlanFailed(invoice) {
 // helpers
 // ---------------------------------------------------------------
 
-async function sendWelcome({ email, first, label, isNew, onSite }) {
+async function sendWelcome({ email, first, label, isNew, onSite, lang }) {
   const key = process.env.RESEND_API_KEY;
   if (!key || !email) return false;
 
@@ -1044,8 +1049,11 @@ async function sendWelcome({ email, first, label, isNew, onSite }) {
         from: process.env.CONFIRM_FROM || process.env.ALERT_FROM || REPLY_TO,
         to: [email],
         reply_to: REPLY_TO,
-        subject: `You're in — ${label}`,
-        text: lines.join("\n"),
+        ...(() => {
+          const out = localise({ subject: `You're in — ${label}`, text: lines.join("\n") }, lang);
+          if (out.missing.length) console.error("online welcome sent in English to", email, "— no Spanish yet for:", out.missing);
+          return { subject: out.subject, text: out.text };
+        })(),
       }),
     });
     return res.ok;
@@ -1054,6 +1062,9 @@ async function sendWelcome({ email, first, label, isNew, onSite }) {
     return false;
   }
 }
+
+// for the local email checks (.emailtest)
+export { sendWelcome };
 
 async function alert(subject, body) {
   const key = process.env.RESEND_API_KEY;

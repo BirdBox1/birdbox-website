@@ -26,7 +26,9 @@ const go = (url) => new Response(null, { status: 302, headers: { Location: url, 
 
 const __watched = async (req) => {
   const url = new URL(req.url);
-  const origin = url.origin;
+  // opened from a Spanish email (/es/learn/start, passed on by the
+  // translated site's edge function as bb_lang): land on Spanish Learn
+  const origin = url.origin + (["es"].includes(url.searchParams.get("bb_lang")) ? "/" + url.searchParams.get("bb_lang") : "");
   const email = String(url.searchParams.get("e") || "").trim().toLowerCase();
   const x = parseInt(url.searchParams.get("x") || "0", 10);
   const sig = String(url.searchParams.get("s") || "");
