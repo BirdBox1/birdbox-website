@@ -305,11 +305,18 @@ export function translateHead(doc, dict, lang, englishPath, site, missing) {
     if (out != null) title.textContent = out;
     else miss(missing, dict, norm(title.textContent));
   }
-  for (const m of doc.querySelectorAll('meta[name="description"], meta[property="og:title"], meta[property="og:description"], meta[name="twitter:title"], meta[name="twitter:description"]')) {
+  for (const m of doc.querySelectorAll('meta[name="description"], meta[property="og:title"], meta[property="og:description"], meta[name="twitter:title"], meta[name="twitter:description"], meta[property="og:image:alt"], meta[name="twitter:image:alt"]')) {
     const v = m.getAttribute("content");
     const out = v && lookup(dict, v);
     if (out != null) m.setAttribute("content", out);
     else if (v) miss(missing, dict, norm(v));
+  }
+  // the link-preview picture in this language (/share/es/..., made by
+  // share-source/render.py --es)
+  for (const m of doc.querySelectorAll('meta[property="og:image"], meta[property="og:image:secure_url"], meta[name="twitter:image"]')) {
+    const v = m.getAttribute("content") || "";
+    const swapped = v.replace(/\/share\/([\w-]+\.jpg)(\?.*)?$/, "/share/" + lang + "/$1$2");
+    if (swapped !== v) m.setAttribute("content", swapped);
   }
   const ogUrl = doc.querySelector('meta[property="og:url"]');
   if (ogUrl) ogUrl.setAttribute("content", site + "/" + lang + englishPath);

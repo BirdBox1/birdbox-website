@@ -24,7 +24,7 @@ export default async (request) => {
   const englishPath = stripLang(url.pathname);
   const english = new URL(englishPath + url.search, url);
   const res = await fetch(english, {
-    headers: { "user-agent": request.headers.get("user-agent") || "", "accept": request.headers.get("accept") || "*/*" },
+    headers: { "user-agent": request.headers.get("user-agent") || "", "accept": request.headers.get("accept") || "*/*", "x-bb-lang": lang },
     redirect: "manual",
   });
 
