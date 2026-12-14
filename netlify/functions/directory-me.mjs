@@ -36,6 +36,10 @@ const __watched = async (req) => {
     const action = body.action || "save";
 
     if (action === "save") {
+      // The language they use the site in, only to choose the language of
+      // the emails we send them (the listing is the same in every language).
+      const lang = String(req.headers.get("x-bb-lang") || "").toLowerCase();
+      body.site_language = ["es"].includes(lang) ? lang : null;
       const res = await save(profile, user, email, body);
       if (res.error) return json(res, 400);
       profile = res.profile;
@@ -194,6 +198,7 @@ async function save(profile, user, email, b) {
     visible: b.visible !== false,
     // coach-to-coach Connect: on unless they switch it off
     coach_connect: b.coach_connect !== false,
+    site_language: b.site_language || null,
     updated_at: new Date().toISOString(),
   };
   // Every coach has a pin on the map, online coaches included (theirs is

@@ -33,7 +33,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import {
-  db, json, OFFICE, SITE_URL, PROFILE_FIELDS, qualificationsFor, statusOf, sendMail, esc,
+  db, json, OFFICE, SITE_URL, PROFILE_FIELDS, qualificationsFor, statusOf, sendMail, sendToCoach, esc,
 } from "../lib/directory.mjs";
 
 // Stricter than elsewhere: the address is used in a database filter, so
@@ -213,7 +213,7 @@ export async function emailCoach(p, requestId, { name, email, phone, lookingFor,
   const first = String(p.full_name || "").split(" ")[0] || "there";
   const manage = `${SITE_URL}/learn/directory/`;
   const reportUrl = `${SITE_URL}/.netlify/functions/directory-contact?report=${requestId}&sig=${sign(requestId)}`;
-  return sendMail({
+  return sendToCoach(p, (L) => ({
     to,
     replyTo: email,
     subject: `New contact request from ${name} — BirdBox Trainer Directory`,
@@ -251,7 +251,8 @@ ${phone ? `<tr><td style="padding:2px 14px 2px 0;color:#6c7178">Phone</td><td>${
 You are getting this because you are listed in the BirdBox Trainer Directory. <a href="${manage}">Manage or hide your listing</a>.</p>
 <p>BirdBox Coaching</p>
 </div>`,
-  });
+    keep: [name, email, phone, message, ...String(message || "").split("\n"), first],
+  }));
 }
 
 // The coach's "report it" link: marks the request as spam and blocks the

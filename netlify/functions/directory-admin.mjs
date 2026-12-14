@@ -19,7 +19,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import {
   db, json, SITE_URL, BRANDS, PROFILE_FIELDS, qualificationsFor, statusOf, uniqueSlug,
-  userFrom, sendMail, esc, photoUrl, RELEASED, readAll, qualTitle,
+  userFrom, sendMail, sendToCoach, esc, photoUrl, RELEASED, readAll, qualTitle,
 } from "../lib/directory.mjs";
 import { emailCoach } from "./directory-contact.mjs";
 
@@ -356,19 +356,25 @@ async function tellCoursesAdded(p) {
   if (!rows || !rows.length) return;
   const first = String(p.full_name || "").split(" ")[0] || "there";
   const url = `${SITE_URL}/trainer-directory/coach/${encodeURIComponent(p.slug)}`;
-  const lines = rows.map((r) => {
-    const when = r.course_month ? new Date(r.course_month).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : "";
-    return qualTitle(r) + ([when, r.location].filter(Boolean).length ? ` (${[when, r.location].filter(Boolean).join(", ")})` : "");
-  });
   const single = rows.length === 1;
-  const intro = `Good news: we have checked ${single ? "the course" : "the courses"} you sent us and ${single ? "it is" : "they are"} now on your BirdBox Trainer Directory listing.`;
-  const outro = [`See your listing: ${url}`, `You can change your photo, gym or details any time at ${SITE_URL}/learn/directory/`];
-  await sendMail({
-    to: p.email,
-    subject: single ? "Your course is now on your Trainer Directory listing" : "Your courses are now on your Trainer Directory listing",
-    text: `Hi ${first},\n\n${intro}\n\n${lines.map((l) => "- " + l).join("\n")}\n\n${outro.join("\n\n")}\n\nBirdBox Coaching`,
-    html: `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#16181b;max-width:560px">
+  // in the coach's language: the course names ("Level" -> "Nivel") and months too
+  await sendToCoach(p, (L) => {
+    const lines = rows.map((r) => {
+      const when = r.course_month ? new Date(r.course_month).toLocaleDateString(L === "en" ? "en-GB" : L, { month: "long", year: "numeric", timeZone: "UTC" }) : "";
+      const title = L === "es" ? qualTitle(r).replace(/\bLevel\b/g, "Nivel") : qualTitle(r);
+      return title + ([when, r.location].filter(Boolean).length ? ` (${[when, r.location].filter(Boolean).join(", ")})` : "");
+    });
+    const intro = `Good news: we have checked ${single ? "the course" : "the courses"} you sent us and ${single ? "it is" : "they are"} now on your BirdBox Trainer Directory listing.`;
+    const outro = [`See your listing: ${url}`, `You can change your photo, gym or details any time at ${SITE_URL}/learn/directory/`];
+    return {
+      to: p.email,
+      subject: single ? "Your course is now on your Trainer Directory listing" : "Your courses are now on your Trainer Directory listing",
+      text: `Hi ${first},\n\n${intro}\n\n${lines.map((l) => "- " + l).join("\n")}\n\n${outro.join("\n\n")}\n\nBirdBox Coaching`,
+      html: `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#16181b;max-width:560px">
 <p>Hi ${esc(first)},</p><p>${esc(intro)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${outro.map((x) => `<p>${esc(x)}</p>`).join("")}<p>BirdBox Coaching</p></div>`,
+      // each course line is a course name, a month and a place
+      keep: [first, ...lines],
+    };
   });
 }
 
@@ -384,13 +390,17 @@ async function tellCoach(p, outcome, note) {
     : [`Thank you for asking to join the BirdBox Trainer Directory. We could not confirm your course from what we have on record, so your listing is not showing yet.`,
        ...(note ? [`From the team: ${note}`] : []),
        `If you can, reply to this email with your certificate or the date and place you did the course, and we will look again. You can also update your listing at ${me}`];
-  await sendMail({
+  await sendToCoach(p, () => ({
     to: p.email,
     subject: approved ? "You are live in the BirdBox Trainer Directory" : "Your BirdBox Trainer Directory listing",
     text: `Hi ${first},\n\n${body.join("\n\n")}\n\nBirdBox Coaching`,
     html: `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#16181b;max-width:560px">
 <p>Hi ${esc(first)},</p>${body.map((x) => `<p>${esc(x)}</p>`).join("")}<p>BirdBox Coaching</p></div>`,
-  });
+    keep: [first],
+  }));
 }
 
 export default watch("directory-admin", __watched);
+
+// for the local email checks (.emailtest)
+export { tellCoach as _tellCoachForTest, tellCoursesAdded as _tellCoursesAddedForTest };
