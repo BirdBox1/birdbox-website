@@ -106,6 +106,23 @@
       sale: function (p, end) { return "Black Friday: " + p + "% di sconto, fino al " + end + "."; },
       was: "prima ",
     },
+    pt: {
+      lang: "Escolhe a língua do curso", course: "O teu curso", cur: "Escolhe a tua moeda",
+      where: "Onde vives?", choose: "Escolher…", how: "Escolhe como pagas",
+      full: "Pagamento único", fullNote: "Um pagamento com cartão. Acesso imediato.",
+      plan: "Pagamentos mensais", n: "Número de pagamentos", of: " pagamentos de ", month: "/ mês ",
+      planNote: function (m) { return "Cartão. Acesso imediato com o primeiro pagamento; o plano termina sozinho após " + m + " pagamentos."; },
+      vatMaybe: "+ IVA, quando aplicável", vat: function (r) { return "+ " + r + "% IVA"; }, noVat: "sem IVA",
+      go: "Continuar para o pagamento seguro →", opening: "A abrir o pagamento…",
+      vatInfo: "Compradores na UE e no Reino Unido pagam IVA, à taxa do país onde vivem. ",
+      paidSite: "Assim que pagares, enviamos-te por e-mail como entrar neste site; o curso já vai estar na tua conta.",
+      paidLw: "Assim que pagares, recebes por e-mail o teu acesso à BirdBox Academy; o curso já vai estar na tua conta.",
+      already: "Já tens conta? ", mine: "Ir para os meus cursos →", lwLogin: "Entrar na BirdBox Academy →",
+      needCountry: "Escolhe primeiro onde vives.",
+      retry: " Tenta novamente ou escreve para info@birdboxcoaching.com.",
+      sale: function (p, end) { return "Black Friday: " + p + "% de desconto, até " + end + "."; },
+      was: "antes ",
+    },
     de: {
       lang: "Wähle die Kurssprache", course: "Dein Kurs", cur: "Wähle deine Währung",
       where: "Wo wohnst du?", choose: "Auswählen…", how: "Wähle, wie du zahlst",
@@ -220,7 +237,7 @@
     // in full shows the old price struck through
     if (o.sale) {
       var endTxt = "";
-      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
+      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
       box.appendChild(el("div", "ob-sale", (w.sale || WORDS.en.sale)(o.sale.percent, endTxt)));
     }
     var currencies = Object.keys(o.prices);

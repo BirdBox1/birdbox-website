@@ -34,6 +34,7 @@ const LANGUAGES = {
   es: "Spanish (neutral, suitable for Spain and Latin America; use tú)",
   fr: "French (for France, Belgium, Switzerland and Canada; use vous; keep \"Level 1\" and course names in English; say \"box\" for a CrossFit gym and \"coachs\" as the plural of coach)",
   it: "Italian (use tu; write \"Livello 1\"; keep course names and movement names in English; \"palestra\" for a gym, \"box\" for a CrossFit gym; \"coach\" is invariable)",
+  pt: "European Portuguese (Portugal, not Brazil; use tu; keep \"Level 1\", course names, \"coaching\" and movement names in English; \"treinador\" for a coach; \"box\" for a CrossFit gym)",
   de: "German (use du; keep \"Level 1\", course names, Coach/Coaches and movement names in English; \"Box\" for a CrossFit gym; idiomatic, not literal)",
 };
 
