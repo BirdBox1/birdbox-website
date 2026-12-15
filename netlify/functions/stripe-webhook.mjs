@@ -2280,7 +2280,8 @@ function formatDates(course, locale = "en-GB") {
     part(end, { month: "long", year: "numeric" });
 
   if (sameMonth) {
-    return part(start, { day: "numeric" }) + "–" +
+    // German writes the day with a full stop: "20.–21. März 2027"
+    return part(start, { day: "numeric" }) + (String(locale).startsWith("de") ? "." : "") + "–" +
            part(end, { day: "numeric", month: "long", year: "numeric" });
   }
   return part(start, { day: "numeric", month: "long" }) + " – " +

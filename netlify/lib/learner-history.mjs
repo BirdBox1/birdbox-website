@@ -97,6 +97,12 @@ const IT_LABEL = (label) => label
   .replace(/^(\w+) seminar$/, "seminario di $1")
   .replace(/^(\w+) workshop$/, "workshop di $1");
 const IT_NAME = (name) => name.replace(/ Level (\d+)$/, " Livello $1");
+// lang "de" (15 Dec 2026): "deinen TGC Level 1 Online-Kurs"; German keeps "Level"
+const DE_LABEL = (label) => label
+  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => b + (d ? " Level " + d : "") + " Online-Kurs")
+  .replace(/^(\w+) Level (\d+) seminar$/, "$1 Level $2 Seminar")
+  .replace(/^(\w+) seminar$/, "$1 Seminar")
+  .replace(/^(\w+) workshop$/, "$1 Workshop");
 // lang "fr" (15 Dec 2026): "votre cours en ligne TGC Level 1"; the French
 // team keeps "Level" in course names
 const FR_LABEL = (label) => label
@@ -106,17 +112,17 @@ const FR_LABEL = (label) => label
   .replace(/^(\w+) workshop$/, "atelier $1");
 
 export function historyLine(h, lang = "en") {
-  const es = lang === "es", fr = lang === "fr", it = lang === "it";
+  const es = lang === "es", fr = lang === "fr", it = lang === "it", de = lang === "de";
   const item = (label) => es ? "tu " + ES_LABEL(label) : fr ? "votre " + FR_LABEL(label)
-    : it ? (/ seminar$|workshop$/.test(label) ? "il tuo " : "il tuo ") + IT_LABEL(label) : "your " + label;
+    : it ? "il tuo " + IT_LABEL(label) : de ? (/ seminar$/.test(label) ? "dein " : "deinen ") + DE_LABEL(label) : "your " + label;
   const parts = [];
   for (const o of h.online.slice(0, 2)) parts.push(item(o));
-  if (h.programming) parts.push(es ? "tu programación de BirdBox" : fr ? "votre programmation BirdBox" : it ? "la tua programmazione BirdBox" : "your BirdBox programming");
+  if (h.programming) parts.push(es ? "tu programación de BirdBox" : fr ? "votre programmation BirdBox" : it ? "la tua programmazione BirdBox" : de ? "dein BirdBox Programming" : "your BirdBox programming");
   const s = h.seminars[0];
   if (s) parts.push(item(s.label) + (s.city || s.year ? " (" + [s.city, s.year].filter(Boolean).join(", ") + ")" : ""));
   const list = parts.slice(0, 3);
   if (list.length <= 1) return list.join("");
-  return list.slice(0, -1).join(", ") + (es ? " y " : fr ? " et " : it ? " e " : " and ") + list[list.length - 1];
+  return list.slice(0, -1).join(", ") + (es ? " y " : fr ? " et " : it ? " e " : de ? " und " : " and ") + list[list.length - 1];
 }
 
 // The first line under "Your BirdBox Learn account" for someone we know
@@ -137,6 +143,14 @@ export function welcomeBack(h, course, lang = "en") {
     const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
     const l = historyLine(rest, "es");
     return l ? "Nos alegra volver a verte: te conocemos por " + l + "." : "Nos alegra volver a verte.";
+  }
+  if (lang === "de") {
+    if (same) return "Schön, dich wiederzusehen: Du hast dich entschieden, " + name + " noch einmal zu machen" +
+      (same.city || same.year ? " (das erste Mal" + (same.city ? " in " + same.city : "") + (same.year ? (same.city ? ", " : " ") + same.year : "") + ")" : "") + ".";
+    if (h.onlineKeys.includes(key)) return "Schön, dich wiederzusehen – und toll, dass du " + name + " nach dem Online-Kurs jetzt live machst.";
+    const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
+    const l = historyLine(rest, "de");
+    return l ? "Schön, dich wiederzusehen: Wir kennen dich durch " + l + "." : "Schön, dich wiederzusehen.";
   }
   if (lang === "it") {
     const n = IT_NAME(name);

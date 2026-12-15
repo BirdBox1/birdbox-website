@@ -28,7 +28,7 @@
 // /es/ in front, except the places that are English only (the shop, the
 // staff portal, files).
 
-export const LANGUAGES = ["es", "fr", "it"];
+export const LANGUAGES = ["es", "fr", "it", "de"];
 
 // "Level 1" in a course name, per language. French keeps "Level" (as the
 // French team writes it: "TGC Level 1"); Spanish says "Nivel", Italian "Livello".
@@ -88,13 +88,14 @@ export function makeDict(pairs) {
         if (/^(n|num|count|percent|days|months)$/i.test(m[1])) return "(\\d[\\d.,]*)";
         // {date}, {date2}…: a written-out date, which can be longer than a
         // name ("sábado, 13 de febrero de 2027", or with a time and zone) but is still one phrase
-        if (/^date\d*$/i.test(m[1])) return "([^.!?\\n]{1,80}?)";
+        if (/^date\d*$/i.test(m[1])) return "((?:\\b\\d{1,2}\\.|[^.!?\\n]){1,80}?)";
         // {t1}, {t2}…: a clock time ("09:00", "9.30", "5pm"), never words
         if (/^t\d+$/i.test(m[1])) return "(\\d{1,2}(?:[:.h]\\d{2})?\\s*(?:[ap]\\.?m\\.?)?)";
         const edge = bits.slice(0, i).join("") === "" || bits.slice(i + 1).join("") === "";
         const fixedLen = key.replace(/\{[a-z0-9_]+\}/gi, "").trim().length;
         // and no value ever runs on into the next sentence
-        return edge && fixedLen < 10 ? "([^.!?]{1,25}?)" : "((?:(?![.!?]\\s+[A-Z¿¡“\"(]).)+?)";
+        // (a full stop straight after a number is part of a German date, "13. Februar", not the end of a sentence)
+        return edge && fixedLen < 10 ? "((?:\\b\\d{1,2}\\.|[^.!?]){1,25}?)" : "((?:(?!(?<!\\b\\d{1,2})[.!?]\\s+[A-Z¿¡“\"(]).)+?)";
       }).join("") + "$");
       patterns.push({ re, names, out, fixed: key.replace(/\{[a-z0-9_]+\}/gi, "").length });
     } else {
@@ -154,7 +155,7 @@ function whole(dict, key) {
 // no match for the whole line, each fact or sentence is looked up on its
 // own; names and dates that have no translation stay as they are.
 function pieces(dict, key) {
-  for (const sep of [" · ", /(?<=[.!?])\s+(?=[A-Z0-9“"(])/]) {
+  for (const sep of [" · ", /(?<=(?<!\b\d{1,2})[.!?])\s+(?=[A-Z0-9“"(])/]) {
     const parts = key.split(sep);
     if (parts.length < 2) continue;
     let changed = false;

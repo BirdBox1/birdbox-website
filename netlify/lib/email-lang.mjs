@@ -36,7 +36,7 @@ function spanishPieces(dict) {
     const list = [];
     const outs = [...dict.exact.values(), ...dict.patterns.map((p) => p.out)];
     for (const o of outs) {
-      for (const part of String(o).replace(/<[^>]+>/g, " ").split(/(?<=[.!?:])\s+/)) {
+      for (const part of String(o).replace(/<[^>]+>/g, " ").split(/(?<=(?<!\b\d{1,2})[.!?:])\s+/)) {
         const t = norm(part);
         if (!/\{[a-z0-9_]+\}/i.test(t)) continue;
         const bits = t.split(/\{[a-z0-9_]+\}/i);
@@ -84,18 +84,20 @@ const EN_WORDS = new Set("the you your we our us is are was were will would shou
 const ES_WORDS = new Set("de la que el en y a los del se las por un para con no una su al lo como más pero sus le ya o este sí porque esta entre cuando muy sin sobre también me hasta hay donde quien desde todo nos durante todos uno les ni otros ese eso ante e esto mí antes qué unos yo otro otra él esa estos mucho nada cual poco ella estar estas algo mi mis tú te ti tu tus puedes tienes tiene es son está están ha has hemos han fue ser aquí ahora pulsa entra recibirás tendrás gracias hola".split(" "));
 const FR_WORDS = new Set("le la les des du de un une et pour avec vous votre vos dans sur est pas ce cette ces qui que au aux nous il elle ils sont été être plus tout tous toutes ici merci bonjour si ou mais très votre déjà encore".split(" "));
 const IT_WORDS = new Set("il lo la gli le di del della dei delle degli e per con che un una uno tuo tua tuoi tue sono non nel nella nei alla al ai da dal dalla sei hai ha ci ti questo questa ecco grazie ciao corsi corso tutti tutte trovi puoi anche già ancora qui".split(" "));
-const LOCAL = { es: ES_WORDS, fr: FR_WORDS, it: IT_WORDS };
+const DE_WORDS = new Set("der die das und ist nicht ein eine einen einem dem den des mit für auf du dein deine deinen dir dich wir uns unser unsere zu zum zur von im bei sind wird werden auch noch schon hier danke hallo kannst hast bist wenn oder aber nach vor über".split(" "));
+const LOCAL = { es: ES_WORDS, fr: FR_WORDS, it: IT_WORDS, de: DE_WORDS };
 // words spelt the same in English and that language: they count for neither
 const BOTH = {
   es: new Set(["a", "no", "me", "e", "o", "mi", "has", "ha"]),
   fr: new Set(["a", "on", "me", "or", "as"]),
   it: new Set(["a", "i", "in", "no", "e", "come", "do", "at"]),
+  de: new Set(["in", "an", "was", "will", "so", "also", "bitte", "hat", "man", "most"]),
 };
 function looksEnglish(text, lang = "es") {
   text = String(text).replace(/https?:\/\/\S+/g, " ").replace(/\S+@\S+\.\S+/g, " ")
     // a bare web address ("birdboxcoaching.com/it/learn") is not words
     .replace(/\S+\.(com|org|net|ie|es|fr|it)(\/\S*)?/gi, " ");
-  const words = (text.toLowerCase().match(/[a-záéíóúñüàâçèêëîïôûùœì]+/g) || []);
+  const words = (text.toLowerCase().match(/[a-záéíóúñüàâçèêëîïôûùœìäöß]+/g) || []);
   if (words.length < 3) return false;
   const local = LOCAL[lang] || ES_WORDS, both = BOTH[lang] || BOTH.es;
   let en = 0, es = 0;
@@ -110,7 +112,7 @@ function looksEnglish(text, lang = "es") {
 function untranslated(missing, keep = [], lang = "es") {
   // each sentence on its own: a line can be half Spanish, half English
   const sentences = [];
-  for (const t of missing) for (const part of String(t).split(/(?<=[.!?:])\s+/)) if (part.trim()) sentences.push(part.trim());
+  for (const t of missing) for (const part of String(t).split(/(?<=(?<!\b\d{1,2})[.!?:])\s+/)) if (part.trim()) sentences.push(part.trim());
   return sentences.filter((t) => {
     // course and company names are English on purpose, and so are the
     // names the email itself passes in (a venue, a product, a course title)
