@@ -72,6 +72,23 @@
       sale: function (p, end) { return "Black Friday: " + p + "% de descuento, hasta el " + end + "."; },
       was: "antes ",
     },
+    fr: {
+      lang: "Choisissez la langue de la formation", course: "Votre formation", cur: "Choisissez votre devise",
+      where: "Où résidez-vous ?", choose: "Choisir…", how: "Choisissez comment payer",
+      full: "Paiement unique", fullNote: "Un seul paiement par carte. Accès immédiat.",
+      plan: "Paiements mensuels", n: "Nombre de paiements", of: " paiements de ", month: "/ mois ",
+      planNote: function (m) { return "Carte. Accès immédiat dès le premier paiement ; le plan s’arrête de lui-même après " + m + " paiements."; },
+      vatMaybe: "+ TVA le cas échéant", vat: function (r) { return "+ TVA " + r + " %"; }, noVat: "sans TVA",
+      go: "Continuer vers le paiement sécurisé →", opening: "Ouverture du paiement…",
+      vatInfo: "La TVA s’applique aux acheteurs de l’UE et du Royaume-Uni, au taux du pays où vous résidez. ",
+      paidSite: "Dès votre paiement, nous vous envoyons par e-mail comment vous connecter sur ce site, et la formation est déjà dans votre compte.",
+      paidLw: "Dès votre paiement, vos identifiants BirdBox Academy vous sont envoyés par e-mail, et la formation est déjà dans votre compte.",
+      already: "Déjà inscrit(e) ? ", mine: "Aller à Mes formations →", lwLogin: "Se connecter à BirdBox Academy →",
+      needCountry: "Choisissez d’abord où vous résidez.",
+      retry: " Veuillez réessayer, ou écrivez à info@birdboxcoaching.com.",
+      sale: function (p, end) { return "Black Friday : −" + p + " %, jusqu’au " + end + "."; },
+      was: "au lieu de ",
+    },
   };
   function W() { return WORDS[state.language] || WORDS.en; }
 
