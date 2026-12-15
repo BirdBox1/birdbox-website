@@ -5819,7 +5819,7 @@ function precourseWindow(course) {
 // Pre-course emails in the language the course is taught in (Nathan,
 // 14 Dec 2026), where a template in that language exists. Dates, the
 // country and "Level" follow the email's language; English otherwise.
-const PRECOURSE_LOCALES = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT", pl: "pl-PL", ja: "ja-JP" };
+const PRECOURSE_LOCALES = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT", pl: "pl-PL", ja: "ja-JP", ko: "ko-KR" };
 let pcLang = "en";
 
 function precourseFields(course, coachName, lang = "en") {
@@ -5845,7 +5845,7 @@ function precourseFields(course, coachName, lang = "en") {
     course_title: ({ es: "Nivel", it: "Livello" }[lang])
       ? String(course.title || "").replace(/\bLevel\b/g, { es: "Nivel", it: "Livello" }[lang])
       : (course.title || ""),
-    venue: course.venue_name || ({ es: "el gimnasio anfitrión", fr: "la box qui nous accueille", it: "il box che ci ospita", de: "die gastgebende Box", pt: "o box anfitrião", pl: "box, który nas gości", ja: "会場のボックス" }[lang] || "the host gym"),
+    venue: course.venue_name || ({ es: "el gimnasio anfitrión", fr: "la box qui nous accueille", it: "il box che ci ospita", de: "die gastgebende Box", pt: "o box anfitrião", pl: "box, który nas gości", ja: "会場のボックス", ko: "개최 박스" }[lang] || "the host gym"),
     address: addressLine(course, lang),
     day1_date: dayName(start),
     day2_date: end ? dayName(end) : "",

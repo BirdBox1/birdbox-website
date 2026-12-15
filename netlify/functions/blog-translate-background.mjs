@@ -34,6 +34,7 @@ const LANGUAGES = {
   es: "Spanish (neutral, suitable for Spain and Latin America; use tú)",
   fr: "French (for France, Belgium, Switzerland and Canada; use vous; keep \"Level 1\" and course names in English; say \"box\" for a CrossFit gym and \"coachs\" as the plural of coach)",
   it: "Italian (use tu; write \"Livello 1\"; keep course names and movement names in English; \"palestra\" for a gym, \"box\" for a CrossFit gym; \"coach\" is invariable)",
+  ko: "Korean (polite 합니다 style; follow CrossFit Korea's own terms: keep \"Level 1\" in Latin letters, 운동선수 for athlete, 코치 for coach, 체조 for gymnastics, movement names in Hangul as CrossFit Korea writes them (풀업, 머슬업, 에어 스쿼트); keep course names and people's names in English)",
   ja: "Japanese (polite です/ます; follow CrossFit Japan's own terms: \"レベル1\", movement names in katakana as CrossFit Japan writes them (スクワット, プルアップ, マッスルアップ); keep course names and people's names in English; コーチ for a coach, アスリート for an athlete)",
   pl: "Polish (use ty, lower-case pronouns; keep \"Level 1\", course names, \"coaching\" and movement names in English; \"trener\" for a coach, \"coachować\" for to coach; \"box\" for a CrossFit gym; no gendered forms about the reader)",
   pt: "European Portuguese (Portugal, not Brazil; use tu; keep \"Level 1\", course names, \"coaching\" and movement names in English; \"treinador\" for a coach; \"box\" for a CrossFit gym)",

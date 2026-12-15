@@ -106,6 +106,23 @@
       sale: function (p, end) { return "Black Friday: " + p + "% di sconto, fino al " + end + "."; },
       was: "prima ",
     },
+    ko: {
+      lang: "과정 언어 선택", course: "과정", cur: "통화 선택",
+      where: "거주 국가", choose: "선택…", how: "결제 방법 선택",
+      full: "일시불", fullNote: "카드로 한 번 결제. 바로 이용할 수 있습니다.",
+      plan: "월 분할 결제", n: "결제 횟수", of: "회 × ", month: "/ 월 ",
+      planNote: function (m) { return "카드 결제. 첫 결제 후 바로 이용할 수 있으며, " + m + "회 결제 후 자동으로 종료됩니다."; },
+      vatMaybe: "+ VAT(해당 시)", vat: function (r) { return "+ VAT " + r + "%"; }, noVat: "VAT 없음",
+      go: "안전한 결제로 이동 →", opening: "결제 창을 여는 중…",
+      vatInfo: "EU와 영국 구매자는 거주 국가의 세율로 VAT를 냅니다. ",
+      paidSite: "결제 후 이 사이트에 로그인하는 방법을 이메일로 보내 드립니다. 과정은 이미 계정에 추가되어 있습니다.",
+      paidLw: "결제 후 BirdBox Academy 접속 정보를 이메일로 보내 드립니다. 과정은 이미 계정에 추가되어 있습니다.",
+      already: "이미 계정이 있으신가요? ", mine: "내 과정으로 →", lwLogin: "BirdBox Academy 로그인 →",
+      needCountry: "먼저 거주 국가를 선택하세요.",
+      retry: " 다시 시도하시거나 info@birdboxcoaching.com으로 연락해 주세요.",
+      sale: function (p, end) { return "Black Friday: " + p + "% 할인, " + end + "까지."; },
+      was: "정가 ",
+    },
     ja: {
       lang: "コースの言語を選択", course: "コース", cur: "通貨を選択",
       where: "お住まいの国", choose: "選択…", how: "お支払い方法を選択",
@@ -271,7 +288,7 @@
     // in full shows the old price struck through
     if (o.sale) {
       var endTxt = "";
-      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT", pl: "pl-PL", ja: "ja-JP" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
+      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT", pl: "pl-PL", ja: "ja-JP", ko: "ko-KR" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
       box.appendChild(el("div", "ob-sale", (w.sale || WORDS.en.sale)(o.sale.percent, endTxt)));
     }
     var currencies = Object.keys(o.prices);

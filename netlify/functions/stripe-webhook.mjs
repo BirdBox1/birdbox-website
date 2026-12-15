@@ -2279,6 +2279,10 @@ function formatDates(course, locale = "en-GB") {
     part(start, { month: "long", year: "numeric" }) ===
     part(end, { month: "long", year: "numeric" });
 
+  if (sameMonth && String(locale).startsWith("ko")) {
+    // Korean: "2027년 3월 20일~21일"
+    return part(end, { year: "numeric", month: "long" }) + " " + part(start, { day: "numeric" }) + "~" + part(end, { day: "numeric" });
+  }
   if (sameMonth && String(locale).startsWith("ja")) {
     // Japanese: "2027年3月20日〜21日"
     return part(end, { year: "numeric", month: "long" }) + part(start, { day: "numeric" }) + "〜" + part(end, { day: "numeric" });
