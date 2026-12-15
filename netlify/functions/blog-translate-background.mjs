@@ -64,12 +64,13 @@ function hashOf(src) {
 }
 
 async function translate(src, language) {
-  const input = {
-    title: src.title,
-    excerpt: src.excerpt,
-    author_bio: src.author_bio,
-    parts: src.parts.map((p, n) => ({ n, text: p.en })),
-  };
+  // Every piece is its own named field (p0, p1, ...), never a list:
+  // a list of pieces kept coming back as one unreadable block of text
+  // (15 Dec 2026), and single text fields always come back cleanly.
+  const input = { title: src.title, excerpt: src.excerpt, author_bio: src.author_bio };
+  src.parts.forEach((p, n) => { input["p" + n] = p.en; });
+  const keys = Object.keys(input);
+
   const instruction = `
 You are translating an article from the BirdBox Coaching blog into ${language}.
 BirdBox teaches coaches: CrossFit-style strength and conditioning, gymnastics,
@@ -84,35 +85,22 @@ kipping pull-up, muscle-up, toes to bar, snatch, clean and jerk) unless
 there is a common ${language.split(" ")[0]} name for it. Keep any web
 addresses and numbers exactly as they are.
 
-Give the translation through the save_translation tool: the same keys, the
-same "n" numbers, every "text" translated.
+Give the translation through the save_translation tool: one field for each
+field below (the same names), each holding that field's translation. An
+empty field stays empty.
 
 ${JSON.stringify(input)}
 `.trim();
 
-  // The answer comes back through a tool rather than as typed-out JSON.
-  // Typed-out JSON broke whenever a translation contained a quote mark
-  // (15 Dec 2026: the same few posts failed every hour); a tool's input
-  // is always valid.
+  // The answer comes back through a tool rather than as typed-out JSON:
+  // typed-out JSON broke whenever a translation contained a quote mark.
   const tool = {
     name: "save_translation",
-    description: "Save the translated article.",
+    description: "Save the translated article, one field per piece.",
     input_schema: {
       type: "object",
-      properties: {
-        title: { type: "string" },
-        excerpt: { type: "string" },
-        author_bio: { type: "string" },
-        parts: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: { n: { type: "integer" }, text: { type: "string" } },
-            required: ["n", "text"],
-          },
-        },
-      },
-      required: ["title", "excerpt", "author_bio", "parts"],
+      properties: Object.fromEntries(keys.map((k) => [k, { type: "string" }])),
+      required: keys,
     },
   };
 
@@ -134,17 +122,15 @@ ${JSON.stringify(input)}
   if (!res.ok) throw new Error("translation service " + res.status + ": " + (await res.text()).slice(0, 300));
   const data = await res.json();
   if (data.stop_reason === "max_tokens") throw new Error("translation was cut off (post too long)");
-  const out = (data.content || []).find((c) => c.type === "tool_use")?.input;
-  // On long posts the list of parts sometimes arrives as one block of
-  // text instead of a list; read it as a list.
-  if (out && typeof out.parts === "string") {
-    try { out.parts = JSON.parse(out.parts); } catch { /* checked below */ }
+  const got = (data.content || []).find((c) => c.type === "tool_use")?.input || {};
+  const missing = src.parts.map((p, n) => "p" + n).filter((k) => typeof got[k] !== "string" || (!got[k].trim() && input[k].trim()));
+  if (missing.length) {
+    throw new Error(`translation came back with the wrong number of parts (${src.parts.length - missing.length} of ${src.parts.length})`);
   }
-  const got = Array.isArray(out?.parts) ? out.parts.length : typeof out?.parts;
-  if (got !== src.parts.length) {
-    throw new Error(`translation came back with the wrong number of parts (${got} of ${src.parts.length})`);
-  }
-  return out;
+  return {
+    title: got.title, excerpt: got.excerpt, author_bio: got.author_bio,
+    parts: src.parts.map((p, n) => ({ n, text: got["p" + n] })),
+  };
 }
 
 // One more try when the answer is incomplete: it is usually fine the
@@ -194,7 +180,11 @@ const __watched = async () => {
   }
 
   const results = [];
+  const started = Date.now();
   for (const job of work.slice(0, PER_RUN)) {
+    // stop starting new posts after 11 minutes, so the run is never cut
+    // off at Netlify's 15-minute limit halfway through one
+    if (Date.now() - started > 11 * 60 * 1000) break;
     try {
       const out = await translateWithRetry(job.src, LANGUAGES[job.lang]);
       const row = {
