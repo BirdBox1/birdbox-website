@@ -19,7 +19,7 @@ ROOT = os.path.dirname(HERE)
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 # --es / --fr: the pictures in that language, from cards.es.json /
 # cards.fr.json into /share/es/ or /share/fr/ (14-15 Dec 2026)
-LANG = next((a[2:] for a in sys.argv[1:] if a in ("--es", "--fr")), "")
+LANG = next((a[2:] for a in sys.argv[1:] if a in ("--es", "--fr", "--it")), "")
 OUT = os.path.join(ROOT, "share", LANG) if LANG else os.path.join(ROOT, "share")
 os.makedirs(OUT, exist_ok=True)
 PORT = os.environ.get("PORT", "8767")

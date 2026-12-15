@@ -82,14 +82,24 @@ function localUrl(href, lang) {
 // or an address: count the everyday words of each language in it.
 const EN_WORDS = new Set("the you your we our us is are was were will would should could with for and but or if this that these have had to of on in at be been it please can not an new all any just from into here there what when which who how my i see ask did does do get got let our them they their".split(" "));
 const ES_WORDS = new Set("de la que el en y a los del se las por un para con no una su al lo como más pero sus le ya o este sí porque esta entre cuando muy sin sobre también me hasta hay donde quien desde todo nos durante todos uno les ni otros ese eso ante e esto mí antes qué unos yo otro otra él esa estos mucho nada cual poco ella estar estas algo mi mis tú te ti tu tus puedes tienes tiene es son está están ha has hemos han fue ser aquí ahora pulsa entra recibirás tendrás gracias hola".split(" "));
-const BOTH = new Set(["a", "no", "me", "e", "o", "mi", "has", "ha"]);
-function looksEnglish(text) {
-  text = String(text).replace(/https?:\/\/\S+/g, " ").replace(/\S+@\S+\.\S+/g, " ");
-  const words = (text.toLowerCase().match(/[a-záéíóúñü]+/g) || []);
+const FR_WORDS = new Set("le la les des du de un une et pour avec vous votre vos dans sur est pas ce cette ces qui que au aux nous il elle ils sont été être plus tout tous toutes ici merci bonjour si ou mais très votre déjà encore".split(" "));
+const IT_WORDS = new Set("il lo la gli le di del della dei delle degli e per con che un una uno tuo tua tuoi tue sono non nel nella nei alla al ai da dal dalla sei hai ha ci ti questo questa ecco grazie ciao corsi corso tutti tutte trovi puoi anche già ancora qui".split(" "));
+const LOCAL = { es: ES_WORDS, fr: FR_WORDS, it: IT_WORDS };
+// words spelt the same in English and that language: they count for neither
+const BOTH = {
+  es: new Set(["a", "no", "me", "e", "o", "mi", "has", "ha"]),
+  fr: new Set(["a", "on", "me", "or", "as"]),
+  it: new Set(["a", "i", "in", "no", "e", "come", "do", "at"]),
+};
+function looksEnglish(text, lang = "es") {
+  text = String(text).replace(/https?:\/\/\S+/g, " ").replace(/\S+@\S+\.\S+/g, " ")
+    // a bare web address ("birdboxcoaching.com/it/learn") is not words
+    .replace(/\S+\.(com|org|net|ie|es|fr|it)(\/\S*)?/gi, " ");
+  const words = (text.toLowerCase().match(/[a-záéíóúñüàâçèêëîïôûùœì]+/g) || []);
   if (words.length < 3) return false;
+  const local = LOCAL[lang] || ES_WORDS, both = BOTH[lang] || BOTH.es;
   let en = 0, es = 0;
-  // words spelt the same in both languages count for neither
-  for (const w of words) { if (EN_WORDS.has(w)) en++; if (ES_WORDS.has(w) && !BOTH.has(w)) es++; }
+  for (const w of words) { if (EN_WORDS.has(w) && !both.has(w)) en++; if (local.has(w) && !both.has(w)) es++; }
   // Sentences we wrote in Spanish are recognised before this, so what is
   // left is names, dates and addresses, or English. Two everyday English
   // words is English, even with a Spanish date or name filled in ("…is
@@ -97,7 +107,7 @@ function looksEnglish(text) {
   return en >= 2 || (en >= 1 && es === 0);
 }
 
-function untranslated(missing, keep = []) {
+function untranslated(missing, keep = [], lang = "es") {
   // each sentence on its own: a line can be half Spanish, half English
   const sentences = [];
   for (const t of missing) for (const part of String(t).split(/(?<=[.!?:])\s+/)) if (part.trim()) sentences.push(part.trim());
@@ -110,7 +120,7 @@ function untranslated(missing, keep = []) {
       .replace(/\bThe (Gymnastics|Coaches|Endurance|Weightlifting) Course\b/gi, " ")
       .replace(/\bBirdBox( Coaching( Limited| Ltd)?| Learn| Academy| Mentorship)?\b/gi, " ");
     // already in Spanish (written in that language by the code itself)
-    return looksEnglish(plain);
+    return looksEnglish(plain, lang);
   });
 }
 
@@ -192,7 +202,7 @@ export function localise(email, lang, keep = []) {
   // a sentence that is part of a Spanish line we wrote (with a name or a
   // date filled in) is Spanish too
   const known = (sentence) => spanishPieces(dict).some((p) => p.fixed >= sentence.length * 0.4 && p.re.test(sentence));
-  const gaps = untranslated(new Set([...left].filter((t) => !done(t))), keep).filter((sentence) => !known(sentence));
+  const gaps = untranslated(new Set([...left].filter((t) => !done(t))), keep, lang).filter((sentence) => !known(sentence));
   if (gaps.length) return { ...email, lang: "en", missing: gaps };
   return { ...out, lang, missing: [] };
 }

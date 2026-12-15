@@ -89,6 +89,23 @@
       sale: function (p, end) { return "Black Friday : −" + p + " %, jusqu’au " + end + "."; },
       was: "au lieu de ",
     },
+    it: {
+      lang: "Scegli la lingua del corso", course: "Il tuo corso", cur: "Scegli la valuta",
+      where: "Dove ti trovi?", choose: "Scegli…", how: "Scegli come pagare",
+      full: "Pagamento unico", fullNote: "Un solo pagamento con carta. Accesso immediato.",
+      plan: "Pagamenti mensili", n: "Numero di pagamenti", of: " pagamenti da ", month: "/ mese ",
+      planNote: function (m) { return "Carta. Accesso immediato con il primo pagamento; il piano termina da solo dopo " + m + " pagamenti."; },
+      vatMaybe: "+ IVA dove prevista", vat: function (r) { return "+ IVA " + r + "%"; }, noVat: "senza IVA",
+      go: "Vai al pagamento sicuro →", opening: "Apertura del pagamento…",
+      vatInfo: "L’IVA si applica agli acquirenti di UE e Regno Unito, con l’aliquota del paese in cui ti trovi. ",
+      paidSite: "Appena hai pagato, ti inviamo via email come accedere a questo sito e il corso è già nel tuo account.",
+      paidLw: "Appena hai pagato, ti inviamo via email l’accesso a BirdBox Academy e il corso è già nel tuo account.",
+      already: "Sei già iscritto/a? ", mine: "Vai ai miei corsi →", lwLogin: "Accedi a BirdBox Academy →",
+      needCountry: "Prima scegli dove ti trovi.",
+      retry: " Riprova, oppure scrivi a info@birdboxcoaching.com.",
+      sale: function (p, end) { return "Black Friday: " + p + "% di sconto, fino al " + end + "."; },
+      was: "prima ",
+    },
   };
   function W() { return WORDS[state.language] || WORDS.en; }
 
@@ -186,7 +203,7 @@
     // in full shows the old price struck through
     if (o.sale) {
       var endTxt = "";
-      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
+      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
       box.appendChild(el("div", "ob-sale", (w.sale || WORDS.en.sale)(o.sale.percent, endTxt)));
     }
     var currencies = Object.keys(o.prices);

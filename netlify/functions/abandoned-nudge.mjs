@@ -157,8 +157,8 @@ function build(row, course, lang) {
     : null;
 
   const name = levelIn(course.title, lang);
-  const IN = { en: " in ", es: " en ", fr: " à " }[lang] || " in ";
-  const ON = { en: " on ", es: " el ", fr: " le " }[lang] || " on ";
+  const IN = { en: " in ", es: " en ", fr: " à ", it: " a " }[lang] || " in ";
+  const ON = { en: " on ", es: " el ", fr: " le ", it: " il " }[lang] || " on ";
   const title = name + (where ? IN + where : "") + (when ? ON + when : "");
 
   // Written the way it would be written by hand, because that is why
