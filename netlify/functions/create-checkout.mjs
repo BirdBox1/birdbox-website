@@ -63,7 +63,7 @@ function nice(isoDate, lang) {
 // A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
 // checkout wording in Spanish, and back to the Spanish pages afterwards.
 // Anything else is English, exactly as before.
-const SITE_LANGS = ["es", "fr", "it", "de", "pt"];
+const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl"];
 const ES = {
   first: "Nombre del participante",
   last: "Apellidos del participante",
@@ -134,6 +134,30 @@ const IT = {
   planSubmit: (first, plus, bal, m, parts) => `Oggi paghi ${first}${plus}. Il resto, ${bal}${plus}, viene addebitato su questa carta in ${m} pagamenti mensili (${parts}). 0% di interessi: paghi esattamente lo stesso totale del pagamento unico. È un impegno a pagare l’intero importo del corso.`,
   depositSubmit: (dep, plus, bal, days) => `Paghi un acconto di ${dep}${plus}. Il resto, ${bal}${plus}, verrà addebitato su questa carta ${days} giorni prima dell’inizio del corso.`,
   on: "il",
+};
+
+const PL = {
+  first: "Imię uczestnika",
+  last: "Nazwisko uczestnika",
+  onlineLang: "Język twojego kursu online wspierającego",
+  prereq: (p) => `Czy w ciągu ostatnich 5 lat ukończono ${p}?`,
+  yes: "Tak",
+  notYet: "Jeszcze nie, proszę o kontakt",
+  terms: "Przeczytano i akceptuję Warunki sprzedaży BirdBox Coaching oraz Przyjęcie ryzyka i zrzeczenie się odpowiedzialności.",
+  depositName: (t) => `${t} – zaliczka`,
+  planName: (t) => `${t} – pierwsza płatność`,
+  depositNote: (bal, days) => `Zaliczka. Pozostała kwota, ${bal}, zostanie pobrana automatycznie ${days} dni przed kursem.`,
+  planNote: (m, each, start) => `Pierwsza płatność. Potem płatności miesięczne (liczba: ${m}) po około ${each}, pobierane automatycznie z tej karty od ${start}. 0% odsetek: ta sama łączna kwota co przy jednorazowej płatności.`,
+  localNote: (pct, list) => `Obniżone o ${pct}% względem ${list}, aby wyrównać kurs walut.`,
+  codeGift: (code, off, gift, pays) => `Kod ${code} zastosowany: ${off} zniżki. Karta podarunkowa ${gift} pokrywa ${pays} z VAT; resztę płacisz tutaj.`,
+  gift: (gift, pays) => `Karta podarunkowa ${gift} pokrywa ${pays} z VAT; resztę płacisz tutaj.`,
+  pass: (off, first, last) => `Uczestnictwo w Level 1 Online: ${off} zniżki. Zarezerwowane dla: ${first} ${last}.`,
+  code: (code, off) => `Kod ${code} zastosowany: ${off} zniżki.`,
+  vat: (pct) => `VAT (${pct}) zostanie doliczony przy płatności.`,
+  plusVat: " + VAT",
+  planSubmit: (first, plus, bal, m, parts) => `Dziś płacisz ${first}${plus}. Reszta, ${bal}${plus}, zostanie pobrana z tej karty w płatnościach miesięcznych (liczba: ${m}; ${parts}). 0% odsetek: płacisz dokładnie tę samą łączną kwotę co przy jednorazowej płatności. Kontynuując, zobowiązujesz się do zapłaty pełnej ceny kursu.`,
+  depositSubmit: (dep, plus, bal, days) => `Płacisz zaliczkę w wysokości ${dep}${plus}. Reszta, ${bal}${plus}, zostanie pobrana z tej karty ${days} dni przed rozpoczęciem kursu.`,
+  on: "–",
 };
 
 const PT = {
@@ -216,7 +240,7 @@ const __watched = async (req) => {
   try {
     const body = await req.json();
     const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
-    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
+    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
     const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";
