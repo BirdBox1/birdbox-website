@@ -134,10 +134,27 @@ ${JSON.stringify(input)}
   const data = await res.json();
   if (data.stop_reason === "max_tokens") throw new Error("translation was cut off (post too long)");
   const out = (data.content || []).find((c) => c.type === "tool_use")?.input;
-  if (!out || !Array.isArray(out.parts) || out.parts.length !== src.parts.length) {
-    throw new Error("translation came back with the wrong number of parts");
+  // On long posts the list of parts sometimes arrives as one block of
+  // text instead of a list; read it as a list.
+  if (out && typeof out.parts === "string") {
+    try { out.parts = JSON.parse(out.parts); } catch { /* checked below */ }
+  }
+  const got = Array.isArray(out?.parts) ? out.parts.length : typeof out?.parts;
+  if (got !== src.parts.length) {
+    throw new Error(`translation came back with the wrong number of parts (${got} of ${src.parts.length})`);
   }
   return out;
+}
+
+// One more try when the answer is incomplete: it is usually fine the
+// second time, and a post that fails twice is tried again next hour.
+async function translateWithRetry(src, language) {
+  try {
+    return await translate(src, language);
+  } catch (e) {
+    if (!/wrong number of parts/.test(e.message)) throw e;
+    return await translate(src, language);
+  }
 }
 
 // The post's blocks with the translated words put in place of the English.
@@ -178,7 +195,7 @@ const __watched = async () => {
   const results = [];
   for (const job of work.slice(0, PER_RUN)) {
     try {
-      const out = await translate(job.src, LANGUAGES[job.lang]);
+      const out = await translateWithRetry(job.src, LANGUAGES[job.lang]);
       const row = {
         post_id: job.post.id,
         lang: job.lang,
