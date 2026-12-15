@@ -63,7 +63,7 @@ function nice(isoDate, lang) {
 // A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
 // checkout wording in Spanish, and back to the Spanish pages afterwards.
 // Anything else is English, exactly as before.
-const SITE_LANGS = ["es", "fr", "it", "de"];
+const SITE_LANGS = ["es", "fr", "it", "de", "pt"];
 const ES = {
   first: "Nombre del participante",
   last: "Apellidos del participante",
@@ -136,6 +136,30 @@ const IT = {
   on: "il",
 };
 
+const PT = {
+  first: "Nome próprio do participante",
+  last: "Apelido do participante",
+  onlineLang: "Língua do teu curso online de apoio",
+  prereq: (p) => `Concluíste o ${p} nos últimos 5 anos?`,
+  yes: "Sim",
+  notYet: "Ainda não, por favor contactem-me",
+  terms: "Li e aceito os Termos de Venda da BirdBox Coaching e a Assunção de Risco e Exoneração de Responsabilidade.",
+  depositName: (t) => `${t} – sinal`,
+  planName: (t) => `${t} – primeiro pagamento`,
+  depositNote: (bal, days) => `Sinal. O restante, ${bal}, é cobrado automaticamente ${days} dias antes do curso.`,
+  planNote: (m, each, start) => `Primeiro pagamento. Seguem-se ${m} pagamentos mensais de cerca de ${each}, cobrados automaticamente neste cartão a partir de ${start}. 0% de juros: o mesmo total que pagar de uma só vez.`,
+  localNote: (pct, list) => `Reduzido ${pct}% face a ${list} para compensar a taxa de câmbio.`,
+  codeGift: (code, off, gift, pays) => `Código ${code} aplicado: ${off} de desconto. O cartão-oferta ${gift} cobre ${pays} com IVA incluído; pagas o resto aqui.`,
+  gift: (gift, pays) => `O cartão-oferta ${gift} cobre ${pays} com IVA incluído; pagas o resto aqui.`,
+  pass: (off, first, last) => `Participante do Level 1 Online: ${off} de desconto. Reservado para ${first} ${last}.`,
+  code: (code, off) => `Código ${code} aplicado: ${off} de desconto.`,
+  vat: (pct) => `O IVA (${pct}) é adicionado no pagamento.`,
+  plusVat: " + IVA",
+  planSubmit: (first, plus, bal, m, parts) => `Hoje pagas ${first}${plus}. O restante, ${bal}${plus}, é cobrado neste cartão em ${m} pagamentos mensais (${parts}). 0% de juros: pagas exatamente o mesmo total que pagarias de uma só vez. Ao continuar, comprometes-te a pagar o preço total do curso.`,
+  depositSubmit: (dep, plus, bal, days) => `Pagas um sinal de ${dep}${plus}. O restante, ${bal}${plus}, é cobrado neste cartão ${days} dias antes do início do curso.`,
+  on: "a",
+};
+
 const DE = {
   first: "Vorname der teilnehmenden Person",
   last: "Nachname der teilnehmenden Person",
@@ -192,7 +216,7 @@ const __watched = async (req) => {
   try {
     const body = await req.json();
     const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
-    const es = { es: ES, fr: FR, it: IT, de: DE }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
+    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
     const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";

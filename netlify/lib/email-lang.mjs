@@ -85,19 +85,21 @@ const ES_WORDS = new Set("de la que el en y a los del se las por un para con no 
 const FR_WORDS = new Set("le la les des du de un une et pour avec vous votre vos dans sur est pas ce cette ces qui que au aux nous il elle ils sont été être plus tout tous toutes ici merci bonjour si ou mais très votre déjà encore".split(" "));
 const IT_WORDS = new Set("il lo la gli le di del della dei delle degli e per con che un una uno tuo tua tuoi tue sono non nel nella nei alla al ai da dal dalla sei hai ha ci ti questo questa ecco grazie ciao corsi corso tutti tutte trovi puoi anche già ancora qui".split(" "));
 const DE_WORDS = new Set("der die das und ist nicht ein eine einen einem dem den des mit für auf du dein deine deinen dir dich wir uns unser unsere zu zum zur von im bei sind wird werden auch noch schon hier danke hallo kannst hast bist wenn oder aber nach vor über".split(" "));
-const LOCAL = { es: ES_WORDS, fr: FR_WORDS, it: IT_WORDS, de: DE_WORDS };
+const PT_WORDS = new Set("o os as um uma uns umas do da dos das no na nos nas ao aos pelo pela é são não com para por que tu te teu tua teus tuas ti nós nosso nossa estás tens podes vais foi ser estar também já aqui obrigado olá se ou mas depois antes sobre mais muito".split(" "));
+const LOCAL = { es: ES_WORDS, fr: FR_WORDS, it: IT_WORDS, de: DE_WORDS, pt: PT_WORDS };
 // words spelt the same in English and that language: they count for neither
 const BOTH = {
   es: new Set(["a", "no", "me", "e", "o", "mi", "has", "ha"]),
   fr: new Set(["a", "on", "me", "or", "as"]),
   it: new Set(["a", "i", "in", "no", "e", "come", "do", "at"]),
   de: new Set(["in", "an", "was", "will", "so", "also", "bitte", "hat", "man", "most"]),
+  pt: new Set(["a", "as", "do", "no", "me", "se", "e", "o", "para", "com"]),
 };
 function looksEnglish(text, lang = "es") {
   text = String(text).replace(/https?:\/\/\S+/g, " ").replace(/\S+@\S+\.\S+/g, " ")
     // a bare web address ("birdboxcoaching.com/it/learn") is not words
     .replace(/\S+\.(com|org|net|ie|es|fr|it)(\/\S*)?/gi, " ");
-  const words = (text.toLowerCase().match(/[a-záéíóúñüàâçèêëîïôûùœìäöß]+/g) || []);
+  const words = (text.toLowerCase().match(/[a-záéíóúñüàâçèêëîïôûùœìäößãõ]+/g) || []);
   if (words.length < 3) return false;
   const local = LOCAL[lang] || ES_WORDS, both = BOTH[lang] || BOTH.es;
   let en = 0, es = 0;

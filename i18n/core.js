@@ -28,7 +28,7 @@
 // /es/ in front, except the places that are English only (the shop, the
 // staff portal, files).
 
-export const LANGUAGES = ["es", "fr", "it", "de"];
+export const LANGUAGES = ["es", "fr", "it", "de", "pt"];
 
 // "Level 1" in a course name, per language. French keeps "Level" (as the
 // French team writes it: "TGC Level 1"); Spanish says "Nivel", Italian "Livello".
@@ -243,6 +243,9 @@ export function translateTree(root, dict, lang, missing) {
   const visit = (el) => {
     if (el.nodeType !== 1) return;
     const tag = el.tagName;
+    // a text box's own words are what the person types, but its hint
+    // (placeholder) is ours and is translated (15 Dec 2026)
+    if (tag.toUpperCase() === "TEXTAREA") { translateAttrs(el, dict, lang, missing); return; }
     if (SKIP.has(tag) || SKIP.has(tag.toUpperCase())) return;
     if (el.hasAttribute && el.hasAttribute("data-i18n-skip")) return;
 

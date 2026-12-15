@@ -14,6 +14,7 @@ import es from "../../i18n/es.json" with { type: "json" };
 import fr from "../../i18n/fr.json" with { type: "json" };
 import it from "../../i18n/it.json" with { type: "json" };
 import de from "../../i18n/de.json" with { type: "json" };
+import pt from "../../i18n/pt.json" with { type: "json" };
 
 const SITE = "https://birdboxcoaching.com";
 
@@ -21,7 +22,7 @@ const SITE = "https://birdboxcoaching.com";
 // the real website but kept out of search engines, so nobody lands on it
 // by chance. Set to true at launch, together with LIVE in /i18n/picker.js.
 const INDEXED = false;
-const DICTS = { es: addCountries(makeDict(es), "es"), fr: addCountries(makeDict(fr), "fr"), it: addCountries(makeDict(it), "it"), de: addCountries(makeDict(de), "de") };
+const DICTS = { es: addCountries(makeDict(es), "es"), fr: addCountries(makeDict(fr), "fr"), it: addCountries(makeDict(it), "it"), de: addCountries(makeDict(de), "de"), pt: addCountries(makeDict(pt), "pt") };
 
 export default async (request) => {
   const url = new URL(request.url);
@@ -85,4 +86,4 @@ export default async (request) => {
   return new Response("<!DOCTYPE html>\n" + document.documentElement.outerHTML, { status: res.status, headers });
 };
 
-export const config = { path: ["/es", "/es/*", "/fr", "/fr/*", "/it", "/it/*", "/de", "/de/*"] };
+export const config = { path: ["/es", "/es/*", "/fr", "/fr/*", "/it", "/it/*", "/de", "/de/*", "/pt", "/pt/*"] };

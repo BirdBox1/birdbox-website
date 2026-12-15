@@ -638,7 +638,7 @@ async function load() {
   // (Nathan, 14 Dec 2026): a Madrid link from an advert or a host lands
   // on the Spanish page. Not when the visitor picked English in the
   // language picker, or the link says ?lang=en.
-  if (window.BB_I18N_LIVE && !window.BB_LANG && ["es", "fr", "it", "de"].includes(course.language)) {
+  if (window.BB_I18N_LIVE && !window.BB_LANG && ["es", "fr", "it", "de", "pt"].includes(course.language)) {
     let chose = null;
     try { chose = localStorage.getItem("bb-lang"); } catch (e) {}
     const q = new URLSearchParams(location.search).get("lang");
@@ -1460,11 +1460,11 @@ function formatDates(c) {
 
   // same month, e.g. 22–23 August 2026
   if (s.year === e.year && s.month === e.month) {
-    // Spanish says "13–14 de febrero de 2027"
+    // Spanish says "13–14 de febrero de 2027", Portuguese "13–14 de fevereiro de 2027"
     // German "20.–21. März 2027"
     if (window.BB_LANG === "de") return Number(s.day) + ".–" + Number(e.day) + ". " +
       end.toLocaleDateString("de", { month: "long", year: "numeric", timeZone: tz });
-    return Number(s.day) + "–" + Number(e.day) + (window.BB_LANG === "es" ? " de " : " ") +
+    return Number(s.day) + "–" + Number(e.day) + (["es", "pt"].includes(window.BB_LANG) ? " de " : " ") +
       end.toLocaleDateString(window.BB_LANG || undefined, { month: "long", year: "numeric", timeZone: tz });
   }
 
