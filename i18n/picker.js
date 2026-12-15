@@ -11,10 +11,10 @@
 (function () {
   "use strict";
   var LIVE = false;
-  var LANGS = [{ code: "en", label: "EN", name: "English" }, { code: "es", label: "ES", name: "Español" }, { code: "fr", label: "FR", name: "Français" }];
+  var LANGS = [{ code: "en", label: "EN", name: "English" }, { code: "es", label: "ES", name: "Español" }, { code: "fr", label: "FR", name: "Français" }, { code: "it", label: "IT", name: "Italiano" }];
   window.BB_I18N_LIVE = LIVE;
 
-  var m = location.pathname.match(/^\/(es|fr)(\/|$)/);
+  var m = location.pathname.match(/^\/(es|fr|it)(\/|$)/);
   var here = m ? m[1] : "en";
   var english = m ? (location.pathname.slice(3) || "/") : location.pathname;
   if (!LIVE && here === "en") return;

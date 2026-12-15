@@ -28,11 +28,11 @@
 // /es/ in front, except the places that are English only (the shop, the
 // staff portal, files).
 
-export const LANGUAGES = ["es", "fr"];
+export const LANGUAGES = ["es", "fr", "it"];
 
 // "Level 1" in a course name, per language. French keeps "Level" (as the
-// French team writes it: "TGC Level 1"); Spanish says "Nivel".
-export const LEVEL_WORD = { es: "Nivel" };
+// French team writes it: "TGC Level 1"); Spanish says "Nivel", Italian "Livello".
+export const LEVEL_WORD = { es: "Nivel", it: "Livello" };
 export function levelIn(title, lang) {
   const w = LEVEL_WORD[lang];
   return w ? String(title || "").replace(/\bLevel\b/g, w) : title;

@@ -33,6 +33,7 @@ const MODEL = "claude-sonnet-4-6";
 const LANGUAGES = {
   es: "Spanish (neutral, suitable for Spain and Latin America; use tú)",
   fr: "French (for France, Belgium, Switzerland and Canada; use vous; keep \"Level 1\" and course names in English; say \"box\" for a CrossFit gym and \"coachs\" as the plural of coach)",
+  it: "Italian (use tu; write \"Livello 1\"; keep course names and movement names in English; \"palestra\" for a gym, \"box\" for a CrossFit gym; \"coach\" is invariable)",
 };
 
 // Posts per run, so one run stays well inside fifteen minutes.

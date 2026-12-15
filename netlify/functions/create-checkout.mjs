@@ -63,7 +63,7 @@ function nice(isoDate, lang) {
 // A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
 // checkout wording in Spanish, and back to the Spanish pages afterwards.
 // Anything else is English, exactly as before.
-const SITE_LANGS = ["es", "fr"];
+const SITE_LANGS = ["es", "fr", "it"];
 const ES = {
   first: "Nombre del participante",
   last: "Apellidos del participante",
@@ -112,6 +112,30 @@ const FR = {
   on: "le",
 };
 
+const IT = {
+  first: "Nome del partecipante",
+  last: "Cognome del partecipante",
+  onlineLang: "Lingua del corso online abbinato",
+  prereq: (p) => `Hai completato ${p} negli ultimi 5 anni?`,
+  yes: "Sì",
+  notYet: "Non ancora, contattatemi",
+  terms: "Ho letto e accetto le condizioni di vendita di BirdBox Coaching e l’accettazione dei rischi e liberatoria di responsabilità.",
+  depositName: (t) => `${t} — acconto`,
+  planName: (t) => `${t} — primo pagamento`,
+  depositNote: (bal, days) => `Acconto. Il saldo, ${bal}, viene addebitato automaticamente ${days} giorni prima del corso.`,
+  planNote: (m, each, start) => `Primo pagamento. Poi ${m} pagamenti mensili di circa ${each}, addebitati automaticamente su questa carta a partire dal ${start}. 0% di interessi: lo stesso totale del pagamento unico.`,
+  localNote: (pct, list) => `Ridotto del ${pct}% rispetto a ${list} per compensare il tasso di cambio.`,
+  codeGift: (code, off, gift, pays) => `Codice ${code} applicato: ${off} di sconto. La carta regalo ${gift} copre ${pays} IVA inclusa; il resto si paga qui.`,
+  gift: (gift, pays) => `La carta regalo ${gift} copre ${pays} IVA inclusa; il resto si paga qui.`,
+  pass: (off, first, last) => `Studente del Livello 1 Online: ${off} di sconto. Riservato a ${first} ${last}.`,
+  code: (code, off) => `Codice ${code} applicato: ${off} di sconto.`,
+  vat: (pct) => `L’IVA (${pct}) viene aggiunta al pagamento.`,
+  plusVat: " + IVA",
+  planSubmit: (first, plus, bal, m, parts) => `Oggi paghi ${first}${plus}. Il resto, ${bal}${plus}, viene addebitato su questa carta in ${m} pagamenti mensili (${parts}). 0% di interessi: paghi esattamente lo stesso totale del pagamento unico. È un impegno a pagare l’intero importo del corso.`,
+  depositSubmit: (dep, plus, bal, days) => `Paghi un acconto di ${dep}${plus}. Il resto, ${bal}${plus}, verrà addebitato su questa carta ${days} giorni prima dell’inizio del corso.`,
+  on: "il",
+};
+
 function addMonths(isoDate, months) {
   const [y, m, d] = isoDate.split("-").map(Number);
   const target = new Date(Date.UTC(y, m - 1 + months, 1));
@@ -144,7 +168,7 @@ const __watched = async (req) => {
   try {
     const body = await req.json();
     const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
-    const es = { es: ES, fr: FR }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
+    const es = { es: ES, fr: FR, it: IT }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
     const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";
