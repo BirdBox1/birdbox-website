@@ -68,12 +68,12 @@ export function siteLang(v) {
   return LANGUAGES.includes(s) ? s : "en";
 }
 
-// https://birdboxcoaching.com/learn/ -> https://birdboxcoaching.com/es/learn/
+// https://birdboxcoaching.com/learn/ -> https://birdboxcoaching.com/es/learn/ (or /fr/...)
 function localUrl(href, lang) {
   const m = String(href || "").match(/^(https?:\/\/(?:www\.)?birdboxcoaching\.com)(\/[^?#]*)?([?#].*)?$/i);
   if (!m) return href;
   const path = m[2] || "/";
-  if (/^\/(es)(\/|$)/.test(path) || /^\/(shop|portal|learn\/portfolio|learn\/rate|manuals|\.netlify)(\/|$)/.test(path)) return href;
+  if (new RegExp("^/(" + LANGUAGES.join("|") + ")(/|$)").test(path) || /^\/(shop|portal|learn\/portfolio|learn\/rate|manuals|\.netlify)(\/|$)/.test(path)) return href;
   if (/\.(pdf|png|jpe?g|gif|webp|svg|ics|mp4)$/i.test(path)) return href;
   return m[1] + "/" + lang + path + (m[3] || "");
 }
@@ -135,7 +135,29 @@ export function localise(email, lang, keep = []) {
     const wrapped = /<html[\s>]/i.test(email.html) ? email.html : `<!DOCTYPE html><html><head></head><body>${email.html}</body></html>`;
     const { document } = parseHTML(wrapped);
     translateTree(document.body, dict, lang, missing);
-    for (const a of document.querySelectorAll("a[href]")) a.setAttribute("href", localUrl(a.getAttribute("href"), lang));
+    for (const a of document.querySelectorAll("a[href]")) {
+      const was = a.getAttribute("href"), now = localUrl(was, lang);
+      a.setAttribute("href", now);
+      // a link that shows its own address shows the Spanish one too,
+      // written the same way ("https://…/c/x/" or "birdboxcoaching.com/learn")
+      if (now !== was) {
+        const shown = a.textContent.trim(), bare = (u) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
+        if (shown === was) a.textContent = now;
+        else if (shown === bare(was)) a.textContent = bare(now);
+      }
+    }
+    // addresses written out in a sentence ("See your listing: https://…")
+    const walkText = (n) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3 && /birdboxcoaching\.com/i.test(c.nodeValue)) {
+          c.nodeValue = c.nodeValue.replace(/https?:\/\/(?:www\.)?birdboxcoaching\.com[^\s<>"')]*/gi, (u) => {
+            const end = u.match(/[.,;:]+$/); const core = end ? u.slice(0, -end[0].length) : u;
+            return localUrl(core, lang) + (end ? end[0] : "");
+          });
+        } else if (c.nodeType === 1 && !/^(SCRIPT|STYLE|A)$/i.test(c.tagName)) walkText(c);
+      }
+    };
+    walkText(document.body);
     document.documentElement.setAttribute("lang", lang);
     out.html = /<html[\s>]/i.test(email.html) ? "<!DOCTYPE html>\n" + document.documentElement.outerHTML : document.body.innerHTML;
   }

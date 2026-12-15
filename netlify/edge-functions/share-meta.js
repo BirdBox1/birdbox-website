@@ -51,7 +51,7 @@ export default async (request, context) => {
     // asked for by the Spanish site's edge function (lang.js): the preview
     // in that language (14 Dec 2026)
     const asked = request.headers.get("x-bb-lang") || url.searchParams.get("bb_lang");
-    const lang = asked === "es" ? "es" : "en";
+    const lang = ["es", "fr"].includes(asked) ? asked : "en";
     if (parts[0] === "c" && parts[1]) { meta = await seminar(parts[1], lang); missing = !meta; }
     else if (parts[0] === "blog" && parts[1] && parts[1] !== "index.html") meta = await post(parts[1], lang);
     else if (parts[0] === "trainer-directory" && parts[1] === "coach" && parts[2]) meta = await coach(parts[2], url.origin);
@@ -138,6 +138,8 @@ async function seminar(slug, lang = "en") {
   const brand = BRAND[c.brand] || "BirdBox Coaching";
   const kind = lang === "es"
     ? (c.type === "workshop" ? `Taller de ${brand}.` : `Seminario presencial de ${brand}.`)
+    : lang === "fr"
+    ? (c.type === "workshop" ? `Atelier ${brand}.` : `Séminaire ${brand} en présentiel.`)
     : (c.type === "workshop" ? `${brand} workshop.` : `${brand} live seminar.`);
   const description = [first, (lang === "en" && c.summary) || kind].filter(Boolean).join(". ");
   const image = `${SITE}/share/${c.brand === "tgc" || c.brand === "tcc" ? "seminar-" + c.brand : "seminar-birdbox"}.jpg`;
@@ -234,7 +236,7 @@ async function coach(slug, origin) {
 // "10–11 Oct 2026", "30 Oct – 1 Nov 2026" or "10 Oct 2026", in the venue's time zone.
 function dates(start, end, tz, lang = "en") {
   if (!start) return "";
-  const f = (d, o) => new Date(d).toLocaleDateString(lang === "es" ? "es" : "en-GB", { timeZone: tz || "UTC", ...o });
+  const f = (d, o) => new Date(d).toLocaleDateString(lang === "en" ? "en-GB" : lang, { timeZone: tz || "UTC", ...o });
   const s = { d: f(start, { day: "numeric" }), m: f(start, { month: "short" }), y: f(start, { year: "numeric" }) };
   if (!end) return `${s.d} ${s.m} ${s.y}`;
   const e = { d: f(end, { day: "numeric" }), m: f(end, { month: "short" }), y: f(end, { year: "numeric" }) };

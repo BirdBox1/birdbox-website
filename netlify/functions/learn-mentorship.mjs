@@ -13,6 +13,7 @@
 //         holds the time and takes the €150 from their saved card
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { db, json, userFrom } from "../lib/directory.mjs";
 import { MENTOR_TEAM } from "../../portal/mentor/mentor-team.js";
 import { openingSlots, bookDiscoveryCall, CALL_FEE_CENTS, moveByMentee, cancelByMentee, canMove, movedAlready, refundIfCancelled, MOVE_HOURS, REFUND_HOURS, subscriptionCheckout, billingPortal } from "../lib/mentorship-flow.mjs";
@@ -44,7 +45,7 @@ const __watched = async (req) => {
       }
       if (body.action === "subscribe" || body.action === "manage") {
         // back to the Spanish Learn page when they came from it (14 Dec 2026)
-        const back = new URL(req.url).origin + (["es"].includes(req.headers.get("x-bb-lang")) ? "/" + req.headers.get("x-bb-lang") : "");
+        const back = new URL(req.url).origin + (LANGUAGES.includes(req.headers.get("x-bb-lang")) ? "/" + req.headers.get("x-bb-lang") : "");
         const r = body.action === "subscribe" ? await subscriptionCheckout(a, back) : await billingPortal(a, back);
         return r.error ? json({ error: r.error }, 409) : json({ ok: true, url: r.url });
       }

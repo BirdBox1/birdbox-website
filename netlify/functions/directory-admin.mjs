@@ -17,6 +17,7 @@
 // POST { action: "seen" }                     clears the "new" marks
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { levelIn } from "../../i18n/core.js"; // "Level" in course names, per language
 import {
   db, json, SITE_URL, BRANDS, PROFILE_FIELDS, qualificationsFor, statusOf, uniqueSlug,
   userFrom, sendMail, sendToCoach, esc, photoUrl, RELEASED, readAll, qualTitle,
@@ -361,7 +362,7 @@ async function tellCoursesAdded(p) {
   await sendToCoach(p, (L) => {
     const lines = rows.map((r) => {
       const when = r.course_month ? new Date(r.course_month).toLocaleDateString(L === "en" ? "en-GB" : L, { month: "long", year: "numeric", timeZone: "UTC" }) : "";
-      const title = L === "es" ? qualTitle(r).replace(/\bLevel\b/g, "Nivel") : qualTitle(r);
+      const title = levelIn(qualTitle(r), L);
       return title + ([when, r.location].filter(Boolean).length ? ` (${[when, r.location].filter(Boolean).join(", ")})` : "");
     });
     const intro = `Good news: we have checked ${single ? "the course" : "the courses"} you sent us and ${single ? "it is" : "they are"} now on your BirdBox Trainer Directory listing.`;

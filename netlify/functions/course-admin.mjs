@@ -9,6 +9,7 @@
 // pretending to have done it.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { levelIn } from "../../i18n/core.js"; // "Level" in course names, per language
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { sendConfirmation, recordInstalmentPaid, invoiceIntent } from "./stripe-webhook.mjs";
@@ -1177,7 +1178,7 @@ function shortTime(iso, tz) {
 
 // "TCC Level 1 — Sevilla" -> "TCC Nivel 1 — Sevilla"
 function titleIn(title, lang) {
-  return lang === "es" ? String(title || "").replace(/\bLevel\b/g, "Nivel") : title;
+  return levelIn(title, lang);
 }
 
 function formatMoney(cents, currency, lang = "en") {

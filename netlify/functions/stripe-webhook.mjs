@@ -26,6 +26,7 @@
 // back on their own. Most of them do come back when asked.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { isMentorshipApply, onMentorshipCardSaved } from "../lib/mentorship-apply.mjs";
 import { isMentorshipCall, confirmBooked, isMentorshipSub, onSubscriptionConfirmed, mentorshipSubMeta, onSubscriptionPaymentFailed } from "../lib/mentorship-flow.mjs";
 import Stripe from "stripe";
@@ -174,7 +175,7 @@ async function rememberLanguage(session) {
   try {
     const lang = session?.metadata?.site_language;
     const customer = typeof session?.customer === "string" ? session.customer : session?.customer?.id;
-    if (!customer || !["es"].includes(lang) || isMentorshipApply(session)) return;
+    if (!customer || !LANGUAGES.includes(lang) || isMentorshipApply(session)) return;
     await stripe.customers.update(customer, { preferred_locales: [lang, "en"] });
   } catch (err) {
     console.error("Could not set the Stripe language for", session?.id, err.message);
@@ -317,7 +318,7 @@ async function onCheckoutCompleted(session) {
       last_name: lastName,
       email: meta.locked_email || details.email,
       // booked on the Spanish site: later emails go in Spanish too
-      site_language: ["es"].includes(meta.site_language) ? meta.site_language : null,
+      site_language: LANGUAGES.includes(meta.site_language) ? meta.site_language : null,
       phone: details.phone || null,
       country: details.address?.country || null,
       waiver_signed_at: signedAt,
@@ -1835,7 +1836,7 @@ async function recordAbandoned(session, reason, fallbackEmail) {
     first_name: firstName,
     last_name: lastName,
     // the language of the website they were booking on, for the reminder
-    site_language: ["es"].includes(meta.site_language) ? meta.site_language : null,
+    site_language: LANGUAGES.includes(meta.site_language) ? meta.site_language : null,
     abandoned_at: new Date().toISOString(),
   }, { onConflict: "stripe_session_id" });
 

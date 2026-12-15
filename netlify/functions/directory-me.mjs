@@ -14,6 +14,7 @@
 // profile that was already waiting for them.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import {
   db, json, OFFICE, SITE_URL, BRANDS, PROFILE_FIELDS, qualificationsFor, statusOf,
   uniqueSlug, userFrom, sendMail, esc, photoUrl, qualTitle,
@@ -39,7 +40,7 @@ const __watched = async (req) => {
       // The language they use the site in, only to choose the language of
       // the emails we send them (the listing is the same in every language).
       const lang = String(req.headers.get("x-bb-lang") || "").toLowerCase();
-      body.site_language = ["es"].includes(lang) ? lang : null;
+      body.site_language = LANGUAGES.includes(lang) ? lang : null;
       const res = await save(profile, user, email, body);
       if (res.error) return json(res, 400);
       profile = res.profile;

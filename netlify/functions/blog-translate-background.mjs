@@ -30,7 +30,10 @@ const supabase = createClient(
 const MODEL = "claude-sonnet-4-6";
 
 // The website's languages (must match LANGUAGES in /i18n/core.js).
-const LANGUAGES = { es: "Spanish (neutral, suitable for Spain and Latin America; use tú)" };
+const LANGUAGES = {
+  es: "Spanish (neutral, suitable for Spain and Latin America; use tú)",
+  fr: "French (for France, Belgium, Switzerland and Canada; use vous; keep \"Level 1\" and course names in English; say \"box\" for a CrossFit gym and \"coachs\" as the plural of coach)",
+};
 
 // Posts per run, so one run stays well inside fifteen minutes.
 const PER_RUN = 8;

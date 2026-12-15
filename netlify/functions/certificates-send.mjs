@@ -21,6 +21,7 @@
 // already has theirs is skipped, so calling twice can never send twice.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { levelIn } from "../../i18n/core.js"; // "Level" in course names, per language
 import { createClient } from "@supabase/supabase-js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
@@ -878,7 +879,7 @@ async function sendEmail({ to, lang, build, filename, pdf, brand, workshop = fal
 
 // "TGC Level 1 — Madrid" -> "TGC Nivel 1 — Madrid"
 function titleIn(title, lang) {
-  return lang === "es" ? String(title || "").replace(/\bLevel\b/g, "Nivel") : title;
+  return levelIn(title, lang);
 }
 
 async function officeNote(key, subject, text) {

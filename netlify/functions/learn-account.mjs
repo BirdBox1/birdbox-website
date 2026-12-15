@@ -27,6 +27,7 @@
 // payment; "portal" only opens Stripe's own page for one of their plans.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { shopOrders, shopInvoice } from "../lib/shop-orders.mjs";
 import Stripe from "stripe";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -57,7 +58,7 @@ const TIER = {
 };
 
 const __watched = async (req, context) => {
-  LANG_PREFIX = ["es"].includes(req.headers.get("x-bb-lang")) ? "/" + req.headers.get("x-bb-lang") : "";
+  LANG_PREFIX = LANGUAGES.includes(req.headers.get("x-bb-lang")) ? "/" + req.headers.get("x-bb-lang") : "";
   const user = await userFrom(req);
   if (!user) return json({ error: "Please log in again." }, 401);
   const email = String(user.email || "").trim().toLowerCase();

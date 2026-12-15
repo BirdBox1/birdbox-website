@@ -11,6 +11,7 @@
 import { parseHTML } from "https://esm.sh/linkedom@0.18.12";
 import { LANGUAGES, makeDict, addCountries, translateTree, translateHead, stripLang } from "../../i18n/core.js";
 import es from "../../i18n/es.json" with { type: "json" };
+import fr from "../../i18n/fr.json" with { type: "json" };
 
 const SITE = "https://birdboxcoaching.com";
 
@@ -18,7 +19,7 @@ const SITE = "https://birdboxcoaching.com";
 // the real website but kept out of search engines, so nobody lands on it
 // by chance. Set to true at launch, together with LIVE in /i18n/picker.js.
 const INDEXED = false;
-const DICTS = { es: addCountries(makeDict(es), "es") };
+const DICTS = { es: addCountries(makeDict(es), "es"), fr: addCountries(makeDict(fr), "fr") };
 
 export default async (request) => {
   const url = new URL(request.url);
@@ -82,4 +83,4 @@ export default async (request) => {
   return new Response("<!DOCTYPE html>\n" + document.documentElement.outerHTML, { status: res.status, headers });
 };
 
-export const config = { path: ["/es", "/es/*"] };
+export const config = { path: ["/es", "/es/*", "/fr", "/fr/*"] };

@@ -14,6 +14,7 @@
 // A seminar or workshop booking counts as well as an online course.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { createClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
 import { signLearnLink } from "./learnworlds.mjs";
@@ -28,7 +29,7 @@ const __watched = async (req) => {
   const url = new URL(req.url);
   // opened from a Spanish email (/es/learn/start, passed on by the
   // translated site's edge function as bb_lang): land on Spanish Learn
-  const origin = url.origin + (["es"].includes(url.searchParams.get("bb_lang")) ? "/" + url.searchParams.get("bb_lang") : "");
+  const origin = url.origin + (LANGUAGES.includes(url.searchParams.get("bb_lang")) ? "/" + url.searchParams.get("bb_lang") : "");
   const email = String(url.searchParams.get("e") || "").trim().toLowerCase();
   const x = parseInt(url.searchParams.get("x") || "0", 10);
   const sig = String(url.searchParams.get("s") || "");

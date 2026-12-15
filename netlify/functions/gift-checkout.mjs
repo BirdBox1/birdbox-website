@@ -18,6 +18,7 @@
 // different rates is a multi-purpose voucher, taxed when it is spent.
 
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import Stripe from "stripe";
 import { json } from "../lib/directory.mjs";
 import {
@@ -126,10 +127,10 @@ const __watched = async (req, context) => {
         message,
         send_on: sendOn,
         // bought on the Spanish site: the emails with the sale in Spanish
-        ...(["es"].includes(b.lang) ? { site_language: b.lang } : {}),
+        ...(LANGUAGES.includes(b.lang) ? { site_language: b.lang } : {}),
       },
-      success_url: `${origin}${["es"].includes(b.lang) ? "/" + b.lang : ""}/gift/?paid=1`,
-      cancel_url: `${origin}${["es"].includes(b.lang) ? "/" + b.lang : ""}/gift/`,
+      success_url: `${origin}${LANGUAGES.includes(b.lang) ? "/" + b.lang : ""}/gift/?paid=1`,
+      cancel_url: `${origin}${LANGUAGES.includes(b.lang) ? "/" + b.lang : ""}/gift/`,
     });
 
     return json({ url: session.url });

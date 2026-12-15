@@ -28,7 +28,15 @@
 // /es/ in front, except the places that are English only (the shop, the
 // staff portal, files).
 
-export const LANGUAGES = ["es"];
+export const LANGUAGES = ["es", "fr"];
+
+// "Level 1" in a course name, per language. French keeps "Level" (as the
+// French team writes it: "TGC Level 1"); Spanish says "Nivel".
+export const LEVEL_WORD = { es: "Nivel" };
+export function levelIn(title, lang) {
+  const w = LEVEL_WORD[lang];
+  return w ? String(title || "").replace(/\bLevel\b/g, w) : title;
+}
 
 // Pages that stay English whatever language is picked (Nathan, 14 Dec
 // 2026: the shop stays English; the staff portal is staff only).
