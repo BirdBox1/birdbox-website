@@ -28,13 +28,15 @@
 // /es/ in front, except the places that are English only (the shop, the
 // staff portal, files).
 
-export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl"];
+export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja"];
 
 // "Level 1" in a course name, per language. French keeps "Level" (as the
 // French team writes it: "TGC Level 1"); Spanish says "Nivel", Italian "Livello".
-export const LEVEL_WORD = { es: "Nivel", it: "Livello" };
+export const LEVEL_WORD = { es: "Nivel", it: "Livello", ja: "レベル" };
 export function levelIn(title, lang) {
   const w = LEVEL_WORD[lang];
+  // Japanese writes it as CrossFit Japan does, with no space: "レベル1"
+  if (w && lang === "ja") return String(title || "").replace(/\bLevel\s*(?=\d)/g, w).replace(/\bLevel\b/g, w);
   return w ? String(title || "").replace(/\bLevel\b/g, w) : title;
 }
 

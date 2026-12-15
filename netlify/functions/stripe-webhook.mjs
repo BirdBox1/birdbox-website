@@ -2279,6 +2279,10 @@ function formatDates(course, locale = "en-GB") {
     part(start, { month: "long", year: "numeric" }) ===
     part(end, { month: "long", year: "numeric" });
 
+  if (sameMonth && String(locale).startsWith("ja")) {
+    // Japanese: "2027年3月20日〜21日"
+    return part(end, { year: "numeric", month: "long" }) + part(start, { day: "numeric" }) + "〜" + part(end, { day: "numeric" });
+  }
   if (sameMonth) {
     // German writes the day with a full stop: "20.–21. März 2027"
     return part(start, { day: "numeric" }) + (String(locale).startsWith("de") ? "." : "") + "–" +

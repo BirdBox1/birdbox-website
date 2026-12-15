@@ -63,7 +63,7 @@ function nice(isoDate, lang) {
 // A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
 // checkout wording in Spanish, and back to the Spanish pages afterwards.
 // Anything else is English, exactly as before.
-const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl"];
+const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl", "ja"];
 const ES = {
   first: "Nombre del participante",
   last: "Apellidos del participante",
@@ -134,6 +134,30 @@ const IT = {
   planSubmit: (first, plus, bal, m, parts) => `Oggi paghi ${first}${plus}. Il resto, ${bal}${plus}, viene addebitato su questa carta in ${m} pagamenti mensili (${parts}). 0% di interessi: paghi esattamente lo stesso totale del pagamento unico. È un impegno a pagare l’intero importo del corso.`,
   depositSubmit: (dep, plus, bal, days) => `Paghi un acconto di ${dep}${plus}. Il resto, ${bal}${plus}, verrà addebitato su questa carta ${days} giorni prima dell’inizio del corso.`,
   on: "il",
+};
+
+const JA = {
+  first: "参加者の名",
+  last: "参加者の姓",
+  onlineLang: "サポート用オンラインコースの言語",
+  prereq: (p) => `過去5年以内に${p}を修了していますか？`,
+  yes: "はい",
+  notYet: "まだです。連絡をください",
+  terms: "BirdBox Coachingの販売規約、およびリスクの引き受けと免責事項を読み、同意します。",
+  depositName: (t) => `${t}（デポジット）`,
+  planName: (t) => `${t}（初回のお支払い）`,
+  depositNote: (bal, days) => `デポジットです。残額${bal}はコース開始の${days}日前に自動で請求されます。`,
+  planNote: (m, each, start) => `初回のお支払いです。その後、${start}からこのカードに毎月約${each}が自動で請求されます（全${m}回）。金利0%：一括払いと同じ合計金額です。`,
+  localNote: (pct, list) => `為替レートに合わせて、${list}から${pct}%割引しています。`,
+  codeGift: (code, off, gift, pays) => `コード${code}を適用しました：${off}割引。ギフトカード${gift}でVAT込み${pays}をお支払いいただき、残りをこちらでお支払いください。`,
+  gift: (gift, pays) => `ギフトカード${gift}でVAT込み${pays}をお支払いいただき、残りをこちらでお支払いください。`,
+  pass: (off, first, last) => `レベル1オンライン受講者：${off}割引。${last} ${first}様のお席です。`,
+  code: (code, off) => `コード${code}を適用しました：${off}割引。`,
+  vat: (pct) => `お支払い時にVAT（${pct}）が加算されます。`,
+  plusVat: "（税別）",
+  planSubmit: (first, plus, bal, m, parts) => `本日のお支払いは${first}${plus}です。残額${bal}${plus}は、このカードに月々${m}回（${parts}）で請求されます。金利0%：一括払いとまったく同じ合計金額です。続行すると、コース料金の全額をお支払いいただくことに同意したことになります。`,
+  depositSubmit: (dep, plus, bal, days) => `デポジット${dep}${plus}をお支払いいただきます。残額${bal}${plus}は、コース開始の${days}日前にこのカードに請求されます。`,
+  on: "、",
 };
 
 const PL = {
@@ -240,7 +264,7 @@ const __watched = async (req) => {
   try {
     const body = await req.json();
     const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
-    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
+    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL, ja: JA }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
     const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";
