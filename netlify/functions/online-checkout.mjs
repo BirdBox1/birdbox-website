@@ -78,13 +78,14 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 // with our two lines of text in English.
 const STRIPE_LOCALES = ["es", "fr", "it", "de", "pt"];
 function stripeWords(language) {
-  const es = language === "es", fr = language === "fr", it = language === "it", de = language === "de", pt = language === "pt", pl = language === "pl", ja = language === "ja";
+  const es = language === "es", fr = language === "fr", it = language === "it", de = language === "de", pt = language === "pt", pl = language === "pl", ja = language === "ja", ko = language === "ko";
   return {
     locale: STRIPE_LOCALES.includes(language) ? language : "auto",
     description: es
       ? "Curso online. Acceso inmediato: te enviamos tus datos de acceso por email en cuanto pagas."
       : fr ? "Cours en ligne. Accès immédiat : vos identifiants vous sont envoyés par e-mail dès le paiement."
       : it ? "Corso online. Accesso immediato: ti inviamo i dati di accesso via email appena hai pagato."
+      : ko ? "온라인 과정. 바로 이용 가능: 결제 후 로그인 정보를 이메일로 보내 드립니다."
       : ja ? "オンラインコース。すぐにご利用いただけます：お支払い後、ログイン情報をメールでお送りします。"
       : pl ? "Kurs online. Natychmiastowy dostęp: dane logowania otrzymasz e-mailem zaraz po płatności."
       : pt ? "Curso online. Acesso imediato: recebes os teus dados de acesso por e-mail assim que pagares."
@@ -97,6 +98,8 @@ function stripeWords(language) {
         "et je comprends que je perds mon droit de rétractation et que le cours n’est pas remboursable une fois l’accès donné."
       : it ? "Accetto le condizioni di vendita di BirdBox Coaching. Chiedo che l’accesso inizi subito " +
         "e capisco di perdere il diritto di recesso e che il corso non è rimborsabile una volta dato l’accesso."
+      : ko ? "BirdBox Coaching의 판매 약관에 동의합니다. 즉시 수강을 시작하기를 원하며, " +
+        "이로 인해 청약 철회권을 잃고 과정이 열린 후에는 환불되지 않는다는 것을 이해합니다."
       : ja ? "BirdBox Coachingの販売規約に同意します。すぐに受講を開始することを希望し、" +
         "それにより撤回権を失うこと、またコースの利用開始後は返金されないことを理解しています。"
       : pl ? "Akceptuję Warunki sprzedaży BirdBox Coaching. Chcę, aby dostęp rozpoczął się natychmiast, " +

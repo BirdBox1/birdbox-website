@@ -103,6 +103,12 @@ const DE_LABEL = (label) => label
   .replace(/^(\w+) Level (\d+) seminar$/, "$1 Level $2 Seminar")
   .replace(/^(\w+) seminar$/, "$1 Seminar")
   .replace(/^(\w+) workshop$/, "$1 Workshop");
+// lang "ko" (15 Dec 2026): "TGC Level 1 온라인 과정"; Korean keeps "Level" as CrossFit Korea does
+const KO_LABEL = (label) => label
+  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => b + (d ? " Level " + d : "") + " 온라인 과정")
+  .replace(/^(\w+) Level (\d+) seminar$/, "$1 Level $2 세미나")
+  .replace(/^(\w+) seminar$/, "$1 세미나")
+  .replace(/^(\w+) workshop$/, "$1 워크숍");
 // lang "ja" (15 Dec 2026): "TGC レベル1のオンラインコース"; Japanese writes レベル as CrossFit Japan does
 const JA_LABEL = (label) => label
   .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => b + (d ? " レベル" + d : "") + "のオンラインコース")
@@ -133,17 +139,18 @@ const FR_LABEL = (label) => label
   .replace(/^(\w+) workshop$/, "atelier $1");
 
 export function historyLine(h, lang = "en") {
-  const es = lang === "es", fr = lang === "fr", it = lang === "it", de = lang === "de", pt = lang === "pt", pl = lang === "pl", ja = lang === "ja";
+  const es = lang === "es", fr = lang === "fr", it = lang === "it", de = lang === "de", pt = lang === "pt", pl = lang === "pl", ja = lang === "ja", ko = lang === "ko";
   const item = (label) => es ? "tu " + ES_LABEL(label) : fr ? "votre " + FR_LABEL(label)
-    : it ? "il tuo " + IT_LABEL(label) : de ? (/ seminar$/.test(label) ? "dein " : "deinen ") + DE_LABEL(label) : pt ? "o teu " + PT_LABEL(label) : pl ? (/ seminar$/.test(label) ? "twoje " : "twój ") + PL_LABEL(label) : ja ? JA_LABEL(label) : "your " + label;
+    : it ? "il tuo " + IT_LABEL(label) : de ? (/ seminar$/.test(label) ? "dein " : "deinen ") + DE_LABEL(label) : pt ? "o teu " + PT_LABEL(label) : pl ? (/ seminar$/.test(label) ? "twoje " : "twój ") + PL_LABEL(label) : ja ? JA_LABEL(label) : ko ? KO_LABEL(label) : "your " + label;
   const parts = [];
   for (const o of h.online.slice(0, 2)) parts.push(item(o));
-  if (h.programming) parts.push(es ? "tu programación de BirdBox" : fr ? "votre programmation BirdBox" : it ? "la tua programmazione BirdBox" : de ? "dein BirdBox Programming" : pt ? "a tua programação BirdBox" : pl ? "twoje programowanie BirdBox" : ja ? "BirdBoxのプログラミング" : "your BirdBox programming");
+  if (h.programming) parts.push(es ? "tu programación de BirdBox" : fr ? "votre programmation BirdBox" : it ? "la tua programmazione BirdBox" : de ? "dein BirdBox Programming" : pt ? "a tua programação BirdBox" : pl ? "twoje programowanie BirdBox" : ja ? "BirdBoxのプログラミング" : ko ? "BirdBox 프로그래밍" : "your BirdBox programming");
   const s = h.seminars[0];
   if (s) parts.push(item(s.label) + (s.city || s.year ? (ja ? "（" + [s.city, s.year].filter(Boolean).join("、") + "）" : " (" + [s.city, s.year].filter(Boolean).join(", ") + ")") : ""));
   const list = parts.slice(0, 3);
   if (list.length <= 1) return list.join("");
   if (ja) return list.join("、");
+  if (ko) return list.join(", ");
   return list.slice(0, -1).join(", ") + (es ? " y " : fr ? " et " : it ? " e " : de ? " und " : pt ? " e " : pl ? " i " : " and ") + list[list.length - 1];
 }
 
@@ -173,6 +180,14 @@ export function welcomeBack(h, course, lang = "en") {
     const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
     const l = historyLine(rest, "de");
     return l ? "Schön, dich wiederzusehen: Wir kennen dich durch " + l + "." : "Schön, dich wiederzusehen.";
+  }
+  if (lang === "ko") {
+    if (same) return "다시 뵙게 되어 반갑습니다. " + name + " 과정을 재수강하시는군요" +
+      (same.city || same.year ? " (첫 수강: " + [same.city, same.year].filter(Boolean).join(", ") + ")" : "") + ".";
+    if (h.onlineKeys.includes(key)) return "다시 뵙게 되어 반갑습니다. 온라인 과정에 이어 " + name + " 과정을 대면으로 수강하시는군요.";
+    const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
+    const l = historyLine(rest, "ko");
+    return l ? "다시 뵙게 되어 반갑습니다. 이전에 함께한 과정: " + l + "." : "다시 뵙게 되어 반갑습니다.";
   }
   if (lang === "ja") {
     const n = JA_NAME(name);

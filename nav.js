@@ -71,7 +71,7 @@
   function tidy(path) {
     var p = String(path || "").split("?")[0].split("#")[0];
     // /es/tcc is the same page as /tcc in Spanish (/fr/tcc in French)
-    p = p.replace(/^\/(es|fr|it|de|pt|pl|ja)(\/|$)/, "/");
+    p = p.replace(/^\/(es|fr|it|de|pt|pl|ja|ko)(\/|$)/, "/");
     p = p.replace(/\/index\.html$/, "/");
     if (p.length > 1) p = p.replace(/\/+$/, "");
     return p || "/";

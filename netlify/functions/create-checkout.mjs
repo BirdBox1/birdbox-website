@@ -63,7 +63,7 @@ function nice(isoDate, lang) {
 // A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
 // checkout wording in Spanish, and back to the Spanish pages afterwards.
 // Anything else is English, exactly as before.
-const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl", "ja"];
+const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
 const ES = {
   first: "Nombre del participante",
   last: "Apellidos del participante",
@@ -134,6 +134,30 @@ const IT = {
   planSubmit: (first, plus, bal, m, parts) => `Oggi paghi ${first}${plus}. Il resto, ${bal}${plus}, viene addebitato su questa carta in ${m} pagamenti mensili (${parts}). 0% di interessi: paghi esattamente lo stesso totale del pagamento unico. È un impegno a pagare l’intero importo del corso.`,
   depositSubmit: (dep, plus, bal, days) => `Paghi un acconto di ${dep}${plus}. Il resto, ${bal}${plus}, verrà addebitato su questa carta ${days} giorni prima dell’inizio del corso.`,
   on: "il",
+};
+
+const KO = {
+  first: "참가자 이름",
+  last: "참가자 성",
+  onlineLang: "지원 온라인 과정의 언어",
+  prereq: (p) => `최근 5년 이내에 ${p} 과정을 수료하셨나요?`,
+  yes: "예",
+  notYet: "아직 아니요, 연락 부탁드립니다",
+  terms: "BirdBox Coaching의 판매 약관과 위험 인수 및 면책 조항을 읽었으며 이에 동의합니다.",
+  depositName: (t) => `${t} – 예약금`,
+  planName: (t) => `${t} – 첫 결제`,
+  depositNote: (bal, days) => `예약금입니다. 잔액 ${bal}은(는) 과정 시작 ${days}일 전에 자동으로 결제됩니다.`,
+  planNote: (m, each, start) => `첫 결제입니다. 이후 ${start}부터 이 카드로 매월 약 ${each}씩 ${m}회 자동 결제됩니다. 무이자: 일시불과 같은 총액입니다.`,
+  localNote: (pct, list) => `환율을 반영하여 ${list}에서 ${pct}% 할인된 가격입니다.`,
+  codeGift: (code, off, gift, pays) => `코드 ${code} 적용: ${off} 할인. 기프트 카드 ${gift}(으)로 VAT 포함 ${pays}이(가) 결제되며, 나머지는 여기서 결제합니다.`,
+  gift: (gift, pays) => `기프트 카드 ${gift}(으)로 VAT 포함 ${pays}이(가) 결제되며, 나머지는 여기서 결제합니다.`,
+  pass: (off, first, last) => `Level 1 Online 수강생: ${off} 할인. 예약자: ${first} ${last}.`,
+  code: (code, off) => `코드 ${code} 적용: ${off} 할인.`,
+  vat: (pct) => `결제 시 VAT(${pct})가 추가됩니다.`,
+  plusVat: " + VAT",
+  planSubmit: (first, plus, bal, m, parts) => `오늘 ${first}${plus}을(를) 결제합니다. 나머지 ${bal}${plus}은(는) 이 카드로 매월 ${m}회(${parts}) 결제됩니다. 무이자: 일시불과 정확히 같은 총액입니다. 계속하면 과정 전체 금액을 결제하는 데 동의하게 됩니다.`,
+  depositSubmit: (dep, plus, bal, days) => `예약금 ${dep}${plus}을(를) 결제합니다. 나머지 ${bal}${plus}은(는) 과정 시작 ${days}일 전에 이 카드로 결제됩니다.`,
+  on: ", ",
 };
 
 const JA = {
@@ -264,7 +288,7 @@ const __watched = async (req) => {
   try {
     const body = await req.json();
     const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
-    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL, ja: JA }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
+    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL, ja: JA, ko: KO }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
     const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";

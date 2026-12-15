@@ -11,10 +11,10 @@
 (function () {
   "use strict";
   var LIVE = false;
-  var LANGS = [{ code: "en", label: "EN", name: "English" }, { code: "es", label: "ES", name: "Español" }, { code: "fr", label: "FR", name: "Français" }, { code: "it", label: "IT", name: "Italiano" }, { code: "de", label: "DE", name: "Deutsch" }, { code: "pt", label: "PT", name: "Português" }, { code: "pl", label: "PL", name: "Polski" }, { code: "ja", label: "JA", name: "日本語" }];
+  var LANGS = [{ code: "en", label: "EN", name: "English" }, { code: "es", label: "ES", name: "Español" }, { code: "fr", label: "FR", name: "Français" }, { code: "it", label: "IT", name: "Italiano" }, { code: "de", label: "DE", name: "Deutsch" }, { code: "pt", label: "PT", name: "Português" }, { code: "pl", label: "PL", name: "Polski" }, { code: "ja", label: "JA", name: "日本語" }, { code: "ko", label: "KO", name: "한국어" }];
   window.BB_I18N_LIVE = LIVE;
 
-  var m = location.pathname.match(/^\/(es|fr|it|de|pt|pl|ja)(\/|$)/);
+  var m = location.pathname.match(/^\/(es|fr|it|de|pt|pl|ja|ko)(\/|$)/);
   var here = m ? m[1] : "en";
   var english = m ? (location.pathname.slice(3) || "/") : location.pathname;
   if (!LIVE && here === "en") return;

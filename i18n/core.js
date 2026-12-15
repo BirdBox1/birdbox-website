@@ -28,7 +28,7 @@
 // /es/ in front, except the places that are English only (the shop, the
 // staff portal, files).
 
-export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja"];
+export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
 
 // "Level 1" in a course name, per language. French keeps "Level" (as the
 // French team writes it: "TGC Level 1"); Spanish says "Nivel", Italian "Livello".
