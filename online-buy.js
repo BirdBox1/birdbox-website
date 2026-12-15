@@ -106,6 +106,23 @@
       sale: function (p, end) { return "Black Friday: " + p + "% di sconto, fino al " + end + "."; },
       was: "prima ",
     },
+    de: {
+      lang: "Wähle die Kurssprache", course: "Dein Kurs", cur: "Wähle deine Währung",
+      where: "Wo wohnst du?", choose: "Auswählen…", how: "Wähle, wie du zahlst",
+      full: "Einmalzahlung", fullNote: "Eine Kartenzahlung. Sofortiger Zugang.",
+      plan: "Monatliche Raten", n: "Anzahl der Raten", of: " Raten zu je ", month: "/ Monat ",
+      planNote: function (m) { return "Karte. Sofortiger Zugang mit der ersten Rate; der Plan endet automatisch nach " + m + " Raten."; },
+      vatMaybe: "zzgl. MwSt., wo zutreffend", vat: function (r) { return "zzgl. " + r + " % MwSt."; }, noVat: "ohne MwSt.",
+      go: "Weiter zur sicheren Zahlung →", opening: "Zahlung wird geöffnet…",
+      vatInfo: "Für Käufer in der EU und im Vereinigten Königreich fällt MwSt. an, zum Satz des Landes, in dem du wohnst. ",
+      paidSite: "Sobald du bezahlt hast, schicken wir dir per E-Mail, wie du dich auf dieser Website anmeldest – der Kurs ist dann schon in deinem Konto.",
+      paidLw: "Sobald du bezahlt hast, bekommst du deinen BirdBox Academy-Zugang per E-Mail – der Kurs ist dann schon in deinem Konto.",
+      already: "Schon angemeldet? ", mine: "Zu meinen Kursen →", lwLogin: "Bei BirdBox Academy anmelden →",
+      needCountry: "Wähle zuerst, wo du wohnst.",
+      retry: " Bitte versuch es noch einmal oder schreib an info@birdboxcoaching.com.",
+      sale: function (p, end) { return "Black Friday: " + p + " % Rabatt, bis " + end + "."; },
+      was: "statt ",
+    },
   };
   function W() { return WORDS[state.language] || WORDS.en; }
 
@@ -203,7 +220,7 @@
     // in full shows the old price struck through
     if (o.sale) {
       var endTxt = "";
-      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
+      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
       box.appendChild(el("div", "ob-sale", (w.sale || WORDS.en.sale)(o.sale.percent, endTxt)));
     }
     var currencies = Object.keys(o.prices);

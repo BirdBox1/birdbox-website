@@ -63,7 +63,7 @@ function nice(isoDate, lang) {
 // A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
 // checkout wording in Spanish, and back to the Spanish pages afterwards.
 // Anything else is English, exactly as before.
-const SITE_LANGS = ["es", "fr", "it"];
+const SITE_LANGS = ["es", "fr", "it", "de"];
 const ES = {
   first: "Nombre del participante",
   last: "Apellidos del participante",
@@ -136,6 +136,30 @@ const IT = {
   on: "il",
 };
 
+const DE = {
+  first: "Vorname der teilnehmenden Person",
+  last: "Nachname der teilnehmenden Person",
+  onlineLang: "Sprache deines begleitenden Online-Kurses",
+  prereq: (p) => `Hast du ${p} in den letzten 5 Jahren abgeschlossen?`,
+  yes: "Ja",
+  notYet: "Noch nicht, bitte kontaktiert mich",
+  terms: "Ich habe die Verkaufsbedingungen von BirdBox Coaching sowie die Risikoübernahme und den Haftungsausschluss gelesen und akzeptiere sie.",
+  depositName: (t) => `${t} – Anzahlung`,
+  planName: (t) => `${t} – erste Rate`,
+  depositNote: (bal, days) => `Anzahlung. Der Restbetrag von ${bal} wird ${days} Tage vor dem Kurs automatisch abgebucht.`,
+  planNote: (m, each, start) => `Erste Rate. Danach ${m} monatliche Raten von etwa ${each}, die ab dem ${start} automatisch von dieser Karte abgebucht werden. 0 % Zinsen: derselbe Gesamtbetrag wie bei Einmalzahlung.`,
+  localNote: (pct, list) => `Um ${pct} % gegenüber ${list} reduziert, um den Wechselkurs auszugleichen.`,
+  codeGift: (code, off, gift, pays) => `Code ${code} eingelöst: ${off} Rabatt. Die Geschenkkarte ${gift} deckt ${pays} inkl. MwSt.; den Rest zahlst du hier.`,
+  gift: (gift, pays) => `Die Geschenkkarte ${gift} deckt ${pays} inkl. MwSt.; den Rest zahlst du hier.`,
+  pass: (off, first, last) => `Level 1 Online-Teilnahme: ${off} Rabatt. Reserviert für ${first} ${last}.`,
+  code: (code, off) => `Code ${code} eingelöst: ${off} Rabatt.`,
+  vat: (pct) => `Die MwSt. (${pct}) wird beim Bezahlen hinzugefügt.`,
+  plusVat: " zzgl. MwSt.",
+  planSubmit: (first, plus, bal, m, parts) => `Heute zahlst du ${first}${plus}. Der Rest, ${bal}${plus}, wird in ${m} monatlichen Raten (${parts}) von dieser Karte abgebucht. 0 % Zinsen: Du zahlst genau denselben Gesamtbetrag wie bei Einmalzahlung. Damit verpflichtest du dich, den vollen Kurspreis zu zahlen.`,
+  depositSubmit: (dep, plus, bal, days) => `Du zahlst eine Anzahlung von ${dep}${plus}. Der Rest, ${bal}${plus}, wird ${days} Tage vor Kursbeginn von dieser Karte abgebucht.`,
+  on: "am",
+};
+
 function addMonths(isoDate, months) {
   const [y, m, d] = isoDate.split("-").map(Number);
   const target = new Date(Date.UTC(y, m - 1 + months, 1));
@@ -168,7 +192,7 @@ const __watched = async (req) => {
   try {
     const body = await req.json();
     const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
-    const es = { es: ES, fr: FR, it: IT }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
+    const es = { es: ES, fr: FR, it: IT, de: DE }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
     const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";

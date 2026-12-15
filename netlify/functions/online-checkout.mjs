@@ -78,13 +78,14 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 // with our two lines of text in English.
 const STRIPE_LOCALES = ["es", "fr", "it", "de", "pt"];
 function stripeWords(language) {
-  const es = language === "es", fr = language === "fr", it = language === "it";
+  const es = language === "es", fr = language === "fr", it = language === "it", de = language === "de";
   return {
     locale: STRIPE_LOCALES.includes(language) ? language : "auto",
     description: es
       ? "Curso online. Acceso inmediato: te enviamos tus datos de acceso por email en cuanto pagas."
       : fr ? "Cours en ligne. Accès immédiat : vos identifiants vous sont envoyés par e-mail dès le paiement."
       : it ? "Corso online. Accesso immediato: ti inviamo i dati di accesso via email appena hai pagato."
+      : de ? "Online-Kurs. Sofortiger Zugang: Deine Zugangsdaten bekommst du per E-Mail, sobald du bezahlt hast."
       : "Online course. Instant access — your login details are emailed as soon as you have paid.",
     terms: es
       ? "Acepto las condiciones de venta de BirdBox Coaching. Pido que el acceso empiece de inmediato " +
@@ -93,6 +94,8 @@ function stripeWords(language) {
         "et je comprends que je perds mon droit de rétractation et que le cours n’est pas remboursable une fois l’accès donné."
       : it ? "Accetto le condizioni di vendita di BirdBox Coaching. Chiedo che l’accesso inizi subito " +
         "e capisco di perdere il diritto di recesso e che il corso non è rimborsabile una volta dato l’accesso."
+      : de ? "Ich akzeptiere die Verkaufsbedingungen von BirdBox Coaching. Ich möchte, dass der Zugang sofort beginnt, " +
+        "und verstehe, dass ich damit mein Widerrufsrecht verliere und der Kurs nach Freischaltung nicht erstattet wird."
       : "I agree to the BirdBox Coaching terms of sale. I ask for access to start straight away, " +
         "and understand that I lose my right to cancel and the course is non-refundable once access has been given.",
   };
