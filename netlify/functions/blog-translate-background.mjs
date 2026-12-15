@@ -83,11 +83,37 @@ kipping pull-up, muscle-up, toes to bar, snatch, clean and jerk) unless
 there is a common ${language.split(" ")[0]} name for it. Keep any web
 addresses and numbers exactly as they are.
 
-Reply with JSON only, no other text, in exactly the same shape as the input:
-the same keys, the same "n" numbers, every "text" translated.
+Give the translation through the save_translation tool: the same keys, the
+same "n" numbers, every "text" translated.
 
 ${JSON.stringify(input)}
 `.trim();
+
+  // The answer comes back through a tool rather than as typed-out JSON.
+  // Typed-out JSON broke whenever a translation contained a quote mark
+  // (15 Dec 2026: the same few posts failed every hour); a tool's input
+  // is always valid.
+  const tool = {
+    name: "save_translation",
+    description: "Save the translated article.",
+    input_schema: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        excerpt: { type: "string" },
+        author_bio: { type: "string" },
+        parts: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { n: { type: "integer" }, text: { type: "string" } },
+            required: ["n", "text"],
+          },
+        },
+      },
+      required: ["title", "excerpt", "author_bio", "parts"],
+    },
+  };
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -99,14 +125,15 @@ ${JSON.stringify(input)}
     body: JSON.stringify({
       model: MODEL,
       max_tokens: 32000,
+      tools: [tool],
+      tool_choice: { type: "tool", name: tool.name },
       messages: [{ role: "user", content: instruction }],
     }),
   });
   if (!res.ok) throw new Error("translation service " + res.status + ": " + (await res.text()).slice(0, 300));
   const data = await res.json();
   if (data.stop_reason === "max_tokens") throw new Error("translation was cut off (post too long)");
-  const text = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
-  const out = JSON.parse(text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
+  const out = (data.content || []).find((c) => c.type === "tool_use")?.input;
   if (!out || !Array.isArray(out.parts) || out.parts.length !== src.parts.length) {
     throw new Error("translation came back with the wrong number of parts");
   }
