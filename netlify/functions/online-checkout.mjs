@@ -78,13 +78,14 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 // with our two lines of text in English.
 const STRIPE_LOCALES = ["es", "fr", "it", "de", "pt"];
 function stripeWords(language) {
-  const es = language === "es", fr = language === "fr", it = language === "it", de = language === "de", pt = language === "pt";
+  const es = language === "es", fr = language === "fr", it = language === "it", de = language === "de", pt = language === "pt", pl = language === "pl";
   return {
     locale: STRIPE_LOCALES.includes(language) ? language : "auto",
     description: es
       ? "Curso online. Acceso inmediato: te enviamos tus datos de acceso por email en cuanto pagas."
       : fr ? "Cours en ligne. Accès immédiat : vos identifiants vous sont envoyés par e-mail dès le paiement."
       : it ? "Corso online. Accesso immediato: ti inviamo i dati di accesso via email appena hai pagato."
+      : pl ? "Kurs online. Natychmiastowy dostęp: dane logowania otrzymasz e-mailem zaraz po płatności."
       : pt ? "Curso online. Acesso imediato: recebes os teus dados de acesso por e-mail assim que pagares."
       : de ? "Online-Kurs. Sofortiger Zugang: Deine Zugangsdaten bekommst du per E-Mail, sobald du bezahlt hast."
       : "Online course. Instant access — your login details are emailed as soon as you have paid.",
@@ -95,6 +96,8 @@ function stripeWords(language) {
         "et je comprends que je perds mon droit de rétractation et que le cours n’est pas remboursable une fois l’accès donné."
       : it ? "Accetto le condizioni di vendita di BirdBox Coaching. Chiedo che l’accesso inizi subito " +
         "e capisco di perdere il diritto di recesso e che il corso non è rimborsabile una volta dato l’accesso."
+      : pl ? "Akceptuję Warunki sprzedaży BirdBox Coaching. Chcę, aby dostęp rozpoczął się natychmiast, " +
+        "i rozumiem, że tracę w ten sposób prawo do odstąpienia od umowy, a po odblokowaniu kurs nie podlega zwrotowi."
       : pt ? "Aceito os Termos de Venda da BirdBox Coaching. Quero que o acesso comece de imediato " +
         "e compreendo que, com isso, perco o direito de livre resolução e que o curso não é reembolsável depois de desbloqueado."
       : de ? "Ich akzeptiere die Verkaufsbedingungen von BirdBox Coaching. Ich möchte, dass der Zugang sofort beginnt, " +
