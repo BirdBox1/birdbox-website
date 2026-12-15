@@ -106,6 +106,23 @@
       sale: function (p, end) { return "Black Friday: " + p + "% di sconto, fino al " + end + "."; },
       was: "prima ",
     },
+    ja: {
+      lang: "コースの言語を選択", course: "コース", cur: "通貨を選択",
+      where: "お住まいの国", choose: "選択…", how: "お支払い方法を選択",
+      full: "一括払い", fullNote: "カードで1回のお支払い。すぐにご利用いただけます。",
+      plan: "月々のお支払い", n: "お支払い回数", of: "回払い：各", month: "／月 ",
+      planNote: function (m) { return "カード払い。初回のお支払いですぐにご利用いただけ、" + m + "回のお支払いで自動的に終了します。"; },
+      vatMaybe: "（該当する場合はVAT別）", vat: function (r) { return "（VAT " + r + "%別）"; }, noVat: "VATなし",
+      go: "安全なお支払いへ進む →", opening: "お支払い画面を開いています…",
+      vatInfo: "EUおよび英国のお客様には、お住まいの国の税率でVATがかかります。",
+      paidSite: "お支払い後、このサイトへのログイン方法をメールでお送りします。コースはすでにアカウントに追加されています。",
+      paidLw: "お支払い後、BirdBox Academyへのアクセス情報をメールでお送りします。コースはすでにアカウントに追加されています。",
+      already: "アカウントをお持ちですか？", mine: "マイコースへ →", lwLogin: "BirdBox Academyにログイン →",
+      needCountry: "まずお住まいの国を選択してください。",
+      retry: " もう一度お試しいただくか、info@birdboxcoaching.com までご連絡ください。",
+      sale: function (p, end) { return "Black Friday：" + p + "%オフ、" + end + "まで。"; },
+      was: "通常 ",
+    },
     pl: {
       lang: "Wybierz język kursu", course: "Twój kurs", cur: "Wybierz walutę",
       where: "Gdzie mieszkasz?", choose: "Wybierz…", how: "Wybierz sposób płatności",
@@ -254,7 +271,7 @@
     // in full shows the old price struck through
     if (o.sale) {
       var endTxt = "";
-      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT", pl: "pl-PL" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
+      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT", pl: "pl-PL", ja: "ja-JP" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
       box.appendChild(el("div", "ob-sale", (w.sale || WORDS.en.sale)(o.sale.percent, endTxt)));
     }
     var currencies = Object.keys(o.prices);

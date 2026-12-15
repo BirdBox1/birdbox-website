@@ -103,6 +103,13 @@ const DE_LABEL = (label) => label
   .replace(/^(\w+) Level (\d+) seminar$/, "$1 Level $2 Seminar")
   .replace(/^(\w+) seminar$/, "$1 Seminar")
   .replace(/^(\w+) workshop$/, "$1 Workshop");
+// lang "ja" (15 Dec 2026): "TGC レベル1のオンラインコース"; Japanese writes レベル as CrossFit Japan does
+const JA_LABEL = (label) => label
+  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => b + (d ? " レベル" + d : "") + "のオンラインコース")
+  .replace(/^(\w+) Level (\d+) seminar$/, "$1 レベル$2のセミナー")
+  .replace(/^(\w+) seminar$/, "$1のセミナー")
+  .replace(/^(\w+) workshop$/, "$1のワークショップ");
+const JA_NAME = (name) => name.replace(/ Level (\d+)$/, " レベル$1");
 // lang "pl" (15 Dec 2026): "twój kurs online TGC Level 1"; Polish keeps "Level"
 const PL_LABEL = (label) => label
   .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => "kurs online " + b + (d ? " Level " + d : ""))
@@ -126,16 +133,17 @@ const FR_LABEL = (label) => label
   .replace(/^(\w+) workshop$/, "atelier $1");
 
 export function historyLine(h, lang = "en") {
-  const es = lang === "es", fr = lang === "fr", it = lang === "it", de = lang === "de", pt = lang === "pt", pl = lang === "pl";
+  const es = lang === "es", fr = lang === "fr", it = lang === "it", de = lang === "de", pt = lang === "pt", pl = lang === "pl", ja = lang === "ja";
   const item = (label) => es ? "tu " + ES_LABEL(label) : fr ? "votre " + FR_LABEL(label)
-    : it ? "il tuo " + IT_LABEL(label) : de ? (/ seminar$/.test(label) ? "dein " : "deinen ") + DE_LABEL(label) : pt ? "o teu " + PT_LABEL(label) : pl ? (/ seminar$/.test(label) ? "twoje " : "twój ") + PL_LABEL(label) : "your " + label;
+    : it ? "il tuo " + IT_LABEL(label) : de ? (/ seminar$/.test(label) ? "dein " : "deinen ") + DE_LABEL(label) : pt ? "o teu " + PT_LABEL(label) : pl ? (/ seminar$/.test(label) ? "twoje " : "twój ") + PL_LABEL(label) : ja ? JA_LABEL(label) : "your " + label;
   const parts = [];
   for (const o of h.online.slice(0, 2)) parts.push(item(o));
-  if (h.programming) parts.push(es ? "tu programación de BirdBox" : fr ? "votre programmation BirdBox" : it ? "la tua programmazione BirdBox" : de ? "dein BirdBox Programming" : pt ? "a tua programação BirdBox" : pl ? "twoje programowanie BirdBox" : "your BirdBox programming");
+  if (h.programming) parts.push(es ? "tu programación de BirdBox" : fr ? "votre programmation BirdBox" : it ? "la tua programmazione BirdBox" : de ? "dein BirdBox Programming" : pt ? "a tua programação BirdBox" : pl ? "twoje programowanie BirdBox" : ja ? "BirdBoxのプログラミング" : "your BirdBox programming");
   const s = h.seminars[0];
-  if (s) parts.push(item(s.label) + (s.city || s.year ? " (" + [s.city, s.year].filter(Boolean).join(", ") + ")" : ""));
+  if (s) parts.push(item(s.label) + (s.city || s.year ? (ja ? "（" + [s.city, s.year].filter(Boolean).join("、") + "）" : " (" + [s.city, s.year].filter(Boolean).join(", ") + ")") : ""));
   const list = parts.slice(0, 3);
   if (list.length <= 1) return list.join("");
+  if (ja) return list.join("、");
   return list.slice(0, -1).join(", ") + (es ? " y " : fr ? " et " : it ? " e " : de ? " und " : pt ? " e " : pl ? " i " : " and ") + list[list.length - 1];
 }
 
@@ -165,6 +173,15 @@ export function welcomeBack(h, course, lang = "en") {
     const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
     const l = historyLine(rest, "de");
     return l ? "Schön, dich wiederzusehen: Wir kennen dich durch " + l + "." : "Schön, dich wiederzusehen.";
+  }
+  if (lang === "ja") {
+    const n = JA_NAME(name);
+    if (same) return "おかえりなさい。" + n + "を再受講されるのですね" +
+      (same.city || same.year ? "（前回：" + [same.city, same.year].filter(Boolean).join("、") + "）" : "") + "。";
+    if (h.onlineKeys.includes(key)) return "おかえりなさい。オンラインコースに続いて、" + n + "を対面で受講されるのですね。";
+    const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
+    const l = historyLine(rest, "ja");
+    return l ? "おかえりなさい。" + l + "でお世話になりました。" : "おかえりなさい。";
   }
   if (lang === "pl") {
     if (same) return "Miło cię znowu widzieć – ponownie bierzesz udział w " + name +

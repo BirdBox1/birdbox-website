@@ -51,7 +51,7 @@ export default async (request, context) => {
     // asked for by the Spanish site's edge function (lang.js): the preview
     // in that language (14 Dec 2026)
     const asked = request.headers.get("x-bb-lang") || url.searchParams.get("bb_lang");
-    const lang = ["es", "fr", "it", "de", "pt", "pl"].includes(asked) ? asked : "en";
+    const lang = ["es", "fr", "it", "de", "pt", "pl", "ja"].includes(asked) ? asked : "en";
     if (parts[0] === "c" && parts[1]) { meta = await seminar(parts[1], lang); missing = !meta; }
     else if (parts[0] === "blog" && parts[1] && parts[1] !== "index.html") meta = await post(parts[1], lang);
     else if (parts[0] === "trainer-directory" && parts[1] === "coach" && parts[2]) meta = await coach(parts[2], url.origin);
@@ -142,6 +142,8 @@ async function seminar(slug, lang = "en") {
     ? (c.type === "workshop" ? `Atelier ${brand}.` : `Séminaire ${brand} en présentiel.`)
     : lang === "it"
     ? (c.type === "workshop" ? `Workshop ${brand}.` : `Seminario ${brand} in presenza.`)
+    : lang === "ja"
+    ? (c.type === "workshop" ? `${brand}ワークショップ。` : `${brand}対面セミナー。`)
     : lang === "pl"
     ? (c.type === "workshop" ? `Warsztat ${brand}.` : `Seminarium stacjonarne ${brand}.`)
     : lang === "pt"
