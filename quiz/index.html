@@ -414,7 +414,9 @@
   function pickLang() {
     var m = /\/quiz\/([a-z]{2})\/?$/.exec(location.pathname);
     var q = new URLSearchParams(location.search).get("lang");
-    var want = (m && m[1]) || (q || "").toLowerCase();
+    // the translated website: /de/quiz/ opens the German quiz (17 Dec 2026)
+    var site = /^\/([a-z]{2})\//.exec(location.pathname);
+    var want = (m && m[1]) || (q || "").toLowerCase() || (site && site[1]) || "";
     return LANGS.indexOf(want) > 0 ? want : "en";
   }
 

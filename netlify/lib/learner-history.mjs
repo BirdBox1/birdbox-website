@@ -174,12 +174,13 @@ export function welcomeBack(h, course, lang = "en") {
     return l ? "Nos alegra volver a verte: te conocemos por " + l + "." : "Nos alegra volver a verte.";
   }
   if (lang === "de") {
-    if (same) return "Schön, dich wiederzusehen: Du hast dich entschieden, " + name + " noch einmal zu machen" +
-      (same.city || same.year ? " (das erste Mal" + (same.city ? " in " + same.city : "") + (same.year ? (same.city ? ", " : " ") + same.year : "") + ")" : "") + ".";
-    if (h.onlineKeys.includes(key)) return "Schön, dich wiederzusehen – und toll, dass du " + name + " nach dem Online-Kurs jetzt live machst.";
+    // Michaela, 15 Dec 2026: "(das erste Mal war 2024 in Valencia)"
+    if (same) return "Schön, dass du wieder dabei bist! Du machst " + name + " noch einmal" +
+      (same.city || same.year ? " (das erste Mal war" + (same.year ? " " + same.year : "") + (same.city ? " in " + same.city : "") + ")" : "") + ".";
+    if (h.onlineKeys.includes(key)) return "Schön, dass du wieder dabei bist – und toll, dass du " + name + " nach dem Online-Kurs jetzt live machst.";
     const rest = { ...h, online: h.online.filter((o) => !o.startsWith(name + " ")) };
     const l = historyLine(rest, "de");
-    return l ? "Schön, dich wiederzusehen: Wir kennen dich durch " + l + "." : "Schön, dich wiederzusehen.";
+    return l ? "Schön, dass du wieder dabei bist! Wir kennen dich durch " + l + "." : "Schön, dass du wieder dabei bist!";
   }
   if (lang === "ko") {
     if (same) return "다시 뵙게 되어 반갑습니다. " + name + " 과정을 재수강하시는군요" +
