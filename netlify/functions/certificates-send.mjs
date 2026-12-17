@@ -167,8 +167,11 @@ async function reissue(certificateId, me) {
       site_url: SITE_URL,
     };
 
-    // A short note in front of the original email, so it does not read
-    // as though they have just completed the course all over again.
+    // A short email of its own, not the original one again: sending the
+    // whole original after this note said "Hi" and "Congratulations!"
+    // twice (Gus, 17 Dec 2026). The sign-off and certificate reference
+    // are the template's own last lines, so they read and translate the
+    // same as in the first email.
     const preamble =
 `Hi ${reg.first_name || "there"},
 
@@ -179,7 +182,7 @@ Worth saving somewhere you will find it. If you lose it again, just ask.
 `;
     return {
       subject: `Your certificate for ${title}`,
-      text: preamble + fill(template.body, fields),
+      text: preamble + signOff(fill(template.body, fields), cert.reference),
       keep: [title, course.title, reg.first_name, name, cert.reference],
     };
   };
@@ -577,6 +580,14 @@ export async function loadNameFont() {
   const bytes = await fetchSiteFile("/certificates/name-font.ttf");
   if (!bytes) console.warn("Name font not found; falling back to Helvetica Bold.");
   return bytes;
+}
+
+// The end of a certificate email, from "Kind regards," down to the
+// certificate reference.
+function signOff(body, reference) {
+  const at = body.lastIndexOf("Kind regards,");
+  if (at >= 0) return body.slice(at);
+  return `Kind regards,\n\nBirdBox Coaching\n\nCertificate reference: ${reference}`;
 }
 
 async function loadTemplate(course) {
