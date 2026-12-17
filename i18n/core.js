@@ -391,11 +391,20 @@ export function translateTree(root, dict, lang, missing) {
     // a sentence with bold/italic/line breaks inside it, matched whole
     if (hasOnlyInline(el)) {
       const html = normHtml(el.innerHTML);
-      const out = lookup(dict, html);
+      const key = norm(html);
+      const full = key ? whole(dict, key) : null;
+      const out = full ?? (key ? pieces(dict, key) : null);
       if (out != null) {
         if (normHtml(out) !== html) el.innerHTML = out;
         for (const a of el.querySelectorAll ? el.querySelectorAll("a[href]") : []) {
-          setAttr(a, "href", localHref(a.getAttribute("href"), lang));
+          if (!a.hasAttribute("data-lang-keep")) setAttr(a, "href", localHref(a.getAttribute("href"), lang));
+        }
+        // matched piece by piece ("Translated automatically · <a>Read the
+        // original in English</a>"): a piece that is a link or bold text
+        // is translated on its own too (17 Dec 2026)
+        if (full == null) for (const c of [...el.children]) if (!c.children.length) {
+          const t = lookup(dict, c.innerHTML);
+          if (t != null && normHtml(t) !== normHtml(c.innerHTML)) c.innerHTML = t;
         }
         return;
       }
