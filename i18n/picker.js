@@ -5,19 +5,22 @@
 // the same page in that language, and every link from there stays in it
 // until they pick again. The choice is remembered on this device.
 //
-// LIVE: while false, the picker only shows on Spanish pages (so anyone who
-// reaches one has a way back to English), and course links do not open in
-// the course's language. Set it to true to launch Spanish for everyone.
+// LIVE (Nathan, 17 Dec 2026): the languages open to everyone. Only these
+// show in the menu, and course pages open in their language only for
+// these. The others are reachable only with the preview link, and on those
+// preview pages the menu lists every language for reviewers.
+// Keep in step with LIVE_LANGUAGES in /i18n/core.js.
 (function () {
   "use strict";
-  var LIVE = false;
+  var LIVE = ["de", "ja"];
   var LANGS = [{ code: "en", label: "EN", name: "English" }, { code: "es", label: "ES", name: "Español" }, { code: "fr", label: "FR", name: "Français" }, { code: "it", label: "IT", name: "Italiano" }, { code: "de", label: "DE", name: "Deutsch" }, { code: "pt", label: "PT", name: "Português" }, { code: "pl", label: "PL", name: "Polski" }, { code: "ja", label: "JA", name: "日本語" }, { code: "ko", label: "KO", name: "한국어" }];
   window.BB_I18N_LIVE = LIVE;
 
   var m = location.pathname.match(/^\/(es|fr|it|de|pt|pl|ja|ko)(\/|$)/);
   var here = m ? m[1] : "en";
   var english = m ? (location.pathname.slice(3) || "/") : location.pathname;
-  if (!LIVE && here === "en") return;
+  var preview = here !== "en" && LIVE.indexOf(here) < 0;
+  var SHOWN = LANGS.filter(function (l) { return preview || l.code === "en" || LIVE.indexOf(l.code) >= 0; });
 
   // English-only areas have no translated version to switch to
   if (/^\/(portal|learn\/portfolio|learn\/rate)(\/|$)/.test(english)) return;
@@ -52,7 +55,7 @@
     list.hidden = true;
     list.style.cssText = "position:absolute;right:0;top:calc(100% + 6px);min-width:170px;background:#1f1b1a;border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:4px 0;z-index:1000;letter-spacing:normal;text-transform:none;text-align:left";
 
-    LANGS.forEach(function (l) {
+    SHOWN.forEach(function (l) {
       var a = document.createElement("a");
       a.setAttribute("role", "menuitem");
       a.setAttribute("lang", l.code);

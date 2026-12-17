@@ -29,6 +29,11 @@
 // staff portal, files).
 
 export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
+// Open to everyone (Nathan, 17 Dec 2026): in the language menu and on
+// Google. The others are only for reviewers with the preview link (see
+// netlify/edge-functions/lang.js); anyone else is sent to the English page.
+// Keep in step with LIVE in /i18n/picker.js.
+export const LIVE_LANGUAGES = ["de", "ja"];
 
 // Course cities in Japanese (Gus, 17 Dec 2026: city names in katakana,
 // to match the country). A city not listed here stays in English: add it
@@ -490,7 +495,7 @@ export function translateHead(doc, dict, lang, englishPath, site, missing) {
 
   const head = doc.querySelector("head");
   if (head && !doc.querySelector('link[hreflang]')) {
-    for (const l of ["en", ...LANGUAGES]) {
+    for (const l of ["en", ...LIVE_LANGUAGES]) {
       const link = doc.createElement("link");
       link.setAttribute("rel", "alternate");
       link.setAttribute("hreflang", l);

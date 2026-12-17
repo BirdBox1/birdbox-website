@@ -9,7 +9,7 @@
 // Anything that is not a page (pictures, scripts, data) is passed
 // through from its English address unchanged.
 import { parseHTML } from "https://esm.sh/linkedom@0.18.12";
-import { LANGUAGES, makeDict, addCountries, translateTree, translateHead, stripLang } from "../../i18n/core.js";
+import { LANGUAGES, LIVE_LANGUAGES, makeDict, addCountries, translateTree, translateHead, stripLang } from "../../i18n/core.js";
 import es from "../../i18n/es.json" with { type: "json" };
 import fr from "../../i18n/fr.json" with { type: "json" };
 import it from "../../i18n/it.json" with { type: "json" };
@@ -21,16 +21,40 @@ import ko from "../../i18n/ko.json" with { type: "json" };
 
 const SITE = "https://birdboxcoaching.com";
 
-// While the Spanish site is being checked (Nathan, 15 Dec 2026) it is on
-// the real website but kept out of search engines, so nobody lands on it
-// by chance. Set to true at launch, together with LIVE in /i18n/picker.js.
-const INDEXED = false;
+// German and Japanese are open to everyone and on Google (Nathan, 17 Dec
+// 2026: LIVE_LANGUAGES in /i18n/core.js). The other languages are still
+// being checked: kept out of search engines, and anyone without the
+// preview link is sent to the English page. Opening any page with
+// ?preview=birdbox-review once lets that browser in for 90 days.
+const PREVIEW_KEY = "birdbox-review";
+const PREVIEW_COOKIE = "bb_preview";
+
 const DICTS = { es: addCountries(makeDict(es), "es"), fr: addCountries(makeDict(fr), "fr"), it: addCountries(makeDict(it), "it"), de: addCountries(makeDict(de), "de"), pt: addCountries(makeDict(pt), "pt"), pl: addCountries(makeDict(pl), "pl"), ja: addCountries(makeDict(ja), "ja"), ko: addCountries(makeDict(ko), "ko") };
 
 export default async (request) => {
   const url = new URL(request.url);
   const lang = url.pathname.split("/")[1];
   if (!LANGUAGES.includes(lang)) return;
+  const live = LIVE_LANGUAGES.includes(lang);
+
+  // a language not open yet: reviewers only
+  if (!live) {
+    if (url.searchParams.get("preview") === PREVIEW_KEY) {
+      url.searchParams.delete("preview");
+      return new Response(null, { status: 302, headers: {
+        location: url.pathname + url.search + url.hash,
+        "set-cookie": `${PREVIEW_COOKIE}=1; Path=/; Max-Age=7776000; Secure; SameSite=Lax`,
+        "cache-control": "no-store",
+      } });
+    }
+    const cookies = request.headers.get("cookie") || "";
+    const allowed = new RegExp("(^|;\\s*)" + PREVIEW_COOKIE + "=1(;|$)").test(cookies);
+    if (!allowed && request.method === "GET") {
+      return new Response(null, { status: 302, headers: {
+        location: stripLang(url.pathname) + url.search, "cache-control": "no-store",
+      } });
+    }
+  }
 
   // the English page this is a translation of
   const englishPath = stripLang(url.pathname);
@@ -62,7 +86,7 @@ export default async (request) => {
   translateHead(document, dict, lang, englishPath, SITE);
   translateTree(document.body, dict, lang);
 
-  if (!INDEXED) {
+  if (!live) {
     for (const m of document.querySelectorAll('meta[name="robots"]')) m.remove();
     const robots = document.createElement("meta");
     robots.setAttribute("name", "robots");
@@ -84,8 +108,10 @@ export default async (request) => {
   const headers = new Headers(res.headers);
   headers.delete("content-length");
   headers.set("content-language", lang);
-  if (!INDEXED) headers.set("x-robots-tag", "noindex, nofollow");
+  if (!live) headers.set("x-robots-tag", "noindex, nofollow");
   headers.set("content-type", "text/html; charset=utf-8");
+  // a preview page must not be kept in a shared cache and shown to others
+  if (!live) headers.set("cache-control", "private, no-store");
   return new Response("<!DOCTYPE html>\n" + document.documentElement.outerHTML, { status: res.status, headers });
 };
 
