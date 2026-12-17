@@ -213,5 +213,10 @@ export function localise(email, lang, keep = []) {
   const known = (sentence) => spanishPieces(dict).some((p) => p.fixed >= sentence.length * 0.4 && p.re.test(sentence));
   const gaps = untranslated(new Set([...left].filter((t) => !done(t))), keep, lang).filter((sentence) => !known(sentence));
   if (gaps.length) return { ...email, lang: "en", missing: gaps };
+  if (lang === "de") {
+    // German writes clock times as "8:30 bis 17:00 Uhr", not "08:30" (Michaela, 15 Dec 2026)
+    const clock = (t) => (typeof t === "string" ? t.replace(/(^|[^\d:\/=.])0(\d:\d\d)(?![\d:])/g, "$1$2") : t);
+    return { ...out, subject: clock(out.subject), text: clock(out.text), html: clock(out.html), lang, missing: [] };
+  }
   return { ...out, lang, missing: [] };
 }
