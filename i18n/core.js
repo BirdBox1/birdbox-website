@@ -139,8 +139,8 @@ const CITY_ALSO_NAME = new Set(["Charlotte", "Sofia", "Santiago", "Perth", "Tole
 
 // "Level 1" in a course name, per language. French and Italian keep "Level"
 // (as CrossFit and our French and Italian teams write it: "TGC Level 1";
-// Italian since 17 Dec 2026); Spanish says "Nivel".
-export const LEVEL_WORD = { es: "Nivel", ja: "レベル" };
+// Italian since 17 Dec 2026; Spanish too, as CrossFit Spain writes it).
+export const LEVEL_WORD = { ja: "レベル" };
 export function levelIn(title, lang) {
   const w = LEVEL_WORD[lang];
   // Japanese writes it as CrossFit Japan does, with no space: "レベル1"

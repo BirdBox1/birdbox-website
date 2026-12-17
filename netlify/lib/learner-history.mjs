@@ -82,14 +82,14 @@ export async function learnerHistory(email, { exceptCourseId } = {}) {
 // "your TGC Level 1 online course, your BirdBox programming and your TCC
 // Level 1 seminar (Madrid, 2024)": at most three things, newest seminar first.
 // lang "es": the same in Spanish, for a booking made on the Spanish site
-// (14 Dec 2026), e.g. "tu curso online de TGC Nivel 1 y tu programación de
+// (14 Dec 2026), e.g. "tu curso online de TGC Level 1 y tu programación de
 // BirdBox".
 const ES_LABEL = (label) => label
-  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => "curso online de " + b + (d ? " Nivel " + d : ""))
-  .replace(/^(\w+) Level (\d+) seminar$/, "seminario de $1 Nivel $2")
+  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => "curso online de " + b + (d ? " Level " + d : ""))
+  .replace(/^(\w+) Level (\d+) seminar$/, "seminario de $1 Level $2")
   .replace(/^(\w+) seminar$/, "seminario de $1")
   .replace(/^(\w+) workshop$/, "taller de $1");
-const ES_NAME = (name) => name.replace(/ Level (\d+)$/, " Nivel $1");
+const ES_NAME = (name) => name; // "Level" kept, as CrossFit Spain writes it (17 Dec 2026)
 // lang "it" (15 Dec 2026): "il tuo corso online di TGC Level 1" ("Level", as CrossFit Italy writes it, 17 Dec 2026)
 const IT_LABEL = (label) => label
   .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => "corso online di " + b + (d ? " Level " + d : ""))

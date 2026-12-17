@@ -79,7 +79,7 @@ const ES = {
   localNote: (pct, list) => `Reducido un ${pct}% desde ${list} para compensar el tipo de cambio.`,
   codeGift: (code, off, gift, pays) => `Código ${code} aplicado: ${off} de descuento. La tarjeta regalo ${gift} paga ${pays} con IVA incluido; el resto se paga aquí.`,
   gift: (gift, pays) => `La tarjeta regalo ${gift} paga ${pays} con IVA incluido; el resto se paga aquí.`,
-  pass: (off, first, last) => `Alumno de Nivel 1 Online: ${off} de descuento. Reservado para ${first} ${last}.`,
+  pass: (off, first, last) => `Alumno de Level 1 Online: ${off} de descuento. Reservado para ${first} ${last}.`,
   code: (code, off) => `Código ${code} aplicado: ${off} de descuento.`,
   vat: (pct) => `El IVA del ${pct} se añade al pagar.`,
   plusVat: " más IVA",

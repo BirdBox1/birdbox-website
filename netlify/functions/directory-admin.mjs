@@ -358,7 +358,7 @@ async function tellCoursesAdded(p) {
   const first = String(p.full_name || "").split(" ")[0] || "there";
   const url = `${SITE_URL}/trainer-directory/coach/${encodeURIComponent(p.slug)}`;
   const single = rows.length === 1;
-  // in the coach's language: the course names ("Level" -> "Nivel") and months too
+  // in the coach's language: the course names (Japanese "Level" -> "レベル") and months too
   await sendToCoach(p, (L) => {
     const lines = rows.map((r) => {
       const when = r.course_month ? new Date(r.course_month).toLocaleDateString(L === "en" ? "en-GB" : L, { month: "long", year: "numeric", timeZone: "UTC" }) : "";
