@@ -44,7 +44,7 @@
   function words() { return $("why").value.trim().split(/\s+/).filter(Boolean).length; }
   function updateCount() {
     const n = words();
-    $("count").textContent = n + (n === 1 ? " word" : " words") + (n < 150 ? " (at least 150)" : "");
+    $("count").textContent = n + (n === 1 ? " word" : " words") + (n < 300 ? " (at least 300)" : "");
     $("count").className = "count" + (n >= 300 && n <= 600 ? " ok" : "");
   }
 
@@ -101,7 +101,9 @@
         <input id="mv-${i}" type="url" placeholder="or paste a link: https://" aria-label="${esc(m.group + " " + m.name)} video link"></div></div>`).join("");
     document.querySelectorAll(".file[data-slot]").forEach(drawFile);
     // Only a paid pathway shows prices.
-    const p = cfg.price, eur = (n) => "€" + n.toLocaleString(window.BB_LANG || "en-IE");
+    const p = cfg.price;
+    // German writes "417 €" (Michaela, 15 Dec 2026)
+    const eur = (n) => window.BB_LANG === "de" ? n.toLocaleString("de-DE") + " €" : "€" + n.toLocaleString(window.BB_LANG || "en-IE");
     if (p && $("p-monthly")) {
       $("p-monthly").textContent = eur(p.monthly) + " a month";
       $("p-months").textContent = "for " + p.months + " months";
