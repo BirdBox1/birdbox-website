@@ -29,11 +29,11 @@
 // staff portal, files).
 
 export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
-// Open to everyone (Nathan, 17 Dec 2026): in the language menu and on
+// Open to everyone (Nathan, 17 Dec 2026; French added the same day): in the language menu and on
 // Google. The others are only for reviewers with the preview link (see
 // netlify/edge-functions/lang.js); anyone else is sent to the English page.
 // Keep in step with LIVE in /i18n/picker.js.
-export const LIVE_LANGUAGES = ["de", "ja"];
+export const LIVE_LANGUAGES = ["de", "ja", "fr"];
 
 // Course cities in Japanese (Gus, 17 Dec 2026: city names in katakana,
 // to match the country). A city not listed here stays in English: add it
