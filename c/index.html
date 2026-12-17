@@ -336,6 +336,8 @@
   .state h1, .state h2 { font-size: 1.3rem; color: var(--ink); }
   .state a { color: var(--ink); }
   .hidden { display: none !important; }
+  .plusvat { margin-left: .3em; font-size: .55em; font-weight: 600; opacity: .75; white-space: nowrap; }
+  .amount .plusvat { font-size: .7em; }
 </style>
 <script src="/pixel.js"></script>
 <link rel="icon" href="/favicon-birdbox.ico" sizes="any">
@@ -786,6 +788,14 @@ async function load() {
   wirePromo();
   if (!state.finished && !state.isFull) applyLearnPass();
 
+  // "+ VAT" next to the prices, only where checkout adds VAT for this
+  // venue country (Nathan, 17 Dec 2026; not the UK until registered,
+  // not Irish seminars). Drawn without it first, then redrawn.
+  fetch("/.netlify/functions/course-vat?slug=" + encodeURIComponent(course.slug))
+    .then((r) => r.json())
+    .then((v) => { if (v && v.vat) { state.vat = true; renderBuyBox(); } })
+    .catch(() => {});
+
   // ---- spec chips ------------------------------------------------
   const specs = [];
   specs.push(["Language", LANG[course.language] || course.language || "English"]);
@@ -881,6 +891,15 @@ async function load() {
   $("course").classList.remove("hidden");
 }
 
+// " + VAT" as its own piece of text, so the translated site shows
+// "+ MwSt." / "+ IVA" / "+ TVA" from its word list.
+function plusVat() {
+  const s = document.createElement("span");
+  s.className = "plusvat";
+  s.textContent = "+ VAT";
+  return s;
+}
+
 function renderBuyBox() {
   const { course, money, total, deposit, discount, isFull } = state;
   const balance = total - deposit;
@@ -918,6 +937,7 @@ function renderBuyBox() {
     $("price").append(was);
   }
   $("price").append(document.createTextNode(money(total)));
+  if (state.vat) $("price").append(plusVat());
   if (discount > 0 || local) {
     const saved = document.createElement("small");
     saved.textContent = [
@@ -996,6 +1016,7 @@ function renderBuyBox() {
     const amount = document.createElement("span");
     amount.className = "amount";
     amount.textContent = opt.amount;
+    if (state.vat) amount.append(plusVat());
 
     btn.append(text, amount);
     btn.addEventListener("click", () => checkout(course.slug, opt.key, btn));
@@ -1054,6 +1075,7 @@ function planBox(course, money, total) {
     state.planMonths = m;
     const f = planFigures(course, total, m);
     amount.textContent = money(f.first);
+    if (state.vat) amount.append(plusVat());
     note.textContent = Math.round(f.rate * 100) + "% today, then " + m + " monthly payments of about " +
       money(f.each) + " from the same card. 0% interest — you pay exactly the same total as paying in full.";
   };
