@@ -562,6 +562,8 @@ async function cancel({ courseId, reason }, me) {
     const owed = person.owedCents
       ? `${person.refundedNow ? "The other " : ""}${formatMoney(person.owedCents, person.currency, L)} could not be refunded automatically, so we are refunding it by hand. It will reach you within the next few days.`
       : "";
+    // "If it has not appeared within a week" only when money is on its
+    // way back: after "nothing to refund" it made no sense (Gus, 17 Dec).
     const money = [back, owed].filter(Boolean).join("\n\n")
       || "Nothing was taken from your card, so there is nothing to refund.";
 
@@ -578,9 +580,7 @@ I am very sorry. We have had to cancel ${title}, which was due to run on ${when}
 ${reason ? reason + "\n\n" : `This is not a decision we wanted to make. There were not enough registrations to cover bringing a coach out to you, and running it anyway was not something we could do. That is on us rather than on you, and I know it does not make it any less annoying to read.\n\n`}WHAT HAPPENS WITH YOUR MONEY
 
 ${money}
-${person.cancelCents ? "\nAny payment still scheduled has been stopped, so nothing further will be taken from your card.\n" : ""}
-You do not need to ask for it or chase it. If it has not appeared within a week, reply to this email and we will look into it.
-
+${person.cancelCents ? "\nAny payment still scheduled has been stopped, so nothing further will be taken from your card.\n" : ""}${(person.refundedNow || person.owedCents) ? "\nYou do not need to ask for it or chase it. If it has not appeared within a week, reply to this email and we will look into it.\n" : ""}
 IF YOU STILL WANT TO DO THE COURSE
 
 We would very much like you there. Reply to this email and we will find you a place on another date — and we will keep an eye out for anything running near you.
