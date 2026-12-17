@@ -20,7 +20,7 @@
   if (!LIVE && here === "en") return;
 
   // English-only areas have no translated version to switch to
-  if (/^\/(shop|portal|learn\/portfolio|learn\/rate)(\/|$)/.test(english)) return;
+  if (/^\/(portal|learn\/portfolio|learn\/rate)(\/|$)/.test(english)) return;
 
   function remember(code) { try { localStorage.setItem("bb-lang", code); } catch (e) {} }
 
