@@ -288,6 +288,7 @@
       var b = document.createElement("button");
       b.type = "button";
       b.textContent = p === "other" ? "Other" : sym() + p.toLocaleString(window.BB_LANG || "en-GB");
+      if (p === "other") b.setAttribute("data-i18n", "Other amount"); // German: "Anderer Betrag", not "Andere"
       b.setAttribute("aria-pressed", String(p === "other" ? st.custom : !st.custom && st.amount === p));
       b.onclick = function () {
         if (p === "other") { st.custom = true; } else { st.custom = false; st.amount = p; }

@@ -255,11 +255,20 @@ function whole(dict, key) {
     // word (a country, a course type): "Prices in € for France"
     p.names.forEach((n, i) => {
       const v = m[i + 1];
-      out = out.split("{" + n + "}").join(dict.exact.has(v) ? dict.exact.get(v) : v);
+      out = out.split("{" + n + "}").join(fillValue(dict, v));
     });
     return out;
   }
   return null;
+}
+
+// A value filled into a sentence: known whole ("Spain"), or a place
+// made of known parts ("Bilbao, Spain", "CF Iruka · Bilbao, Spain")
+// with each known part translated (17 Dec 2026).
+function fillValue(dict, v) {
+  if (dict.exact.has(v)) return dict.exact.get(v);
+  return String(v).split(" · ").map((bit) => bit.split(", ")
+    .map((part) => (dict.exact.has(part) ? dict.exact.get(part) : part)).join(", ")).join(" · ");
 }
 
 // Pages often join several short facts into one line ("Live seminar ·
