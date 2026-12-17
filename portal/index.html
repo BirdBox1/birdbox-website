@@ -5831,7 +5831,11 @@ function precourseFields(course, coachName, lang = "en") {
   const start = new Date(course.starts_at);
   const end = course.ends_at ? new Date(course.ends_at) : null;
 
-  const hhmm = (date) => instantToZoned(date.toISOString(), tz).time;
+  // French writes "8h30", "9h00", "17h00", as Jeremy does (Nathan, 17 Dec 2026)
+  const hhmm = (date) => {
+    const t = instantToZoned(date.toISOString(), tz).time;
+    return lang === "fr" ? t.replace(/^0?(\d{1,2}):(\d\d)$/, "$1h$2") : t;
+  };
   // "Saturday 13 February" / "sábado 13 de febrero"
   const dayName = (date) => date.toLocaleDateString(locale, {
     weekday: "long", day: "numeric", month: "long", timeZone: safeZone(tz),
@@ -5845,7 +5849,8 @@ function precourseFields(course, coachName, lang = "en") {
     course_title: ({ es: "Nivel", it: "Livello" }[lang])
       ? String(course.title || "").replace(/\bLevel\b/g, { es: "Nivel", it: "Livello" }[lang])
       : (course.title || ""),
-    venue: course.venue_name || ({ es: "el gimnasio anfitrión", fr: "la box qui nous accueille", it: "il box che ci ospita", de: "die gastgebende Box", pt: "o box anfitrião", pl: "box, który nas gości", ja: "会場のボックス", ko: "개최 박스" }[lang] || "the host gym"),
+    // always the real venue name (Nathan, 17 Dec 2026): openPrecourse stops without one
+    venue: course.venue_name || "",
     address: addressLine(course, lang),
     day1_date: dayName(start),
     day2_date: end ? dayName(end) : "",
@@ -5906,6 +5911,10 @@ async function openPrecourse(course) {
   const { data: full, error } = await db.from("courses")
     .select("*").eq("id", course.id).single();
   if (error) { window.alert("Could not load the course: " + error.message); return; }
+  if (!String(full.venue_name || "").trim()) {
+    window.alert("This course has no venue name yet. Add the venue name to the course first, then open the pre-course email again.");
+    return;
+  }
   pcCourse = full;
 
   // the course's own language first, English if there is no template in it
@@ -12665,6 +12674,13 @@ async function saveCourse() {
     return;
   }
   if (!price)  { msg.className = "msg err"; msg.textContent = "Add a price."; return; }
+  // Every email names the venue (Nathan, 17 Dec 2026)
+  if ((type === "live_seminar" || type === "workshop") && !$("f-venue").value.trim()) {
+    msg.className = "msg err";
+    msg.textContent = "Add the host gym’s name. Every email to participants names the venue.";
+    $("f-venue").focus();
+    return;
+  }
   if (!tzIsReal(tz)) {
     msg.className = "msg err";
     msg.textContent = `“${tz || "blank"}” is not a time zone, so the course would be stored at the wrong hour. Pick one from the list.`;
