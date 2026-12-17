@@ -264,10 +264,11 @@ async function boot() {
   try { const { data: st } = await db.from("learn_all_access").select("email").eq("email", session.user.email).maybeSingle(); everything = !!st; } catch (e) {}
 
   const root = $("units"); root.innerHTML = "";
-  let first = null;
+  let first = null, back = null;
+  let last = null; try { last = sessionStorage.getItem("tgc-pf-last"); } catch (e) {}
   for (const u of UNITS) {
     const open = (t) => everything || unl.has(t) || !!byTool[t];
-    const reached = u.tools.some(open), started = u.tools.filter((t) => byTool[t]).length;
+    const reached = u.tools.some(open), started = u.tools.filter((t) => byTool[t] && TASKS[t].count(byTool[t])).length;
     const d = document.createElement("details"); d.className = "pf-unit" + (reached ? "" : " locked");
     d.innerHTML = `<summary><span class="pf-num">Lesson ${u.n}</span><span class="pf-uname"></span>` +
       (reached ? `<span class="pf-count${started === u.tools.length ? " all" : ""}">${started} of ${u.tools.length} started</span>` : '<span class="pf-count">🔒 Opens when you reach this lesson</span>') + "</summary>";
@@ -277,15 +278,18 @@ async function boot() {
       const task = TASKS[t], a = document.createElement("a"); a.className = "tool";
       a.innerHTML = "<b></b><p></p><span></span>";
       a.querySelector("b").textContent = task.title; a.querySelector("p").textContent = task.text;
-      if (open(t)) { a.href = withParam(task.page, "h=1"); a.querySelector("span").textContent = (task.count(byTool[t]) || "Not started") + " →"; }
+      if (open(t)) { a.href = withParam(task.page, "h=1"); a.addEventListener("click", () => { try { sessionStorage.setItem("tgc-pf-last", t); } catch (e) {} }); a.querySelector("span").textContent = (task.count(byTool[t]) || "Not started") + " →"; }
       else { a.classList.add("locked"); a.querySelector("span").textContent = "🔒 Opens from its button in Lesson " + u.n; }
       g.appendChild(a);
     }
     d.appendChild(g); root.appendChild(d);
     if (reached && !first) first = d;
+    if (last && u.tools.includes(last) && reached) back = d;
   }
-  if (first) first.open = true;
+  // Coming back from a task opens the unit it belongs to (and scrolls to it); otherwise the first unit.
+  (back || first) && ((back || first).open = true);
   show("home");
+  if (back) back.scrollIntoView({ block: "start" });
 }
 boot();
 </script>
