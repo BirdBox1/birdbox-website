@@ -12,7 +12,7 @@
 // Keep in step with LIVE_LANGUAGES in /i18n/core.js.
 (function () {
   "use strict";
-  var LIVE = ["de", "ja"];
+  var LIVE = ["de", "ja", "fr"];
   var LANGS = [{ code: "en", label: "EN", name: "English" }, { code: "es", label: "ES", name: "Español" }, { code: "fr", label: "FR", name: "Français" }, { code: "it", label: "IT", name: "Italiano" }, { code: "de", label: "DE", name: "Deutsch" }, { code: "pt", label: "PT", name: "Português" }, { code: "pl", label: "PL", name: "Polski" }, { code: "ja", label: "JA", name: "日本語" }, { code: "ko", label: "KO", name: "한국어" }];
   window.BB_I18N_LIVE = LIVE;
 
