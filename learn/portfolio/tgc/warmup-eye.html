@@ -112,6 +112,26 @@
   .vwork.has .vplayer video{max-height:calc(100vh - 300px);min-height:200px}
   .vwork.has .vplayer iframe{max-height:calc(100vh - 300px);max-width:calc((100vh - 300px) * 16 / 9);margin:0 auto}
   @media(max-width:640px){.vwork.has .vplayer video,.vwork.has .vplayer iframe{max-height:48vh}}
+  /* Steps 2 and 3 sit beside the video, which stays in view while you count faults and fill in each athlete. */
+  .bench{display:grid;grid-template-columns:minmax(0,1fr)}
+  .bench-vid{display:none}
+  .bench.has .bench-vid{display:block}
+  .bench .vplayer{padding:0;background:none}
+  .bench .vplayer video,.bench .vplayer iframe,.bench .vplayer iframe.portrait{max-height:none;min-height:0}
+  @media(min-width:900px){
+    body:has(#edit-view:not(.hidden) .bench.has) .wrap{max-width:1400px}
+    .bench.has{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+    .bench.has .bench-vid{position:sticky;top:12px}
+    .bench.has .vplayer video{max-height:calc(100vh - 24px)}
+    .bench.has .vplayer iframe{max-height:calc(100vh - 24px)}
+    .bench.has .vplayer iframe.portrait{height:calc(100vh - 24px);width:auto}
+    .bench.has .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:899px){
+    .bench.has .bench-vid{order:-1;position:sticky;top:0;z-index:5;background:var(--paper);padding:6px 0;margin-bottom:12px}
+    .bench.has .vplayer video,.bench.has .vplayer iframe,.bench.has .vplayer iframe.portrait{max-height:32vh;height:auto}
+    .bench.has .vplayer iframe.portrait{height:32vh;width:auto}
+  }
   .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   @media(max-width:899px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .tile{position:relative;display:flex;border:1px solid var(--line);background:var(--paper)}
@@ -213,10 +233,12 @@
         <h2>1. Add your warm-up video</h2>
         <div id="o-vsrc"></div>
       </div>
+      <div class="bench" id="o-bench">
+      <div class="bench-main">
       <div class="panel">
         <h2>2. The faults I saw</h2>
         <p class="sub">Play your video and tap a fault every time you see it. Use − if you tap by mistake. A note box appears below for each fault you tap.</p>
-        <div class="vwork" id="o-work"><div class="vplayer hidden" id="o-player"></div><div class="tiles" id="o-faults"></div></div>
+        <div class="vwork" id="o-work"><div class="tiles" id="o-faults"></div></div>
         <div class="notes" id="o-notes"></div>
       </div>
 
@@ -225,6 +247,9 @@
         <p class="sub">Pick an athlete and one fault you saw. Use initials or a first name only. One athlete is enough, but you can follow as many from the video as you like.</p>
         <div class="athtabs noprint" id="o-tabs" role="tablist"></div>
         <div id="o-aths"></div>
+      </div>
+      </div>
+      <div class="bench-vid noprint"><div class="vplayer hidden" id="o-player"></div></div>
       </div>
 
       <div class="panel">
@@ -296,7 +321,7 @@ function vEmbed(url) {
 function player(o) {
   const loc = vLocal[o.id], e = loc ? { kind: "video", src: loc.url } : vEmbed(o.link);
   const box = $("o-player"); box.innerHTML = "";
-  box.classList.toggle("hidden", !e); $("o-work").classList.toggle("has", !!e); $("o-work").classList.remove("wide");
+  box.classList.toggle("hidden", !e); $("o-work").classList.toggle("has", !!e); $("o-bench").classList.toggle("has", !!e); $("o-work").classList.remove("wide");
   if (e) {
     const screen = document.createElement("div"); screen.className = "screen";
     // Landscape videos take the full width with the fault check underneath; portrait ones sit beside it.
