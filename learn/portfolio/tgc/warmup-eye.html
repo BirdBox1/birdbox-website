@@ -88,7 +88,13 @@
   .ath-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px}
   .ath-h b{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
   .ath-h button{font:inherit;font-size:12px;color:var(--muted);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
-  #b-ath{margin-top:14px}
+  .athtabs{display:flex;flex-wrap:wrap;gap:4px;margin:14px 0 0;border-bottom:2px solid var(--accent)}
+  .athtabs button{font:inherit;font-size:13px;font-weight:700;padding:9px 14px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-bottom:none;cursor:pointer;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .athtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .athtabs button.add{background:none;border-style:dashed;color:var(--ink)}
+  #o-aths .ath{border-top:none;padding-top:14px;margin-top:0}
+  #o-aths .ath.off{display:none}
+  @media print{#o-aths .ath.off{display:block}#o-aths .ath{border-top:1px solid #ccc}}
   .fault .add{grid-column:1 / -1;justify-self:start;font:inherit;font-size:12px;color:var(--muted);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
   .fault textarea{grid-column:1 / -1;min-height:44px}
   .tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
@@ -217,8 +223,8 @@
       <div class="panel">
         <h2>3. Follow an athlete</h2>
         <p class="sub">Pick an athlete and one fault you saw. Use initials or a first name only. One athlete is enough, but you can follow as many from the video as you like.</p>
+        <div class="athtabs noprint" id="o-tabs" role="tablist"></div>
         <div id="o-aths"></div>
-        <button class="btn ghost small noprint" id="b-ath" type="button">+ Follow another athlete</button>
       </div>
 
       <div class="panel">
@@ -449,7 +455,7 @@ function edit(o) {
   for (const [id, k] of [["o-date", "date"], ["o-group", "group"], ["o-stand", "stand"]]) {
     const el = $(id); el.value = o[k] || ""; el.oninput = el.onchange = () => { o[k] = el.value; changed(); };
   }
-  tags("o-type", TYPES, o.type); drawAths(o);
+  tags("o-type", TYPES, o.type); athTab = 0; drawAths(o);
   // Tap a tile each time you see that fault while the video plays; − takes one off. All seven fit under the video.
   const box = $("o-faults"), notes = $("o-notes"); box.innerHTML = ""; notes.innerHTML = "";
   for (const [k, t, sub] of FAULTS) {
@@ -478,8 +484,27 @@ function tagsIn(box, opts, arr) {
     l.append(c, t); box.appendChild(l);
   }
 }
+let athTab = 0;
+function drawTabs(o) {
+  const list = athletes(o), bar = $("o-tabs"); bar.innerHTML = "";
+  list.forEach((a, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab");
+    b.textContent = (a.who || "").trim() || "Athlete " + (i + 1);
+    b.className = i === athTab ? "on" : ""; b.setAttribute("aria-selected", i === athTab);
+    b.onclick = () => { athTab = i; showAth(o); };
+    bar.appendChild(b);
+  });
+  const add = document.createElement("button"); add.type = "button"; add.className = "add"; add.textContent = "+ Another athlete";
+  add.onclick = () => { list.push(blankAth()); athTab = list.length - 1; drawAths(o); changed(); $("o-aths").querySelector(".ath:not(.off) input").focus({ preventScroll: true }); };
+  bar.appendChild(add);
+}
+function showAth(o) {
+  $("o-aths").querySelectorAll(".ath").forEach((d, i) => d.classList.toggle("off", i !== athTab));
+  drawTabs(o);
+}
 function drawAths(o) {
   const list = athletes(o), box = $("o-aths"); box.innerHTML = "";
+  if (athTab >= list.length) athTab = list.length - 1;
   list.forEach((a, i) => {
     const d = document.createElement("div"); d.className = "ath";
     d.innerHTML = `<div class="ath-h"><b></b></div>
@@ -498,25 +523,21 @@ function drawAths(o) {
       rm.onclick = () => {
         const filled = a.who || a.why || a.plan || a.after || a.fault || a.where.length || a.resp.length;
         if (filled && !confirm("Remove " + (a.who ? a.who : "athlete " + (i + 1)) + " from this observation?")) return;
-        list.splice(i, 1); drawAths(o); changed();
+        list.splice(i, 1); athTab = Math.max(0, Math.min(athTab, list.length - 1)); drawAths(o); changed();
       };
       d.querySelector(".ath-h").appendChild(rm);
     }
     const sel = d.querySelector("select");
     sel.innerHTML = '<option value="">Choose…</option>' + FAULTS.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
-    d.querySelectorAll("[data-k]").forEach((el) => { const k = el.dataset.k; el.value = a[k] || ""; el.oninput = el.onchange = () => { a[k] = el.value; changed(); }; });
+    d.querySelectorAll("[data-k]").forEach((el) => { const k = el.dataset.k; el.value = a[k] || ""; el.oninput = el.onchange = () => { a[k] = el.value; changed(); if (k === "who") drawTabs(o); }; });
     a.where = a.where || []; a.resp = a.resp || [];
     tagsIn(d.querySelector('[data-t="where"]'), WHERE, a.where);
     tagsIn(d.querySelector('[data-t="resp"]'), RESP, a.resp);
     box.appendChild(d);
   });
+  showAth(o);
 }
-$("b-ath").onclick = () => {
-  if (!cur) return;
-  athletes(cur).push(blankAth()); drawAths(cur); changed();
-  const all = $("o-aths").querySelectorAll(".ath"); const last = all[all.length - 1];
-  last.scrollIntoView({ block: "center", behavior: "smooth" }); last.querySelector("input").focus({ preventScroll: true });
-};
+
 boot();
 </script>
 <script src="portfolio-steps.js"></script>
