@@ -33,6 +33,8 @@ export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
 // Google. The others are only for reviewers with the preview link (see
 // netlify/edge-functions/lang.js); anyone else is sent to the English page.
 // Keep in step with LIVE in /i18n/picker.js.
+// bump a language here when its /share/{lang}/ pictures are redrawn
+const SHARE_VERSION = { fr: 2 };
 export const LIVE_LANGUAGES = ["de", "ja", "fr", "it"];
 
 // Course cities in Japanese (Gus, 17 Dec 2026: city names in katakana,
@@ -486,7 +488,10 @@ export function translateHead(doc, dict, lang, englishPath, site, missing) {
   // share-source/render.py --es)
   for (const m of doc.querySelectorAll('meta[property="og:image"], meta[property="og:image:secure_url"], meta[name="twitter:image"]')) {
     const v = m.getAttribute("content") || "";
-    const swapped = v.replace(/\/share\/([\w-]+\.jpg)(\?.*)?$/, "/share/" + lang + "/$1$2");
+    // French pictures were first saved from an error page (fixed 17 Dec 2026);
+    // a new address makes Instagram, WhatsApp and Facebook fetch them again
+    const fresh = SHARE_VERSION[lang] ? "?v=" + SHARE_VERSION[lang] : "";
+    const swapped = v.replace(/\/share\/([\w-]+\.jpg)(\?.*)?$/, (all, file, q) => "/share/" + lang + "/" + file + (q || fresh));
     if (swapped !== v) m.setAttribute("content", swapped);
   }
   const ogUrl = doc.querySelector('meta[property="og:url"]');
