@@ -62,6 +62,10 @@ function upper(dict) {
   return UPPER.get(dict);
 }
 
+// "it" -> "Italian", for office alerts about an email that fell back to English
+const LANG_NAMES = { es: "Spanish", fr: "French", it: "Italian", de: "German", pt: "Portuguese", pl: "Polish", ja: "Japanese", ko: "Korean" };
+export function langName(code) { return LANG_NAMES[code] || String(code || ""); }
+
 // The language to write to someone in: one the site speaks, else English.
 export function siteLang(v) {
   const s = String(v || "").trim().toLowerCase();

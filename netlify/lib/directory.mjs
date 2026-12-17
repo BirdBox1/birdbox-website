@@ -299,14 +299,14 @@ export async function coachLang(p) {
 // If any line has no translation yet, the whole email goes in English and
 // the office is told which lines to add.
 export async function sendToCoach(p, build) {
-  const { localise, siteLang } = await import("./email-lang.mjs");
+  const { localise, siteLang, langName } = await import("./email-lang.mjs");
   const L = siteLang(await coachLang(p));
   if (L !== "en") {
     const { keep = [], ...mail } = build(L);
     const out = localise({ subject: mail.subject, text: mail.text, html: mail.html }, L, keep);
     if (!out.missing.length) return sendMail({ ...mail, subject: out.subject, text: out.text, html: out.html });
-    await sendMail({ to: OFFICE, subject: `Spanish directory email sent in English: ${mail.subject}`,
-      text: `The email to ${mail.to} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n") });
+    await sendMail({ to: OFFICE, subject: `${langName(L)} directory email sent in English: ${mail.subject}`,
+      text: `The email to ${mail.to} went out in English because these lines have no ${langName(L)} yet (add them to i18n/${L}.json):\n\n` + out.missing.join("\n") });
   }
   const { keep, ...mail } = build("en");
   return sendMail(mail);

@@ -1073,7 +1073,7 @@ async function sendWelcome({ email, first, label, isNew, onSite, lang }) {
         reply_to: REPLY_TO,
         ...(() => {
           const out = localise({ subject: `You're in — ${label}`, text: lines.join("\n") }, lang, [label, first, email]);
-          if (out.missing.length) console.error("online welcome sent in English to", email, "— no Spanish yet for:", out.missing);
+          if (out.missing.length) console.error("online welcome sent in English to", email, "— no translation yet for:", out.missing);
           return { subject: out.subject, text: out.text };
         })(),
       }),

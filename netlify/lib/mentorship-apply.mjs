@@ -97,7 +97,7 @@ async function welcomeEmail(app, lang) {
     <p><a href="${esc(link)}" style="display:inline-block;background:#2f7fd0;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:7px">Open my BirdBox account</a></p>
     <p>Any questions, just reply to this email.</p><p>BirdBox Coaching</p></div>`;
   const out = localise({ subject: "You're pre-registered for BirdBox Mentorship", text, html }, lang, [app.first_name]);
-  if (out.missing.length) console.error("mentorship welcome sent in English to", app.email, "— no Spanish yet for:", out.missing);
+  if (out.missing.length) console.error("mentorship welcome sent in English to", app.email, "— no translation yet for:", out.missing);
   return sendMail({ to: app.email, subject: out.subject, text: out.text, html: out.html });
 }
 

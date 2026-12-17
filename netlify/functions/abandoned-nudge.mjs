@@ -17,7 +17,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { levelIn } from "../../i18n/core.js"; // "Level" in course names, per language
 import { createClient } from "@supabase/supabase-js";
-import { localise, siteLang } from "../lib/email-lang.mjs";
+import { localise, siteLang, langName } from "../lib/email-lang.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -135,8 +135,8 @@ async function offerHelp(row, course) {
     const built = build(row, course, L);
     const out = localise(built.email, L, built.keep);
     if (!out.missing.length) return await deliver(key, row, out);
-    await officeNote(key, `Spanish reminder sent in English: ${course.title}`,
-      `The "did you still want a place" email to ${row.email} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n"));
+    await officeNote(key, `${langName(L)} reminder sent in English: ${course.title}`,
+      `The "did you still want a place" email to ${row.email} went out in English because these lines have no ${langName(L)} yet (add them to i18n/${L}.json):\n\n` + out.missing.join("\n"));
   }
   return await deliver(key, row, build(row, course, "en").email);
 }

@@ -113,7 +113,7 @@ const __watched = async (req) => {
 <p>It is printed to order, so please allow 2 to 3 weeks for it to arrive. You will get a tracking email once it ships.</p>
 <p>Any questions, just reply to this email.</p><p>BirdBox Coaching</p></div>`,
     }, req.headers.get("x-bb-lang"), [what, booking.course, first, ...addr]);
-    if (hoodieMail.missing.length) console.error("hoodie email sent in English to", email, "— no Spanish yet for:", hoodieMail.missing);
+    if (hoodieMail.missing.length) console.error("hoodie email sent in English to", email, "— no translation yet for:", hoodieMail.missing);
     await sendMail({ to: email, subject: hoodieMail.subject, text: hoodieMail.text, html: hoodieMail.html });
     await sendMail({
       to: OFFICE,

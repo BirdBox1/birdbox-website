@@ -185,7 +185,7 @@ function tellApplicant(a, lang) {
 ${paras.map((t) => `<p>${esc(t)}</p>`).join("\n")}
 </div>`,
   }, lang, [first]);
-  if (body.missing.length) console.error("pathway email sent in English to", a.email, "— no Spanish yet for:", body.missing);
+  if (body.missing.length) console.error("pathway email sent in English to", a.email, "— no translation yet for:", body.missing);
   // Nathan's signature stays as it is, after the translated words
   return sendMail({
     to: a.email,
