@@ -2615,6 +2615,10 @@ function oneToOneCard(m, shop) {
   const price = t && t.amount != null ? money(t.amount, t.currency) : null;
   // the name it has on the sales page and in the emails
   m = { ...m, name: (t && t.name) || m.name };
+  // A client their coach already programs, moving to a monthly payment
+  // through BirdBox (Nathan, 17 Dec 2026: Emily with Mel): nothing about
+  // their programming changes, they add their card and that is all.
+  if (m.own && m.own.existing) return existingPayCard(m, c, el, first, coach);
   c.append(el("p", "k", "Your one-to-one coaching"),
     el("h3", null, (first ? first + ", y" : "Y") + "our place with " + coach + " is ready"));
   if (m.expired) {
@@ -2651,6 +2655,31 @@ function oneToOneCard(m, shop) {
   b.href = m.url;
   btns.appendChild(b);
   c.append(btns, el("p", "sub", "You pay by card on the next page. Your receipt comes by email, then you sign in to the app with this same email and password."));
+  return c;
+}
+function existingPayCard(m, c, el, first, coach) {
+  const own = m.own;
+  const price = money(own.monthly_cents, own.currency);
+  const nth = (iso) => { const n = Number(String(iso).slice(8, 10)); const t = n % 100;
+    return n + (t >= 11 && t <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th")); };
+  c.append(el("p", "k", "Your monthly payment"),
+    el("h3", null, (first ? first + ", s" : "S") + "et up your monthly payment for coaching with " + coach));
+  if (m.expired) {
+    c.appendChild(el("p", "sub", "This payment link has closed. Write to info@birdboxcoaching.com and we'll open it again for you."));
+    return c;
+  }
+  c.appendChild(el("p", "sub", m.name + " with " + coach + " is " + price + " a month, VAT included."));
+  c.appendChild(el("p", "sub", own.first_now && own.next_on
+    ? "Add your card and " + price + " is paid today for this month. After that it is " + price + " on " + day(own.next_on) + ", then on the " + nth(own.next_on) + " of each month."
+    : own.start_on
+      ? "Add your card once and every monthly payment is set up. Nothing is taken today: the first payment is on " + day(own.start_on) + ", then on the " + nth(own.start_on) + " of each month."
+      : "Add your card once and every monthly payment is set up."));
+  c.appendChild(el("p", "sub", "Nothing else changes: your programming, the app and everything with " + coach + " stay exactly as they are. Cancel any time here in BirdBox Learn."));
+  const btns = el("div", "btns");
+  const b = el("a", "btn main", "Set up my monthly payment →");
+  b.href = m.url;
+  btns.appendChild(b);
+  c.append(btns, el("p", "sub", "You add your card on the next page. Your receipts come by email and are kept here in BirdBox Learn."));
   return c;
 }
 function comebackCard(m) {
@@ -2896,6 +2925,15 @@ async function loadProgramming() {
   try { gotApp = Date.now() - Number(localStorage.getItem("bb-got-app") || 0) < 36 * 3600 * 1000; } catch {}
   const justPaid = (params.get("started") || (d.one_to_one && d.one_to_one.paid)) && !gotApp;
   $("started-note").classList.toggle("hidden", !justPaid);
+  // a client already being coached who has added their card (Nathan,
+  // 17 Dec 2026): their payment is set up, nothing has started
+  if (d.one_to_one && (d.one_to_one.existing || (d.one_to_one.own && d.one_to_one.own.existing))) {
+    const sn = $("started-note");
+    sn.innerHTML = "";
+    const st = document.createElement("strong"); st.textContent = "Thank you. Your monthly payment is set up.";
+    sn.append(st, document.createTextNode(" Your receipt comes by email. Nothing else changes: your programming carries on in the app as it is."));
+    sn.classList.toggle("hidden", !(params.get("started") || d.one_to_one.paid));
+  }
   // a place that starts on an agreed day says that day instead (Nathan, 27 Nov 2026)
   if (d.one_to_one && d.one_to_one.starts_on) {
     $("started-first").textContent = "your programming starts on " + day(d.one_to_one.starts_on)
