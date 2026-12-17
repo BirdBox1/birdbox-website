@@ -44,7 +44,7 @@
   function words() { return $("why").value.trim().split(/\s+/).filter(Boolean).length; }
   function updateCount() {
     const n = words();
-    $("count").textContent = n + (n === 1 ? " word" : " words") + (n < 150 ? " (at least 150)" : "");
+    $("count").textContent = n + (n === 1 ? " word" : " words") + (n < 300 ? " (at least 300)" : "");
     $("count").className = "count" + (n >= 300 && n <= 600 ? " ok" : "");
   }
 
