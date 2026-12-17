@@ -14,7 +14,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { sendConfirmation, recordInstalmentPaid, invoiceIntent } from "./stripe-webhook.mjs";
 import { secondHost } from "./course-email-send.mjs";
-import { localise, siteLang } from "../lib/email-lang.mjs";
+import { localise, siteLang, langName } from "../lib/email-lang.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -1362,8 +1362,8 @@ async function send({ to, cc = [], subject, text, brand, lang = "en", keep = [] 
   if (siteLang(lang) !== "en") {
     const out = localise({ subject, text }, lang, keep);
     if (out.missing.length) {
-      await officeNote(`Spanish email sent in English: ${subject}`,
-        `The email to ${to} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n"));
+      await officeNote(`${langName(lang)} email sent in English: ${subject}`,
+        `The email to ${to} went out in English because these lines have no ${langName(lang)} yet (add them to i18n/${lang}.json):\n\n` + out.missing.join("\n"));
       return "missing"; // the caller sends it again, built in English
     }
     subject = out.subject;

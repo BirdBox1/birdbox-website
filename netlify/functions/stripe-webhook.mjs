@@ -39,7 +39,7 @@ import { isOnlineSale, onOnlineSaleCompleted, onlinePlanMeta, onOnlinePlanFailed
 import { isGiftSale, onGiftSaleCompleted, redeemCard } from "../lib/gift-cards.mjs";
 import { bookingEarnsHoodie } from "../lib/hoodie.mjs";
 import { learnerHistory, welcomeBack } from "../lib/learner-history.mjs";
-import { localise, siteLang } from "../lib/email-lang.mjs";
+import { localise, siteLang, langName } from "../lib/email-lang.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -2195,8 +2195,8 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     const out = localise({ subject, text, html }, L,
       [course.title, course.venue_name, fullAddress, course.workshop_focus, courseName, leadName, firstName, email, place]);
     if (out.missing.length) {
-      await alert("Spanish confirmation sent in English",
-        `The confirmation to ${email} for ${courseName} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + out.missing.join("\n"));
+      await alert(langName(L) + " confirmation sent in English",
+        `The confirmation to ${email} for ${courseName} went out in English because these lines have no ${langName(L)} yet (add them to i18n/${L}.json):\n\n` + out.missing.join("\n"));
     }
 
     const res = await fetch("https://api.resend.com/emails", {

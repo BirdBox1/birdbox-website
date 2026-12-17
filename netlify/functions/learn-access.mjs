@@ -328,7 +328,7 @@ ${origin}/learn/`;
 // the function log, if any line has no translation yet.
 function inLang(email, lang, to, keep = []) {
   const out = localise(email, lang, [to, ...keep]);
-  if (out.missing.length) console.error("learn-access: sent in English to", to, "— no Spanish yet for:", out.missing);
+  if (out.missing.length) console.error("learn-access: sent in English to", to, "— no translation yet for:", out.missing);
   return { subject: out.subject, text: out.text, html: out.html };
 }
 

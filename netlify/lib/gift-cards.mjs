@@ -32,7 +32,7 @@ import { localise, siteLang } from "./email-lang.mjs";
 // later (a chosen send date, expiry reminders): gift_cards.site_language.
 async function sendIn(lang, msg) {
   const out = localise({ subject: msg.subject, text: msg.text, html: msg.html }, lang, msg.keep || []);
-  if (out.missing.length) console.error("gift card email sent in English to", msg.to, "— no Spanish yet for:", out.missing);
+  if (out.missing.length) console.error("gift card email sent in English to", msg.to, "— no translation yet for:", out.missing);
   const { keep, ...rest } = msg;
   return sendMail({ ...rest, subject: out.subject, text: out.text, html: out.html });
 }

@@ -329,7 +329,7 @@ ${invite.html}
         reply_to: OFFICE,
         ...(() => {
           const out = localise({ subject: `Your certificate — ${title}`, text, html }, lang, [title, first, cert.reference]);
-          if (out.missing.length) console.error("certificate email sent in English to", to, "— no Spanish yet for:", out.missing);
+          if (out.missing.length) console.error("certificate email sent in English to", to, "— no translation yet for:", out.missing);
           return { subject: out.subject, text: out.text, html: out.html };
         })(),
         attachments: [{ filename: fileName(cert.name), content: pdf }],

@@ -26,7 +26,7 @@ import { createClient } from "@supabase/supabase-js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { directoryInvite, certificateSavedNote } from "../lib/directory.mjs";
-import { localise, siteLang } from "../lib/email-lang.mjs";
+import { localise, siteLang, langName } from "../lib/email-lang.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -858,8 +858,8 @@ async function sendEmail({ to, lang, build, filename, pdf, brand, workshop = fal
       text = body.text;
       invite = { text: inv.text, html: inv.html };
     } else {
-      await officeNote(key, `Spanish certificate email sent in English: ${subject}`,
-        `The certificate email to ${to} went out in English because these lines have no Spanish yet (add them to i18n/es.json):\n\n` + missing.join("\n"));
+      await officeNote(key, `${langName(L)} certificate email sent in English: ${subject}`,
+        `The certificate email to ${to} went out in English because these lines have no ${langName(L)} yet (add them to i18n/${L}.json):\n\n` + missing.join("\n"));
     }
   }
 
