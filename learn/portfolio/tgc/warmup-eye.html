@@ -83,6 +83,12 @@
   .tally .plus:active{transform:scale(.96)}
   .fault.seen{background:rgba(224,85,90,.06)}
   @media(max-width:640px){.fault{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 0}.tally{justify-content:flex-end}.tally .plus{flex:1;max-width:200px}}
+  .ath{border-top:1px solid var(--line);padding:16px 0 6px;margin-top:6px}
+  .ath:first-child{border-top:none;padding-top:0;margin-top:0}
+  .ath-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px}
+  .ath-h b{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  .ath-h button{font:inherit;font-size:12px;color:var(--muted);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
+  #b-ath{margin-top:14px}
   .fault .add{grid-column:1 / -1;justify-self:start;font:inherit;font-size:12px;color:var(--muted);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
   .fault textarea{grid-column:1 / -1;min-height:44px}
   .tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
@@ -185,7 +191,7 @@
       <li class="now"><b>1</b><span>Film a warm-up</span><small>On your phone, side-on, 1–2 minutes is plenty</small></li>
       <li><b>2</b><span>Add it here</span><small>It stays on your device and is not uploaded</small></li>
       <li><b>3</b><span>Count the faults</span><small>Watch it back and tally each fault</small></li>
-      <li><b>4</b><span>Follow one athlete</span><small>Choose a cue, a constraint or an intervention</small></li>
+      <li><b>4</b><span>Follow an athlete</span><small>Choose a cue, a constraint or an intervention</small></li>
     </ol>
     <div id="list-view">
       <div class="panel">
@@ -209,22 +215,10 @@
       </div>
 
       <div class="panel">
-        <h2>3. One athlete</h2>
-        <p class="sub">Pick one athlete and one fault from today. Use initials or a first name only.</p>
-        <div class="g2">
-          <div><label class="f" for="o-who">Athlete</label><input type="text" id="o-who" placeholder="e.g. J.M."></div>
-          <div><label class="f" for="o-fault">The fault</label><select id="o-fault"></select></div>
-        </div>
-        <label class="f" for="o-why">Why might they move like this?</label>
-        <textarea id="o-why" placeholder="e.g. Awareness, a range of motion limitation, an injury, or a habit of chasing the Rx rep?"></textarea>
-        <label class="f">Where will this fault show up in their gymnastics?</label>
-        <div class="tags" id="o-where"></div>
-        <label class="f">How I will respond</label>
-        <div class="tags" id="o-resp"></div>
-        <label class="f" for="o-plan">Exactly what I will do</label>
-        <textarea id="o-plan" placeholder="e.g. Constraint: PVC press with the back against the wall so the head cannot push forward. Then thoracic mobility before overhead work for two weeks."></textarea>
-        <label class="f" for="o-after">What happened next (add this after you have followed it up)</label>
-        <textarea id="o-after"></textarea>
+        <h2>3. Follow an athlete</h2>
+        <p class="sub">Pick an athlete and one fault you saw. Use initials or a first name only. One athlete is enough, but you can follow as many from the video as you like.</p>
+        <div id="o-aths"></div>
+        <button class="btn ghost small noprint" id="b-ath" type="button">+ Follow another athlete</button>
       </div>
 
       <div class="panel">
@@ -398,6 +392,19 @@ async function boot() {
   doc = (data && data.data) || {}; doc.obs = doc.obs || [];
   list(); show("eye");
 }
+// Each observation can follow one or more athletes (o.aths). Older observations kept one athlete on the
+// observation itself; athletes() moves that into the list the first time it is read.
+const ATH_KEYS = ["who", "fault", "why", "where", "resp", "plan", "after"];
+const blankAth = () => ({ who: "", fault: "", why: "", where: [], resp: [], plan: "", after: "" });
+function athletes(o) {
+  if (!Array.isArray(o.aths)) {
+    const a = blankAth(); for (const k of ATH_KEYS) if (o[k] !== undefined) a[k] = o[k];
+    o.aths = [a]; for (const k of ATH_KEYS) delete o[k];
+  }
+  if (!o.aths.length) o.aths.push(blankAth());
+  return o.aths;
+}
+const names = (o) => athletes(o).map((a) => (a.who || "").trim()).filter(Boolean);
 const fmt = (d) => (d ? new Date(d).toLocaleDateString("en-GB") : "No date");
 function list() {
   $("list-view").classList.remove("hidden"); $("edit-view").classList.add("hidden");
@@ -409,7 +416,7 @@ function list() {
     const d = document.createElement("div"); d.className = "obs";
     d.innerHTML = '<div class="txt"><b></b><span></span></div><button class="del noprint" type="button">Delete</button>';
     d.querySelector("b").textContent = fmt(o.date) + (o.group ? " · " + o.group : "");
-    d.querySelector("span").textContent = (o.type.length ? o.type.join(", ") + " · " : "") + (seen.length ? seen.length + " faults seen" : "No faults recorded") + (o.who ? " · following " + o.who : "");
+    d.querySelector("span").textContent = (o.type.length ? o.type.join(", ") + " · " : "") + (seen.length ? seen.length + (seen.length === 1 ? " fault seen" : " faults seen") : "No faults recorded") + (names(o).length ? " · following " + names(o).join(", ") : "");
     d.onclick = () => edit(o);
     d.querySelector(".del").onclick = async (ev) => {
       ev.stopPropagation();
@@ -420,7 +427,7 @@ function list() {
   });
 }
 $("b-new").onclick = () => {
-  const o = { id: String(Date.now()), date: new Date().toISOString().slice(0, 10), group: "", type: [], stand: "", n: {}, note: {}, who: "", fault: "", why: "", where: [], resp: [], plan: "", after: "" };
+  const o = { id: String(Date.now()), date: new Date().toISOString().slice(0, 10), group: "", type: [], stand: "", n: {}, note: {}, aths: [blankAth()] };
   doc.obs.push(o); edit(o); changed();
 };
 $("b-all").onclick = async () => { await save(); const v = $("o-player").querySelector("video"); if (v) v.pause(); list(); window.scrollTo(0, 0); };
@@ -439,10 +446,10 @@ function tags(id, opts, arr) {
 function edit(o) {
   cur = o;
   $("list-view").classList.add("hidden"); $("edit-view").classList.remove("hidden"); window.scrollTo(0, 0);
-  for (const [id, k] of [["o-date", "date"], ["o-group", "group"], ["o-stand", "stand"], ["o-who", "who"], ["o-why", "why"], ["o-plan", "plan"], ["o-after", "after"]]) {
+  for (const [id, k] of [["o-date", "date"], ["o-group", "group"], ["o-stand", "stand"]]) {
     const el = $(id); el.value = o[k] || ""; el.oninput = el.onchange = () => { o[k] = el.value; changed(); };
   }
-  tags("o-type", TYPES, o.type); tags("o-where", WHERE, o.where); tags("o-resp", RESP, o.resp);
+  tags("o-type", TYPES, o.type); drawAths(o);
   // Tap a tile each time you see that fault while the video plays; − takes one off. All seven fit under the video.
   const box = $("o-faults"), notes = $("o-notes"); box.innerHTML = ""; notes.innerHTML = "";
   for (const [k, t, sub] of FAULTS) {
@@ -462,10 +469,54 @@ function edit(o) {
     draw();
   }
   player(o);
-  const sel = $("o-fault");
-  sel.innerHTML = '<option value="">Choose…</option>' + FAULTS.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
-  sel.value = o.fault || ""; sel.onchange = () => { o.fault = sel.value; changed(); };
 }
+function tagsIn(box, opts, arr) {
+  box.innerHTML = "";
+  for (const t of opts) {
+    const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = arr.includes(t);
+    c.onchange = () => { const i = arr.indexOf(t); if (c.checked && i < 0) arr.push(t); if (!c.checked && i >= 0) arr.splice(i, 1); changed(); };
+    l.append(c, t); box.appendChild(l);
+  }
+}
+function drawAths(o) {
+  const list = athletes(o), box = $("o-aths"); box.innerHTML = "";
+  list.forEach((a, i) => {
+    const d = document.createElement("div"); d.className = "ath";
+    d.innerHTML = `<div class="ath-h"><b></b></div>
+      <div class="g2"><div><label class="f">Athlete</label><input type="text" data-k="who" placeholder="e.g. J.M."></div>
+        <div><label class="f">The fault</label><select data-k="fault"></select></div></div>
+      <label class="f">Why might they move like this?</label>
+      <textarea data-k="why" placeholder="e.g. Awareness, a range of motion limitation, an injury, or a habit of chasing the Rx rep?"></textarea>
+      <label class="f">Where will this fault show up in their gymnastics?</label><div class="tags" data-t="where"></div>
+      <label class="f">How I will respond</label><div class="tags" data-t="resp"></div>
+      <label class="f">Exactly what I will do</label>
+      <textarea data-k="plan" placeholder="e.g. Constraint: PVC press with the back against the wall so the head cannot push forward. Then thoracic mobility before overhead work for two weeks."></textarea>
+      <label class="f">What happened next (add this after you have followed it up)</label><textarea data-k="after"></textarea>`;
+    d.querySelector(".ath-h b").textContent = "Athlete " + (i + 1);
+    if (list.length > 1) {
+      const rm = document.createElement("button"); rm.type = "button"; rm.className = "noprint"; rm.textContent = "Remove this athlete";
+      rm.onclick = () => {
+        const filled = a.who || a.why || a.plan || a.after || a.fault || a.where.length || a.resp.length;
+        if (filled && !confirm("Remove " + (a.who ? a.who : "athlete " + (i + 1)) + " from this observation?")) return;
+        list.splice(i, 1); drawAths(o); changed();
+      };
+      d.querySelector(".ath-h").appendChild(rm);
+    }
+    const sel = d.querySelector("select");
+    sel.innerHTML = '<option value="">Choose…</option>' + FAULTS.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+    d.querySelectorAll("[data-k]").forEach((el) => { const k = el.dataset.k; el.value = a[k] || ""; el.oninput = el.onchange = () => { a[k] = el.value; changed(); }; });
+    a.where = a.where || []; a.resp = a.resp || [];
+    tagsIn(d.querySelector('[data-t="where"]'), WHERE, a.where);
+    tagsIn(d.querySelector('[data-t="resp"]'), RESP, a.resp);
+    box.appendChild(d);
+  });
+}
+$("b-ath").onclick = () => {
+  if (!cur) return;
+  athletes(cur).push(blankAth()); drawAths(cur); changed();
+  const all = $("o-aths").querySelectorAll(".ath"); const last = all[all.length - 1];
+  last.scrollIntoView({ block: "center", behavior: "smooth" }); last.querySelector("input").focus({ preventScroll: true });
+};
 boot();
 </script>
 <script src="portfolio-steps.js"></script>
