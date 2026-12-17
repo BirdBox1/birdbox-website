@@ -33,7 +33,7 @@ export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
 // Google. The others are only for reviewers with the preview link (see
 // netlify/edge-functions/lang.js); anyone else is sent to the English page.
 // Keep in step with LIVE in /i18n/picker.js.
-export const LIVE_LANGUAGES = ["de", "ja", "fr"];
+export const LIVE_LANGUAGES = ["de", "ja", "fr", "it"];
 
 // Course cities in Japanese (Gus, 17 Dec 2026: city names in katakana,
 // to match the country). A city not listed here stays in English: add it
