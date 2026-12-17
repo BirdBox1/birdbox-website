@@ -88,7 +88,13 @@
   .ath-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px}
   .ath-h b{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
   .ath-h button{font:inherit;font-size:12px;color:var(--muted);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
-  #b-ath{margin-top:14px}
+  .athtabs{display:flex;flex-wrap:wrap;gap:4px;margin:14px 0 0;border-bottom:2px solid var(--accent)}
+  .athtabs button{font:inherit;font-size:13px;font-weight:700;padding:9px 14px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-bottom:none;cursor:pointer;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .athtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .athtabs button.add{background:none;border-style:dashed;color:var(--ink)}
+  #o-aths .ath{border-top:none;padding-top:14px;margin-top:0}
+  #o-aths .ath.off{display:none}
+  @media print{#o-aths .ath.off{display:block}#o-aths .ath{border-top:1px solid #ccc}}
   .fault .add{grid-column:1 / -1;justify-self:start;font:inherit;font-size:12px;color:var(--muted);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
   .fault textarea{grid-column:1 / -1;min-height:44px}
   .tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
@@ -106,6 +112,26 @@
   .vwork.has .vplayer video{max-height:calc(100vh - 300px);min-height:200px}
   .vwork.has .vplayer iframe{max-height:calc(100vh - 300px);max-width:calc((100vh - 300px) * 16 / 9);margin:0 auto}
   @media(max-width:640px){.vwork.has .vplayer video,.vwork.has .vplayer iframe{max-height:48vh}}
+  /* Steps 2 and 3 sit beside the video, which stays in view while you count faults and fill in each athlete. */
+  .bench{display:grid;grid-template-columns:minmax(0,1fr)}
+  .bench-vid{display:none}
+  .bench.has .bench-vid{display:block}
+  .bench .vplayer{padding:0;background:none}
+  .bench .vplayer video,.bench .vplayer iframe,.bench .vplayer iframe.portrait{max-height:none;min-height:0}
+  @media(min-width:900px){
+    body:has(#edit-view:not(.hidden) .bench.has) .wrap{max-width:1400px}
+    .bench.has{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+    .bench.has .bench-vid{position:sticky;top:12px}
+    .bench.has .vplayer video{max-height:calc(100vh - 24px)}
+    .bench.has .vplayer iframe{max-height:calc(100vh - 24px)}
+    .bench.has .vplayer iframe.portrait{height:calc(100vh - 24px);width:auto}
+    .bench.has .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:899px){
+    .bench.has .bench-vid{order:-1;position:sticky;top:0;z-index:5;background:var(--paper);padding:6px 0;margin-bottom:12px}
+    .bench.has .vplayer video,.bench.has .vplayer iframe,.bench.has .vplayer iframe.portrait{max-height:32vh;height:auto}
+    .bench.has .vplayer iframe.portrait{height:32vh;width:auto}
+  }
   .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   @media(max-width:899px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .tile{position:relative;display:flex;border:1px solid var(--line);background:var(--paper)}
@@ -207,18 +233,23 @@
         <h2>1. Add your warm-up video</h2>
         <div id="o-vsrc"></div>
       </div>
+      <div class="bench" id="o-bench">
+      <div class="bench-main">
       <div class="panel">
         <h2>2. The faults I saw</h2>
         <p class="sub">Play your video and tap a fault every time you see it. Use − if you tap by mistake. A note box appears below for each fault you tap.</p>
-        <div class="vwork" id="o-work"><div class="vplayer hidden" id="o-player"></div><div class="tiles" id="o-faults"></div></div>
+        <div class="vwork" id="o-work"><div class="tiles" id="o-faults"></div></div>
         <div class="notes" id="o-notes"></div>
       </div>
 
       <div class="panel">
         <h2>3. Follow an athlete</h2>
         <p class="sub">Pick an athlete and one fault you saw. Use initials or a first name only. One athlete is enough, but you can follow as many from the video as you like.</p>
+        <div class="athtabs noprint" id="o-tabs" role="tablist"></div>
         <div id="o-aths"></div>
-        <button class="btn ghost small noprint" id="b-ath" type="button">+ Follow another athlete</button>
+      </div>
+      </div>
+      <div class="bench-vid noprint"><div class="vplayer hidden" id="o-player"></div></div>
       </div>
 
       <div class="panel">
@@ -290,7 +321,7 @@ function vEmbed(url) {
 function player(o) {
   const loc = vLocal[o.id], e = loc ? { kind: "video", src: loc.url } : vEmbed(o.link);
   const box = $("o-player"); box.innerHTML = "";
-  box.classList.toggle("hidden", !e); $("o-work").classList.toggle("has", !!e); $("o-work").classList.remove("wide");
+  box.classList.toggle("hidden", !e); $("o-work").classList.toggle("has", !!e); $("o-bench").classList.toggle("has", !!e); $("o-work").classList.remove("wide");
   if (e) {
     const screen = document.createElement("div"); screen.className = "screen";
     // Landscape videos take the full width with the fault check underneath; portrait ones sit beside it.
@@ -449,7 +480,7 @@ function edit(o) {
   for (const [id, k] of [["o-date", "date"], ["o-group", "group"], ["o-stand", "stand"]]) {
     const el = $(id); el.value = o[k] || ""; el.oninput = el.onchange = () => { o[k] = el.value; changed(); };
   }
-  tags("o-type", TYPES, o.type); drawAths(o);
+  tags("o-type", TYPES, o.type); athTab = 0; drawAths(o);
   // Tap a tile each time you see that fault while the video plays; − takes one off. All seven fit under the video.
   const box = $("o-faults"), notes = $("o-notes"); box.innerHTML = ""; notes.innerHTML = "";
   for (const [k, t, sub] of FAULTS) {
@@ -478,8 +509,27 @@ function tagsIn(box, opts, arr) {
     l.append(c, t); box.appendChild(l);
   }
 }
+let athTab = 0;
+function drawTabs(o) {
+  const list = athletes(o), bar = $("o-tabs"); bar.innerHTML = "";
+  list.forEach((a, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab");
+    b.textContent = (a.who || "").trim() || "Athlete " + (i + 1);
+    b.className = i === athTab ? "on" : ""; b.setAttribute("aria-selected", i === athTab);
+    b.onclick = () => { athTab = i; showAth(o); };
+    bar.appendChild(b);
+  });
+  const add = document.createElement("button"); add.type = "button"; add.className = "add"; add.textContent = "+ Another athlete";
+  add.onclick = () => { list.push(blankAth()); athTab = list.length - 1; drawAths(o); changed(); $("o-aths").querySelector(".ath:not(.off) input").focus({ preventScroll: true }); };
+  bar.appendChild(add);
+}
+function showAth(o) {
+  $("o-aths").querySelectorAll(".ath").forEach((d, i) => d.classList.toggle("off", i !== athTab));
+  drawTabs(o);
+}
 function drawAths(o) {
   const list = athletes(o), box = $("o-aths"); box.innerHTML = "";
+  if (athTab >= list.length) athTab = list.length - 1;
   list.forEach((a, i) => {
     const d = document.createElement("div"); d.className = "ath";
     d.innerHTML = `<div class="ath-h"><b></b></div>
@@ -498,25 +548,21 @@ function drawAths(o) {
       rm.onclick = () => {
         const filled = a.who || a.why || a.plan || a.after || a.fault || a.where.length || a.resp.length;
         if (filled && !confirm("Remove " + (a.who ? a.who : "athlete " + (i + 1)) + " from this observation?")) return;
-        list.splice(i, 1); drawAths(o); changed();
+        list.splice(i, 1); athTab = Math.max(0, Math.min(athTab, list.length - 1)); drawAths(o); changed();
       };
       d.querySelector(".ath-h").appendChild(rm);
     }
     const sel = d.querySelector("select");
     sel.innerHTML = '<option value="">Choose…</option>' + FAULTS.map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
-    d.querySelectorAll("[data-k]").forEach((el) => { const k = el.dataset.k; el.value = a[k] || ""; el.oninput = el.onchange = () => { a[k] = el.value; changed(); }; });
+    d.querySelectorAll("[data-k]").forEach((el) => { const k = el.dataset.k; el.value = a[k] || ""; el.oninput = el.onchange = () => { a[k] = el.value; changed(); if (k === "who") drawTabs(o); }; });
     a.where = a.where || []; a.resp = a.resp || [];
     tagsIn(d.querySelector('[data-t="where"]'), WHERE, a.where);
     tagsIn(d.querySelector('[data-t="resp"]'), RESP, a.resp);
     box.appendChild(d);
   });
+  showAth(o);
 }
-$("b-ath").onclick = () => {
-  if (!cur) return;
-  athletes(cur).push(blankAth()); drawAths(cur); changed();
-  const all = $("o-aths").querySelectorAll(".ath"); const last = all[all.length - 1];
-  last.scrollIntoView({ block: "center", behavior: "smooth" }); last.querySelector("input").focus({ preventScroll: true });
-};
+
 boot();
 </script>
 <script src="portfolio-steps.js"></script>
