@@ -38,7 +38,7 @@ const LANGUAGES = {
   ja: "Japanese (polite です/ます; follow CrossFit Japan's own terms: \"レベル1\", movement names in katakana as CrossFit Japan writes them (スクワット, プルアップ, マッスルアップ); keep course names and people's names in English; コーチ for a coach, アスリート for an athlete)",
   pl: "Polish (use ty, lower-case pronouns; keep \"Level 1\", course names, \"coaching\" and movement names in English; \"trener\" for a coach, \"coachować\" for to coach; \"box\" for a CrossFit gym; no gendered forms about the reader)",
   pt: "European Portuguese (Portugal, not Brazil; use tu; keep \"Level 1\", course names, \"coaching\" and movement names in English; \"treinador\" for a coach; \"box\" for a CrossFit gym)",
-  de: "German (use du; keep \"Level 1\", course names, Coach/Coaches and movement names in English; \"Box\" for a CrossFit gym; idiomatic, not literal)",
+  de: "German (use du; keep \"Level 1\", course names, Coach/Coaches, Programming, Skill, Scaling, Cue and movement names in English; \"Gym\" (das Gym, plural Gyms) for a CrossFit gym, never \"Box\", except in a person's own job title such as Box-Owner; \"Online-Kurs\"; \"Live-Seminar\"; neutral wording such as \"Teilnehmende\"; idiomatic, not literal)",
 };
 
 // Posts per run, so one run stays well inside fifteen minutes.
