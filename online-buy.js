@@ -178,21 +178,23 @@
       lang: "Wähle die Kurssprache", course: "Dein Kurs", cur: "Wähle deine Währung",
       where: "Wo wohnst du?", choose: "Auswählen…", how: "Wähle, wie du zahlst",
       full: "Einmalzahlung", fullNote: "Eine Kartenzahlung. Sofortiger Zugang.",
-      plan: "Monatliche Raten", n: "Anzahl der Raten", of: " Raten zu je ", month: "/ Monat ",
-      planNote: function (m) { return "Karte. Sofortiger Zugang mit der ersten Rate; der Plan endet automatisch nach " + m + " Raten."; },
-      vatMaybe: "zzgl. MwSt., wo zutreffend", vat: function (r) { return "zzgl. " + r + " % MwSt."; }, noVat: "ohne MwSt.",
+      plan: "Monatliche Raten", n: "Anzahl der Raten", of: " Raten à ", month: " pro Monat ",
+      planNote: function (m) { return "Kartenzahlung. Sofortiger Zugang nach der ersten Zahlung. Die Ratenzahlung endet automatisch nach " + m + " Raten."; },
+      vatMaybe: "zzgl. MwSt., wo zutreffend", vat: function (r) { return "+ " + r + " % MwSt."; }, noVat: "ohne MwSt.",
       go: "Weiter zur sicheren Zahlung →", opening: "Zahlung wird geöffnet…",
-      vatInfo: "Für Käufer in der EU und im Vereinigten Königreich fällt MwSt. an, zum Satz des Landes, in dem du wohnst. ",
-      paidSite: "Sobald du bezahlt hast, schicken wir dir per E-Mail, wie du dich auf dieser Website anmeldest – der Kurs ist dann schon in deinem Konto.",
+      vatInfo: "Bei Käufen aus der EU und dem Vereinigten Königreich fällt MwSt. an, zum Satz des Landes, in dem du wohnst. ",
+      paidSite: "Sobald du bezahlt hast, schicken wir dir per E-Mail, wie du dich auf dieser Website einloggst – der Kurs ist dann schon in deinem Konto.",
       paidLw: "Sobald du bezahlt hast, bekommst du deinen BirdBox Academy-Zugang per E-Mail – der Kurs ist dann schon in deinem Konto.",
-      already: "Schon angemeldet? ", mine: "Zu meinen Kursen →", lwLogin: "Bei BirdBox Academy anmelden →",
+      already: "Schon eingeloggt? ", mine: "Zu meinen Kursen →", lwLogin: "Bei BirdBox Academy einloggen →",
       needCountry: "Wähle zuerst, wo du wohnst.",
       retry: " Bitte versuch es noch einmal oder schreib an info@birdboxcoaching.com.",
       sale: function (p, end) { return "Black Friday: " + p + " % Rabatt, bis " + end + "."; },
       was: "statt ",
     },
   };
-  function W() { return WORDS[state.language] || WORDS.en; }
+  // the box speaks the website's language when we have its words (a German
+  // visitor buying the English course still reads German), else the course's
+  function W() { return WORDS[window.BB_LANG] || WORDS[state.language] || WORDS.en; }
 
   // The language picked to start with: ?lang=es in the link, else the
   // visitor's browser language when the course is sold in it.
@@ -268,6 +270,11 @@
 
   function money(cents, cur) {
     var n = cents / 100;
+    // German writes "570 €" and "1.234,50 €" (Michaela, 15 Dec 2026)
+    if (window.BB_LANG === "de") {
+      var de = n % 1 === 0 ? n.toLocaleString("de-DE") : n.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return de + " " + (SYMBOL[cur] || cur).trim();
+    }
     var txt = n % 1 === 0 ? n.toLocaleString("en-GB") : n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return (SYMBOL[cur] || cur + " ") + txt;
   }

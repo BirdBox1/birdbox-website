@@ -141,6 +141,8 @@ export function levelIn(title, lang) {
     return String(title || "").replace(/\bLevel\s*(?=\d)/g, w).replace(/\bLevel\b/g, w)
       .replace(/( [—–-] )([^—–]+)$/, (all, dash, city) => CITY_JA[city.trim()] ? dash + CITY_JA[city.trim()] : all);
   }
+  // German uses the en dash between course and city: "TCC Level 1 – Sevilla" (Michaela, 15 Dec 2026)
+  if (lang === "de") return String(title || "").replace(/ — /g, " – ");
   return w ? String(title || "").replace(/\bLevel\b/g, w) : title;
 }
 
@@ -367,6 +369,15 @@ export function translateTree(root, dict, lang, missing) {
     }
 
     translateAttrs(el, dict, lang, missing);
+
+    // One English word with two meanings ("Apply" a code / "Apply" for a
+    // job): the page names which one with data-i18n="Apply (application)".
+    // Languages without that entry fall back to the plain words (17 Dec 2026).
+    const ctx = el.getAttribute && el.getAttribute("data-i18n");
+    if (ctx) {
+      const out = whole(dict, norm(ctx));
+      if (out != null) { if (el.textContent !== out) el.textContent = out; return; }
+    }
 
     // a sentence with bold/italic/line breaks inside it, matched whole
     if (hasOnlyInline(el)) {
