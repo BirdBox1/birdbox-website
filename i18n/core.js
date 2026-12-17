@@ -146,12 +146,13 @@ export function levelIn(title, lang) {
   return w ? String(title || "").replace(/\bLevel\b/g, w) : title;
 }
 
-// Pages that stay English whatever language is picked (Nathan, 14 Dec
-// 2026: the shop stays English; the staff portal is staff only).
+// Pages that stay English whatever language is picked (the staff portal
+// is staff only). The shop is translated since 17 Dec 2026, except the
+// Ecwid product listings (data-i18n-skip on the store).
 // The portfolio tools and course rating pages come with the course's own
 // language (an online course is bought in a language), so they are left
 // as they are.
-const ENGLISH_ONLY = [/^\/shop(\/|$)/, /^\/portal(\/|$)/, /^\/\.netlify\//, /^\/api\//,
+const ENGLISH_ONLY = [/^\/portal(\/|$)/, /^\/\.netlify\//, /^\/api\//,
   /^\/learn\/portfolio(\/|$)/, /^\/learn\/rate(\/|$)/, /^\/manuals(\/|$)/];
 const FILE = /\.(pdf|png|jpe?g|gif|webp|svg|ico|mp4|mov|zip|json|xml|txt|css|js|mjs)$/i;
 
@@ -359,6 +360,13 @@ function hasOnlyInline(el) {
 
 // Translate one element and everything inside it, in place.
 export function translateTree(root, dict, lang, missing) {
+  // only on the English site, e.g. the Staff Login link (Nathan, 17 Dec
+  // 2026); taken out first, so the sentence around it matches whole
+  if (root.querySelectorAll) for (const el of [...root.querySelectorAll("[data-english-only]")]) {
+    const before = el.previousSibling;
+    if (before && before.nodeType === 3) before.nodeValue = before.nodeValue.replace(/\s+$/, "");
+    el.remove();
+  }
   // some parsers split "Explore &rarr;" into two pieces of text; join them
   if (root.normalize) root.normalize();
   const visit = (el) => {

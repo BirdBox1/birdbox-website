@@ -26,6 +26,10 @@ async function start() {
 
   const run = (node) => {
     if (!node) return;
+    // nothing inside a part kept English (the shop's Ecwid listings), even
+    // when it is added after the page has loaded
+    const host = node.nodeType === 1 ? node : node.parentElement;
+    if (host && host.closest && host.closest("[data-i18n-skip]")) return;
     if (node.nodeType === 3) {
       const out = lookup(dict, node.nodeValue);
       if (out != null && out !== node.nodeValue.trim()) {
@@ -53,7 +57,7 @@ async function start() {
         });
       } else if (r.type === "characterData") {
         run(r.target);
-      } else if (r.type === "attributes" && r.target.nodeType === 1) {
+      } else if (r.type === "attributes" && r.target.nodeType === 1 && !r.target.closest("[data-i18n-skip]")) {
         translateAttrs(r.target, dict, lang, missing);
       }
     }
