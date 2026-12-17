@@ -30,13 +30,117 @@
 
 export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
 
+// Course cities in Japanese (Gus, 17 Dec 2026: city names in katakana,
+// to match the country). A city not listed here stays in English: add it
+// when a course is set up somewhere new.
+export const CITY_JA = {
+  "Adelaide": "アデレード",
+  "Alberton": "アルバートン",
+  "Almada": "アルマダ",
+  "Almere": "アルメレ",
+  "Arnhem": "アーネム",
+  "Augsburg": "アウクスブルク",
+  "Baltimore": "ボルチモア",
+  "Bangor": "バンゴー",
+  "Barcelona": "バルセロナ",
+  "Belfast": "ベルファスト",
+  "Berlin": "ベルリン",
+  "Bern": "ベルン",
+  "Białystok": "ビャウィストク",
+  "Bilbao": "ビルバオ",
+  "Blessington (Dublin)": "ブレシントン（ダブリン）",
+  "Bogotá": "ボゴタ",
+  "Boise": "ボイシ",
+  "Brisbane": "ブリスベン",
+  "Brussels": "ブリュッセル",
+  "Buenos Aires": "ブエノスアイレス",
+  "Busan": "釜山",
+  "Cáceres": "カセレス",
+  "Cagliari": "カリャリ",
+  "Cape Town": "ケープタウン",
+  "Chapel Hill": "チャペルヒル",
+  "Charlotte": "シャーロット",
+  "Chicago": "シカゴ",
+  "Ciudad de México": "メキシコシティ",
+  "Colchester": "コルチェスター",
+  "Colorado Springs": "コロラドスプリングス",
+  "Denver": "デンバー",
+  "Denver (Castle Rock)": "デンバー（キャッスルロック）",
+  "Dublin": "ダブリン",
+  "Düsseldorf": "デュッセルドルフ",
+  "Erlenbach": "エルレンバッハ",
+  "Gaithersburg": "ゲイザースバーグ",
+  "Graz": "グラーツ",
+  "Gresham": "グレシャム",
+  "Guayaquil": "グアヤキル",
+  "Halifax": "ハリファックス",
+  "Huntingdon": "ハンティンドン",
+  "Jakarta": "ジャカルタ",
+  "Kaiserslautern": "カイザースラウテルン",
+  "Kaohsiung": "高雄",
+  "Kaohsiung City": "高雄市",
+  "Las Vegas": "ラスベガス",
+  "Leiria": "レイリア",
+  "Liège": "リエージュ",
+  "Limerick": "リムリック",
+  "London": "ロンドン",
+  "Long Island City": "ロングアイランドシティ",
+  "Madrid": "マドリード",
+  "Málaga": "マラガ",
+  "Mallorca": "マヨルカ",
+  "Melbourne": "メルボルン",
+  "Newcastle": "ニューカッスル",
+  "Northampton": "ノーサンプトン",
+  "Oklahoma City": "オクラホマシティ",
+  "Oxford": "オックスフォード",
+  "Palma, Mallorca": "パルマ・デ・マヨルカ",
+  "Paris": "パリ",
+  "Perth": "パース",
+  "Phoenix": "フェニックス",
+  "Plzeň": "プルゼニ",
+  "Portland": "ポートランド",
+  "Poznań": "ポズナン",
+  "Quito": "キト",
+  "Rennes": "レンヌ",
+  "Richmond (Henrico)": "リッチモンド（ヘンライコ）",
+  "Rome": "ローマ",
+  "San Sebastián": "サン・セバスティアン",
+  "Santiago": "サンティアゴ",
+  "São Paulo": "サンパウロ",
+  "Sevilla": "セビリア",
+  "Seville": "セビリア",
+  "Shreveport": "シュリーブポート",
+  "Simpsonville": "シンプソンビル",
+  "Sofia": "ソフィア",
+  "Stroud": "ストラウド",
+  "Sunshine Coast": "サンシャインコースト",
+  "Tegernsee": "テーゲルンゼー",
+  "Toledo": "トレド",
+  "Torino": "トリノ",
+  "Toronto": "トロント",
+  "Toulouse": "トゥールーズ",
+  "Townsville": "タウンズビル",
+  "Trenton": "トレントン",
+  "Valencia": "バレンシア",
+  "Vicenza": "ヴィチェンツァ",
+  "Warrnambool": "ウォーナンブール",
+  "Zeist": "ザイスト",
+};
+// Also people's first names (or common words): never turned into katakana
+// on their own, only as the city at the end of a course title.
+const CITY_ALSO_NAME = new Set(["Charlotte", "Sofia", "Santiago", "Perth", "Toledo", "Phoenix", "Bangor"]);
+
 // "Level 1" in a course name, per language. French keeps "Level" (as the
 // French team writes it: "TGC Level 1"); Spanish says "Nivel", Italian "Livello".
 export const LEVEL_WORD = { es: "Nivel", it: "Livello", ja: "レベル" };
 export function levelIn(title, lang) {
   const w = LEVEL_WORD[lang];
   // Japanese writes it as CrossFit Japan does, with no space: "レベル1"
-  if (w && lang === "ja") return String(title || "").replace(/\bLevel\s*(?=\d)/g, w).replace(/\bLevel\b/g, w);
+  if (w && lang === "ja") {
+    // and the city at the end in katakana: "TGC Level 1 — Madrid" -> "TGC レベル1 — マドリード"
+    return String(title || "").replace(/\bLevel\s*(?=\d)/g, w).replace(/\bLevel\b/g, w)
+      .replace(/( [—–-] )([^—–]+)$/, (all, dash, city) => CITY_JA[city.trim()] ? dash + CITY_JA[city.trim()] : all);
+  }
   return w ? String(title || "").replace(/\bLevel\b/g, w) : title;
 }
 
@@ -126,6 +230,10 @@ export function addCountries(dict, lang) {
       if (there && there !== name) { dict.exact.set(name, there); dict.outputs.add(there); }
     }
   } catch (e) { /* no country names in this browser: they stay English */ }
+  if (lang === "ja") for (const [city, there] of Object.entries(CITY_JA)) {
+    if (CITY_ALSO_NAME.has(city) || dict.exact.has(city)) continue;
+    dict.exact.set(city, there); dict.outputs.add(there);
+  }
   return dict;
 }
 
