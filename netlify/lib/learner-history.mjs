@@ -90,13 +90,13 @@ const ES_LABEL = (label) => label
   .replace(/^(\w+) seminar$/, "seminario de $1")
   .replace(/^(\w+) workshop$/, "taller de $1");
 const ES_NAME = (name) => name.replace(/ Level (\d+)$/, " Nivel $1");
-// lang "it" (15 Dec 2026): "il tuo corso online di TGC Livello 1"
+// lang "it" (15 Dec 2026): "il tuo corso online di TGC Level 1" ("Level", as CrossFit Italy writes it, 17 Dec 2026)
 const IT_LABEL = (label) => label
-  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => "corso online di " + b + (d ? " Livello " + d : ""))
-  .replace(/^(\w+) Level (\d+) seminar$/, "seminario di $1 Livello $2")
+  .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => "corso online di " + b + (d ? " Level " + d : ""))
+  .replace(/^(\w+) Level (\d+) seminar$/, "seminario di $1 Level $2")
   .replace(/^(\w+) seminar$/, "seminario di $1")
   .replace(/^(\w+) workshop$/, "workshop di $1");
-const IT_NAME = (name) => name.replace(/ Level (\d+)$/, " Livello $1");
+const IT_NAME = (name) => name;
 // lang "de" (15 Dec 2026): "deinen TGC Level 1 Online-Kurs"; German keeps "Level"
 const DE_LABEL = (label) => label
   .replace(/^(\w+)( Level (\d+))? online course$/, (m, b, l, d) => b + (d ? " Level " + d : "") + " Online-Kurs")

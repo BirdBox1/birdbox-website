@@ -127,7 +127,7 @@ const IT = {
   localNote: (pct, list) => `Ridotto del ${pct}% rispetto a ${list} per compensare il tasso di cambio.`,
   codeGift: (code, off, gift, pays) => `Codice ${code} applicato: ${off} di sconto. La carta regalo ${gift} copre ${pays} IVA inclusa; il resto si paga qui.`,
   gift: (gift, pays) => `La carta regalo ${gift} copre ${pays} IVA inclusa; il resto si paga qui.`,
-  pass: (off, first, last) => `Studente del Livello 1 Online: ${off} di sconto. Riservato a ${first} ${last}.`,
+  pass: (off, first, last) => `Studente del Level 1 Online: ${off} di sconto. Riservato a ${first} ${last}.`,
   code: (code, off) => `Codice ${code} applicato: ${off} di sconto.`,
   vat: (pct) => `L’IVA (${pct}) viene aggiunta al pagamento.`,
   plusVat: " + IVA",
