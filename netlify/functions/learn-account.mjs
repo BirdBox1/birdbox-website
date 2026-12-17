@@ -163,9 +163,11 @@ async function programming(user, email) {
   // BirdBox, no payments" above her Start card. Left off until she pays;
   // the Start card shows it instead.
   const { data: placeWaiting } = email ? await train().from("applications")
-    .select("tier, brand").ilike("email", email.replace(/[%_\\]/g, "\\$&"))
+    .select("tier, brand, offer").ilike("email", email.replace(/[%_\\]/g, "\\$&"))
     .eq("status", "accepted").not("pay_code", "is", null).limit(5) : { data: [] };
-  const waits = (e) => !e.stripe_subscription_id && !e.is_trial && (placeWaiting || []).some((w) =>
+  // one that opens later (Nathan, 17 Dec 2026) leaves their plan as it is until then
+  const opened = (placeWaiting || []).filter((w) => !(w.offer?.open_at && Date.parse(w.offer.open_at) > Date.now()));
+  const waits = (e) => !e.stripe_subscription_id && !e.is_trial && opened.some((w) =>
     Number(w.tier) === e.tier && String(w.brand || "tgc").toLowerCase() === String(e.tracks?.brand || "tgc").toLowerCase());
 
   const plans = [];
@@ -656,6 +658,19 @@ function comebackFirstCharge(trialOffer, lastDay) {
 // their own account. The payment link is the application's own (7 days,
 // their email only); the checkout comes back to Learn when they have paid.
 const PAY_URL = "https://app.birdboxcoaching.com/.netlify/functions/checkout?pay=";
+// the start day's day of the month, next time it comes round at least 2
+// days ahead (noon Dublin), as the programming checkout's nextSameDay
+function nextSameDay(start, now = Date.now()) {
+  const want = Number(String(start).slice(8, 10));
+  const d = new Date(now);
+  for (let i = 0; i < 3; i++) {
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + i;
+    const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const t = Date.UTC(y, m, Math.min(want, last), 12);
+    if (t > now + 2 * 86400000) return new Date(t).toISOString().slice(0, 10);
+  }
+  return null;
+}
 async function oneToOneView(email) {
   if (!email) return null;
   const { data } = await train().from("applications")
@@ -674,13 +689,24 @@ async function oneToOneView(email) {
     setup_cents: Number(o.setup_cents) > 0 ? Number(o.setup_cents) : 0,
     start_on: /^\d{4}-\d{2}-\d{2}$/.test(o.start_on || "")
       && new Date(o.start_on + "T12:00:00Z") > new Date(Date.now() + 2 * 86400000) ? o.start_on : null,
-    currency: String(o.currency || "eur").toLowerCase()
+    currency: String(o.currency || "eur").toLowerCase(),
+    // a client their coach already programs, moving to a monthly payment
+    // (Nathan, 17 Dec 2026: Emily): too late for the agreed first payment,
+    // this month is paid now and the monthly day stays the same (as the
+    // checkout does it)
+    existing: o.existing === true,
+    first_now: o.existing === true && /^\d{4}-\d{2}-\d{2}$/.test(o.start_on || "")
+      && !(new Date(o.start_on + "T12:00:00Z") > new Date(Date.now() + 2 * 86400000)),
+    next_on: o.existing === true && /^\d{4}-\d{2}-\d{2}$/.test(o.start_on || "") ? nextSameDay(o.start_on) : null
   } : null;
+  const existing = o?.existing === true;
   if (a?.status === "paid" && a.paid_at && Date.now() - new Date(a.paid_at).getTime() < 36 * 3600 * 1000) {
-    return { paid: true, started_at: a.paid_at, brand: a.brand || "tgc",
-      starts_on: o && /^\d{4}-\d{2}-\d{2}$/.test(o.start_on || "") && o.start_on > new Date().toISOString().slice(0, 10) ? o.start_on : null };
+    return { paid: true, started_at: a.paid_at, brand: a.brand || "tgc", existing,
+      starts_on: !existing && o && /^\d{4}-\d{2}-\d{2}$/.test(o.start_on || "") && o.start_on > new Date().toISOString().slice(0, 10) ? o.start_on : null };
   }
   if (!a || a.status !== "accepted" || !a.pay_code) return null;
+  // not open yet (Nathan, 17 Dec 2026): nothing shows before its time
+  if (o?.open_at && Date.parse(o.open_at) > Date.now()) return null;
   const { data: coach } = a.coach_id
     ? await db.from("staff").select("full_name").eq("id", a.coach_id).maybeSingle() : { data: null };
   const expired = !a.pay_expires_at || new Date(a.pay_expires_at) < new Date();
