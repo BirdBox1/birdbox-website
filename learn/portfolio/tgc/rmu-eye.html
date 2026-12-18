@@ -343,7 +343,7 @@
       <div class="panel">
         <h2>5. How I will coach it</h2>
         <label class="f" for="o-cue">My cue</label>
-        <input type="text" id="o-cue" placeholder="e.g. Push down to rise up: shoulders behind the straps, eyes on the horizon">
+        <input type="text" id="o-cue" placeholder="e.g. Push down to rise up, eyes on the horizon">
         <label class="f" for="o-fix">Drills or fixes</label>
         <textarea id="o-fix" placeholder="e.g. T-Rex holds with a toe spot, 5 x 20 s; eccentric ring muscle-ups with the five pause positions"></textarea>
         <label class="f" for="o-next">Ready for</label>
@@ -394,7 +394,7 @@ const FAULTS = [
   ["shoulder", "Shoulders", "Rounding or rolling the shoulders forward", "In the dip or the support, the shoulders roll forward instead of pushing tall with the elbows pointing back.",
     "The upper traps dominate, the athlete does not keep pushing down, or the athlete has a reduced shoulder extension range.",
     "Static apparatus support holds and dips with the elbows pointing backwards; then ring support and the bottom of the ring dip (position #2) with a toe spot."],
-  ["lean", "Shoulders / head", "Leaning forward into the ring straps", "Through the transition, the head and shoulders throw forward over the rings instead of the shoulders staying behind the line of the ring straps: muscling forward, not up.",
+  ["lean", "Shoulders / head", "A big throw forward over the rings", "Through the transition, the head and shoulders throw a long way forward over the rings: muscling forward, not up.",
     "Pulling and muscling into the rings. Throwing the head forward sends the rings away, so the athlete chases them.",
     "Push down to rise up. T-Rex holds (position #3) with a toe spot: knees forward, shoulders behind the line of the ring straps, eyes on the horizon. Eccentrics through the five pause positions."],
   ["rise", "Shoulders", "Rising higher over, or falling lower below, the rings", "The transition does not travel on a straight line: the shoulders rise up over the rings, or drop down below them.",
@@ -408,7 +408,7 @@ const FAULTS = [
     "Build strength through the whole range: eccentrics with the five pause positions, then a toe-spotted concentric. Spotting is the best form of scaling. Hold the standard to one strict ring muscle-up with mastery before kipping."],
 ];
 const CUE = { grip: "Corner pad of the hand on the ring; squeeze the rings tight.", elbow: "Lock the elbows and turn the rings out: push tall.",
-  shoulder: "Push tall, elbows pointing back.", lean: "Push down to rise up: shoulders behind the straps, eyes on the horizon.",
+  shoulder: "Push tall, elbows pointing back.", lean: "Push down to rise up, eyes on the horizon.",
   rise: "Glide across on a straight line.", hips: "Ribs down, squeeze the glutes: stay hollow.", kip: "Slow and smooth: press down the whole time." };
 const FAULT = Object.fromEntries(FAULTS.map((f) => [f[0], f]));
 let session = null, doc = null, cur = null, timer = null, fi = 0, blobs = {}, markIdx = 0, drag = null;
@@ -1247,7 +1247,7 @@ const where = (o, near, word) => (!o ? "–" : o.pct < near ? word : (o.front ? 
 //   not-yet rep: body line 96° (a pike and kick after the transition), shoulders 71% in front, 2.2 arm lengths a second.
 // Nathan to check.
 function staticFaults(g) { return []; }
-const RMU = { body: 120, bodyMin: 110, lean: 20, leanBig: 40, fast: 1.5, fastMin: 1.2, elTop: 150 };
+const RMU = { body: 120, bodyMin: 110, leanBig: 40, fast: 1.5, fastMin: 1.2, elTop: 150 };
 function moveBreaks() {
   const tr = cur.track, S = series(), N = S.length, fps = tr.fps, [, trex, dip, top] = tr.ph, out = [], last = N - 1;
   const where = (i) => (i <= 1 ? "at the start" : i < trex ? "on the pull to the T-Rex" : i < dip ? "through the transition, T-Rex to the bottom of the dip" : i <= top ? "on the press up to ring support" : "on the way back down");
@@ -1264,12 +1264,13 @@ function moveBreaks() {
   let i = first((k) => S[k].body != null && S[k].body < RMU.body, 0, endH);
   if (i >= 0) { const w = worst((k) => S[k].body, i, -1, endH), m = S[w].body >= RMU.bodyMin;
     add("hips", ["knee", "hip", "sh"], i, w, `${m ? "A slight bend at the hips" : "The hips flex (pike)"}: the body line from the knee through the hip to the shoulder goes down to ${S[w].body.toFixed(0)}° ${at(w)}. A strict ring muscle-up stays hollow, one straight line.`, m); }
-  // 2. leaning forward into the ring straps: the shoulders come in front of the knuckles through the transition
+  // 2. a big throw forward over the rings. Only a big one: high on the rings the shoulders come a little in front of the
+  // knuckles in a good rep; "shoulders behind the straps" is for the toe-spot drill (Nathan, 18 Dec)
   const shF = (k) => { const p = ptsAt(k); return p.sh && p.wr ? (p.sh[0] - p.wr[0]) * tr.w * fw / arm * 100 : null; };
   const from = Math.max(1, trex - Math.round(fps)), to = Math.min(N, dip + Math.round(fps) + 1);
-  i = first((k) => shF(k) != null && shF(k) >= RMU.lean, from, to);
-  if (i >= 0) { const w = worst(shF, i, 1, to), m = shF(w) < RMU.leanBig;
-    add("lean", ["sh", "ear", "wr"], i, w, `The shoulders come ${shF(w).toFixed(0)}% of the arm's length in front of the knuckles ${at(w)}: leaning forward into the ring straps. In the T-Rex the shoulders stay behind the line of the straps.`, m); }
+  i = first((k) => shF(k) != null && shF(k) >= RMU.leanBig, from, to);
+  if (i >= 0) { const w = worst(shF, i, 1, to);
+    add("lean", ["sh", "ear", "wr"], i, w, `The head and shoulders throw forward to ${shF(w).toFixed(0)}% of the arm's length in front of the knuckles ${at(w)}: a big throw forward over the rings, muscling forward instead of up.`, false); }
   // 3. the support at the top: elbows locked out and one straight line
   const hold = [top, Math.min(last, top + Math.round(fps))], elTop = Math.max(...S.slice(hold[0], hold[1] + 1).map((g) => g.el ?? 0));
   if (elTop && elTop < RMU.elTop) add("elbow", ["sh", "el", "wr"], top, top, `In the ring support the elbows reach ${elTop.toFixed(0)}° at most: not locked out (180° is locked out).`);
@@ -1316,7 +1317,7 @@ function measure() {
     ["Hip angle", (g) => deg(g.hip), "Knee to hip to rib cage."],
     ["Shoulder angle", (g) => deg(g.sh), "Hip to shoulder to elbow: large in the hang (arms overhead), small in the support (arms by the sides)."],
     ["Elbow angle", (g) => deg(g.el), "180° is locked out."], ["Knee angle", (g) => deg(g.knee), "180° is locked out."],
-    ["Shoulders and the rings", (g) => (!g.shRing ? "–" : g.shRing.pct < 5 ? "Over the rings" : (g.shRing.front ? "In front " : "Behind ") + g.shRing.pct.toFixed(0) + "%"), "Shoulder against the line of the ring straps (straight up from the knuckles), as a share of the arm's length. In the T-Rex the shoulders sit behind it."],
+    ["Shoulders and the rings", (g) => (!g.shRing ? "–" : g.shRing.pct < 5 ? "Over the rings" : (g.shRing.front ? "In front " : "Behind ") + g.shRing.pct.toFixed(0) + "%"), "Shoulder against the line of the ring straps (straight up from the knuckles), as a share of the arm's length."],
     ["Hands and the shoulders", (g) => (g.hands == null ? "–" : Math.abs(g.hands) < 0.08 ? "Level" : (g.hands < 0 ? "Above " : "Below ") + Math.abs(g.hands * 100).toFixed(0) + "%"), "The knuckles above or below the shoulders, as a share of the arm's length."]];
   const t = document.createElement("table"); t.className = "mt";
   t.innerHTML = `<thead><tr><th></th>${ph.map((p, i) => `<th>${(i + 1) + " · " + p.split(":")[0]}</th>`).join("")}</tr></thead>`;
@@ -1333,7 +1334,7 @@ function measure() {
       lines.push(`Body line: ${lo.toFixed(0)}° at the least ${lo >= RMU.body ? "(no pike or kick at the hips)." : "(the hips bend: check where on the video)."}`); }
     const el = S.slice(top, Math.min(last, top + fps) + 1).map((g) => g.el).filter((v) => v != null); if (el.length) { const m = Math.max(...el);
       lines.push(`Elbows in the ring support: ${m.toFixed(0)}° ${m >= RMU.elTop ? "(locked out)." : "(not locked out: push tall and turn the rings out)."}`); }
-    const tg = G[1]; if (tg && tg.shRing) lines.push(`Shoulders in the T-Rex: ${tg.shRing.pct < 5 ? "over the rings" : tg.shRing.pct.toFixed(0) + "% of the arm's length " + (tg.shRing.front ? "in front of" : "behind") + " the ring straps"}. ${tg.shRing.front && tg.shRing.pct >= RMU.lean ? "Leaning forward into the straps." : "Behind the line of the straps, as in the lesson."}`);
+    const tg = G[1]; if (tg && tg.shRing) lines.push(`Shoulders through the transition: ${tg.shRing.pct < 5 ? "over the rings" : tg.shRing.pct.toFixed(0) + "% of the arm's length " + (tg.shRing.front ? "in front of" : "behind") + " the ring straps"}. ${tg.shRing.front && tg.shRing.pct >= RMU.leanBig ? "A big throw forward over the rings." : "No big throw forward."}`);
   }
   if (lines.length) { const d = document.createElement("div"); d.className = "rep"; d.innerHTML = "<b>Through the rep</b>"; for (const l of lines) { const p = document.createElement("p"); p.textContent = l; d.appendChild(p); } box.appendChild(d); }
   if (!tr && Object.keys((cur.frames && cur.frames[0] && cur.frames[0].pts) || {}).length === LINKS.length) { const p = document.createElement("p"); p.className = "note"; p.style.margin = "8px 0 0"; p.textContent = "Track the movement to see how each link changes through the rep."; box.appendChild(p); }
