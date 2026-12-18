@@ -91,6 +91,13 @@
   .ctl label.f{margin:0 0 6px}
   .ctl input[type=range]{width:100%;accent-color:var(--accent)}
   .ends2{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:2px}
+  /* The skeletons stay on screen (pinned to the top) while you use the sliders, shape buttons and the drill below. */
+  .stage{position:sticky;top:0;z-index:5;background:var(--paper);padding:8px 0;margin-bottom:10px}
+  .stage .boards{grid-template-columns:1fr 1fr;gap:8px}
+  .stage .boards.solo{grid-template-columns:minmax(0,1fr)}
+  .stage .board svg{width:auto;max-width:100%;height:min(46vh,470px);margin:0 auto}
+  @media(max-width:640px){.stage .board svg{height:28vh}.stage .board .cap{font-size:9px;left:6px;top:5px}}
+  @media print{.stage{position:static}}
   .seg{display:flex;gap:4px;flex-wrap:wrap}
   .seg button{font:inherit;font-size:12px;font-weight:800;padding:7px 10px;background:var(--paper);color:var(--ink);border:1px solid var(--line);cursor:pointer}
   .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -149,11 +156,14 @@
     <h1>Pelvis and rib cage: the four-way complex</h1>
     <p class="lede">The pelvis tilts anteriorly or posteriorly, and the rib cage opens or comes down. Move them below and watch what happens to the shape, standing and on the floor. Posterior pelvic tilt with the rib cage down is your hollow: a straight line. Anterior pelvic tilt with the rib cage open is your squat shape.</p>
 
-    <div class="panel">
+    <div class="stage-wrap">
+    <div class="stage">
       <div class="boards" id="boards">
         <div class="board"><span class="cap">Standing</span><svg id="sv-stand" viewBox="0 0 400 470" role="img" aria-label="Standing figure"></svg></div>
         <div class="board"><span class="cap" id="cap-floor">On the floor · hollow</span><svg id="sv-floor" viewBox="0 0 400 410" role="img" aria-label="Figure lying on the floor"></svg></div>
       </div>
+    </div>
+    <div class="panel">
       <div class="ctl">
         <div><label class="f" for="r-pel">Pelvis</label><input type="range" id="r-pel" min="-100" max="100" value="0"><div class="ends2"><span>Posterior tilt</span><span>Anterior tilt</span></div></div>
         <div><label class="f" for="r-rib">Rib cage</label><input type="range" id="r-rib" min="-100" max="100" value="0"><div class="ends2"><span>Down</span><span>Open</span></div></div>
@@ -171,6 +181,7 @@
       <h2>The four-way complex drill</h2>
       <p class="sub">Break the shapes down with your athletes: 10 reps of each, so they feel where the pelvis and rib cage are every time. Press one to see it.</p>
       <div class="drill" id="drill"></div>
+    </div>
     </div>
 
     <div class="panel">
@@ -240,7 +251,10 @@ function body(mode) {
   // In the squat the trunk keeps the same incline for balance (centre of mass over the feet): an open rib cage
   // tips the thorax back, so the whole body leans further forward to keep it there. The arms hang with gravity.
   const lean = squat ? box + 24 : 0;
-  const d = rot([Math.sin(A * Math.PI / 180), -Math.cos(A * Math.PI / 180)], squat ? lean : box);
+  // Lying in a hollow the upper back curls up off the floor. Arms by the sides stay long and hover just off the
+  // floor (they do not follow the curl down into it); as they go overhead they follow the hollow line again.
+  const armBox = floor ? box + curl * 1.15 * (1 - A / 180) : box;
+  const d = rot([Math.sin(A * Math.PI / 180), -Math.cos(A * Math.PI / 180)], squat ? lean : armBox);
   const El = add(Sh, [d[0] * 75, d[1] * 75]), Wr = add(Sh, [d[0] * 134, d[1] * 134]), Ha = add(Sh, [d[0] * 177, d[1] * 177]);
   return { Sa, T, C, L, head, atlas, Sh, El, Wr, Ha, d, pel, box, bx, bx0, pl, sc, P, R, curl, lean, headAng: box * 0.6, spineTop: bx([-2, 58]) };
 }
