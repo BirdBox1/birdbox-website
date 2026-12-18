@@ -825,7 +825,14 @@ async function getLandmarker() {
   return landmarker;
 }
 // (gives up after 3 s, so a video that goes away, for example when the coach leaves, never leaves the page waiting)
-const seekTo = (t) => new Promise((res) => { let to; const done = () => { clearTimeout(to); vid.removeEventListener("seeked", done); res(); }; vid.addEventListener("seeked", done); to = setTimeout(done, 3000); vid.currentTime = t; });
+// Safari says "seeked" before the new picture is ready, so the tracker read the frame before and the points ran off the
+// athlete's joints (Nathan, 18 Dec). Where the browser can tell us when the new frame is ready, wait for that as well.
+const seekOn = (v, t) => new Promise((res) => { let to, gone = false; const fin = () => { if (gone) return; gone = true; clearTimeout(to); v.removeEventListener("seeked", sk); res(); };
+  const rv = "requestVideoFrameCallback" in v; let frame = !rv, seeked = false;
+  const sk = () => { seeked = true; if (frame) fin(); else { clearTimeout(to); to = setTimeout(fin, 300); } };
+  if (rv) v.requestVideoFrameCallback(() => { frame = true; if (seeked) fin(); });
+  v.addEventListener("seeked", sk); to = setTimeout(fin, 3000); v.currentTime = t; });
+const seekTo = (t) => seekOn(vid, t);
 function say(msg, { err = false, pct = null } = {}) {
   $("t-state").textContent = msg || "";
   const b = $("v-state"); b.classList.toggle("hidden", !msg); b.classList.toggle("err", err);

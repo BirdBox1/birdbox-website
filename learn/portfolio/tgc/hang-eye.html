@@ -762,7 +762,14 @@ async function getLandmarker() {
   return landmarker;
 }
 // (gives up after 3 s, so a video that goes away, for example when the coach leaves, never leaves the page waiting)
-const seekTo = (t) => new Promise((res) => { let to; const done = () => { clearTimeout(to); vid.removeEventListener("seeked", done); res(); }; vid.addEventListener("seeked", done); to = setTimeout(done, 3000); vid.currentTime = t; });
+// Safari says "seeked" before the new picture is ready, so the tracker read the frame before and the points ran off the
+// athlete's joints (Nathan, 18 Dec). Where the browser can tell us when the new frame is ready, wait for that as well.
+const seekOn = (v, t) => new Promise((res) => { let to, gone = false; const fin = () => { if (gone) return; gone = true; clearTimeout(to); v.removeEventListener("seeked", sk); res(); };
+  const rv = "requestVideoFrameCallback" in v; let frame = !rv, seeked = false;
+  const sk = () => { seeked = true; if (frame) fin(); else { clearTimeout(to); to = setTimeout(fin, 300); } };
+  if (rv) v.requestVideoFrameCallback(() => { frame = true; if (seeked) fin(); });
+  v.addEventListener("seeked", sk); to = setTimeout(fin, 3000); v.currentTime = t; });
+const seekTo = (t) => seekOn(vid, t);
 function say(msg, { err = false, pct = null } = {}) {
   $("t-state").textContent = msg || "";
   const b = $("v-state"); b.classList.toggle("hidden", !msg); b.classList.toggle("err", err);
@@ -1050,7 +1057,7 @@ async function alignLag(clip, t0, t1) {
     const W = 48, H = Math.max(1, Math.round(48 * vid.videoHeight / vid.videoWidth)), c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d", { willReadFrequently: true });
     const grab = (v) => { g.drawImage(v, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, o = new Float32Array(W * H); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]; return o; };
-    const sk = (v, t) => new Promise((res) => { let to; const done = () => { clearTimeout(to); v.removeEventListener("seeked", done); res(); }; v.addEventListener("seeked", done); to = setTimeout(done, 2000); v.currentTime = t; });
+    const sk = seekOn;
     const ts = [0.3, 0.45, 0.6, 0.75].map((f) => t0 + (t1 - t0) * f), src = [];
     for (const t of ts) { await sk(vid, t); src.push(grab(vid)); }
     let best = clip.lag, bd = Infinity;
