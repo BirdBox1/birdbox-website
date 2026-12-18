@@ -603,6 +603,8 @@ function renderPhases() {
   $("v-use").textContent = fi === 0 ? "Use this frame as the start" : `Use this frame for ${fi + 1} · ${ph[fi].split(":")[0]}`;
   $("v-use").classList.toggle("hidden", fi > 0 && !cur.track);
 }
+// Bring the video into view only when it is off screen, so pressing a button does not make the page jump.
+function toStage() { const r = $("vstage").getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) $("vstage").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
 async function showFrame() {
   renderPhases();
   const f = cur.frames && cur.frames[fi];
@@ -696,7 +698,7 @@ $("v-use").onclick = async () => {
     await setFrame(fi, nearT(vid.currentTime));
   }
   await showFrame(); measure(); changed();
-  $("vstage").scrollIntoView({ behavior: "smooth", block: "start" });
+  toStage();
 };
 // the stage keeps the picture's own shape, so points line up exactly
 function fitStage(el, w, h, vh = 0.7) { el.style.aspectRatio = w + " / " + h; el.style.width = `min(100%, calc(${vh * 100}vh * ${w / h}))`; }
@@ -829,7 +831,7 @@ async function track(one = false) {
   if (nextIdx(cur.frames && cur.frames[0]) < LINKS.length) { say("Add all " + LINKS.length + " points on the start first.", { err: true }); return; }
   if (!vid.currentSrc || !vid.readyState) { say("Open the video again to track the movement.", { err: true }); return; }
   tracking = true; $("tbox").classList.remove("hidden");
-  $("vstage").scrollIntoView({ behavior: "smooth", block: "start" });
+  toStage();
   const btn = $("t-go"); btn.disabled = true; vid.pause();
   try {
     const lm = await getLandmarker(), W = vid.videoWidth, H = vid.videoHeight, P0 = cur.frames[0].pts;
@@ -919,7 +921,7 @@ async function track(one = false) {
     await findPhases();
     // play the rep back with the points on it
     await seekTo(t0); ovDraw(); measure(); renderPhases(); markState(); draw(); changed(); tState();
-    $("vstage").scrollIntoView({ behavior: "smooth", block: "start" });
+    toStage();
     let kept = false;
     if (!cur.clip) { say("Tracked. Keeping the hold: it plays through once while it saves…"); playAfterLoad = true; await keepRep(); if (cur !== me) return; kept = !!cur.clip; if (!kept) playAfterLoad = false; }
     if (!kept) vid.play().catch(() => {}); playLabel();
@@ -1298,7 +1300,7 @@ function breaks() {
     d.querySelector(".what").textContent = x.text; d.querySelector(".cue span").textContent = CUE[key]; d.querySelector(".why").textContent = why; d.querySelector(".fix").textContent = fix;
     const row = d.querySelector(".row");
     if (cur.track && vid.currentSrc) { const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = "Show me";
-      b.onclick = async () => { vid.pause(); hl = x.links; await seekTo(cur.track.t0 + (x.w ?? x.i) / cur.track.fps); ovDraw(); $("vstage").scrollIntoView({ behavior: "smooth", block: "start" }); }; row.appendChild(b); }
+      b.onclick = async () => { vid.pause(); hl = x.links; await seekTo(cur.track.t0 + (x.w ?? x.i) / cur.track.fps); ovDraw(); toStage(); }; row.appendChild(b); }
     const t = document.createElement("button"); t.type = "button"; t.className = "btn ghost small";
     const set = () => (t.textContent = cur.faults[key] ? "In my faults ✓" : "Add to my faults"); set();
     t.onclick = () => { cur.faults[key] = !cur.faults[key]; set(); faults(); changed(); }; row.appendChild(t);

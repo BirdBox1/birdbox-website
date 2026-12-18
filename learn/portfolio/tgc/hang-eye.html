@@ -594,6 +594,8 @@ function renderPhases() {
   $("v-use").textContent = fi === 0 ? "Use this frame as the start" : `Use this frame for ${fi + 1} · ${ph[fi].split(":")[0]}`;
   $("v-use").classList.toggle("hidden", fi > 0 && !cur.track);
 }
+// Bring the video into view only when it is off screen, so pressing a button does not make the page jump.
+function toStage() { const r = $("vstage").getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) $("vstage").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
 async function showFrame() {
   renderPhases();
   const f = cur.frames && cur.frames[fi];
@@ -664,7 +666,7 @@ $("v-use").onclick = async () => {
     await setFrame(fi, nearT(vid.currentTime));
   }
   await showFrame(); measure(); changed();
-  $("vstage").scrollIntoView({ behavior: "smooth", block: "start" });
+  toStage();
 };
 // the stage keeps the picture's own shape, so points line up exactly
 function fitStage(el, w, h, vh = 0.7) { el.style.aspectRatio = w + " / " + h; el.style.width = `min(100%, calc(${vh * 100}vh * ${w / h}))`; }
@@ -791,7 +793,7 @@ async function track() {
   if (nextIdx(cur.frames && cur.frames[0]) < LINKS.length) { say("Add all " + LINKS.length + " points on the start first.", { err: true }); return; }
   if (!vid.currentSrc || !vid.readyState) { say("Open the video again to track the movement.", { err: true }); return; }
   tracking = true; $("tbox").classList.remove("hidden");
-  $("vstage").scrollIntoView({ behavior: "smooth", block: "start" });
+  toStage();
   const btn = $("t-go"); btn.disabled = true; vid.pause();
   try {
     const lm = await getLandmarker(), W = vid.videoWidth, H = vid.videoHeight, P0 = cur.frames[0].pts;
@@ -860,7 +862,7 @@ async function track() {
     await findPhases();
     // play the rep back with the points on it
     await seekTo(t0); ovDraw(); measure(); renderPhases(); markState(); draw(); changed(); tState();
-    $("vstage").scrollIntoView({ behavior: "smooth", block: "start" });
+    toStage();
     let kept = false;
     if (!cur.clip) { say("Tracked. Keeping the rep: it plays through once while it saves…"); playAfterLoad = true; await keepRep(); if (cur !== me) return; kept = !!cur.clip; if (!kept) playAfterLoad = false; }
     if (!kept) vid.play().catch(() => {}); playLabel();
@@ -870,6 +872,8 @@ async function track() {
 }
 function clearTrack() { if (!cur) return; delete cur.track; if (cur.frames) cur.frames.length = Math.min(cur.frames.length, 1); for (const i of Object.keys(blobs)) if (+i > 0) delete blobs[i]; ovDraw(); }
 const ptsAt = (i) => { const fr = cur.track.pts[Math.max(0, Math.min(cur.track.pts.length - 1, i))]; const o = {}; LINKS.forEach(([k], j) => { if (fr[j]) o[k] = [...fr[j]]; }); return o; };
+const ptsGlide = (t) => { const x = (t - cur.track.t0) * cur.track.fps, i = Math.floor(x), f = x - i, A = ptsAt(i), B = ptsAt(i + 1), o = {};
+  for (const k of Object.keys(A)) o[k] = B[k] ? [A[k][0] + f * (B[k][0] - A[k][0]), A[k][1] + f * (B[k][1] - A[k][1])] : A[k]; return o; };
 const tframe = (i) => ({ pts: ptsAt(i), w: cur.track.w, h: cur.track.h });
 // the angles through the movement, smoothed over about half a second (seven frames): the tracker wobbles a few degrees from
 // frame to frame, which read as knee movement on Nathan's good demo (16 Oct); a real bend, like the poor rep's 121°, still shows
@@ -916,7 +920,8 @@ function ovDraw() {
   if (marking) { const here = Math.abs(vid.currentTime - f0.t) < 0.05; if (here) paint(vcv, f0.pts, markIdx < LINKS.length && vid.paused); else vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height); chartDraw(); return; }
   if (!on) { vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height); chartDraw(); return; }
   const t = vid.currentTime, tr = cur.track, i = nearT(t), inside = t >= tr.t0 - 0.05 && t <= tr.t0 + (tr.pts.length - 1) / tr.fps + 0.05;
-  if (inside) paint(vcv, ptsAt(i), false); else vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height);
+  // while it plays, the points glide between the tracked frames (15 a second) so they keep up with fast legs
+  if (inside) paint(vcv, vid.paused ? ptsAt(i) : ptsGlide(t), false); else vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height);
   chartDraw();
 }
 // once tracked, Play loops the one rep with the points on it (Nathan: the points went when the video ran on into the next rep)
@@ -1035,6 +1040,29 @@ async function recordClip(t0, t1) {
   const mime = type.split(";")[0];
   return { blob: new Blob(chunks, { type: mime }), mime, lag: Math.max(0, lag || 0), w, h, dur: (performance.now() - wall0) / 1000 };
 }
+// The kept clip is recorded as the video plays, so where the rep starts in it is only known roughly (the browser can
+// start recording a few frames late or early). Points a tenth of a second out sit visibly off fast-moving legs
+// (Nathan, 18 Dec), so compare a few moments of the original with the clip and take the offset that matches best.
+async function alignLag(clip, t0, t1) {
+  const cv = document.createElement("video"); cv.muted = true; cv.playsInline = true; cv.src = URL.createObjectURL(clip.blob);
+  try {
+    await new Promise((res, rej) => { cv.onloadeddata = res; cv.onerror = rej; setTimeout(rej, 5000); });
+    const W = 48, H = Math.max(1, Math.round(48 * vid.videoHeight / vid.videoWidth)), c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    const grab = (v) => { g.drawImage(v, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, o = new Float32Array(W * H); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]; return o; };
+    const sk = (v, t) => new Promise((res) => { let to; const done = () => { clearTimeout(to); v.removeEventListener("seeked", done); res(); }; v.addEventListener("seeked", done); to = setTimeout(done, 2000); v.currentTime = t; });
+    const ts = [0.3, 0.45, 0.6, 0.75].map((f) => t0 + (t1 - t0) * f), src = [];
+    for (const t of ts) { await sk(vid, t); src.push(grab(vid)); }
+    let best = clip.lag, bd = Infinity;
+    for (let k = -9; k <= 9; k++) {
+      const L = clip.lag + k / 30; if (L < 0) continue; let s = 0;
+      for (let j = 0; j < ts.length && s < bd; j++) { const ct = ts[j] - t0 + L; if (ct > cv.duration) { s = Infinity; break; } await sk(cv, ct); const a = grab(cv), b = src[j]; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); }
+      if (s < bd) { bd = s; best = L; }
+    }
+    return best;
+  } catch (e) { return clip.lag; }
+  finally { URL.revokeObjectURL(cv.src); }
+}
 let recording = false;
 $("k-go").onclick = () => keepRep();
 async function keepRep() {
@@ -1046,6 +1074,7 @@ async function keepRep() {
     const me = cur, clip = await recordClip(t0, t1);
     if (cur !== me) return;   // left while it saved: try again by opening the rep and its video
     if (!clip || clip.blob.size < 1000) throw new Error("This browser could not save the rep. Try Chrome or Safari.");
+    clip.lag = await alignLag(clip, t0, t1); if (cur !== me) return;
     const ext = clip.mime.includes("webm") ? "webm" : "mp4", path = session.user.id + "/" + TOOL + "/" + cur.id + "-rep." + ext;
     st.textContent = "Uploading the rep…";
     const up = await db.storage.from(BUCKET).upload(path, clip.blob, { contentType: clip.mime, upsert: true });
@@ -1263,7 +1292,7 @@ function breaks() {
     d.querySelector(".what").textContent = x.text; d.querySelector(".cue span").textContent = CUE[key]; d.querySelector(".why").textContent = why; d.querySelector(".fix").textContent = fix;
     const row = d.querySelector(".row");
     if (T2B && cur.track && vid.currentSrc) { const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = "Show me";
-      b.onclick = async () => { vid.pause(); hl = x.links; await seekTo(cur.track.t0 + (x.w ?? x.i) / cur.track.fps); ovDraw(); $("vstage").scrollIntoView({ behavior: "smooth", block: "start" }); }; row.appendChild(b); }
+      b.onclick = async () => { vid.pause(); hl = x.links; await seekTo(cur.track.t0 + (x.w ?? x.i) / cur.track.fps); ovDraw(); toStage(); }; row.appendChild(b); }
     const t = document.createElement("button"); t.type = "button"; t.className = "btn ghost small";
     const set = () => (t.textContent = cur.faults[key] ? "In my faults ✓" : "Add to my faults"); set();
     t.onclick = () => { cur.faults[key] = !cur.faults[key]; set(); faults(); changed(); }; row.appendChild(t);
