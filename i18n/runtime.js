@@ -72,7 +72,7 @@ async function start() {
 // The terms, waiver, privacy notice and programming agreements: a
 // translation for reading, with the English as the binding version.
 function legalNote() {
-  const english = location.pathname.replace(/^\/[a-z]{2}(?=\/)/, "");
+  const english = location.pathname.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/, "");
   if (!/^\/(agreements|privacy|programming-agreements)(\/|$)/.test(english)) return;
   const p = document.createElement("p");
   p.style.cssText = "margin:12px auto;max-width:46rem;padding:10px 14px;border:1px solid rgba(255,255,255,.25);font-size:13px;line-height:1.5";

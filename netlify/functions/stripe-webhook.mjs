@@ -176,7 +176,7 @@ async function rememberLanguage(session) {
     const lang = session?.metadata?.site_language;
     const customer = typeof session?.customer === "string" ? session.customer : session?.customer?.id;
     if (!customer || !LANGUAGES.includes(lang) || isMentorshipApply(session)) return;
-    await stripe.customers.update(customer, { preferred_locales: [lang, "en"] });
+    await stripe.customers.update(customer, { preferred_locales: [{ "zh-tw": "zh-TW", "zh-cn": "zh" }[lang] || lang, "en"] });
   } catch (err) {
     console.error("Could not set the Stripe language for", session?.id, err.message);
   }
@@ -2282,6 +2282,10 @@ function formatDates(course, locale = "en-GB") {
   if (sameMonth && String(locale).startsWith("ko")) {
     // Korean: "2027년 3월 20일~21일"
     return part(end, { year: "numeric", month: "long" }) + " " + part(start, { day: "numeric" }) + "~" + part(end, { day: "numeric" });
+  }
+  if (sameMonth && String(locale).toLowerCase().startsWith("zh")) {
+    // Chinese: "2027年3月20日至21日"
+    return part(end, { year: "numeric", month: "long" }) + part(start, { day: "numeric" }) + "至" + part(end, { day: "numeric" });
   }
   if (sameMonth && String(locale).startsWith("ja")) {
     // Japanese: "2027年3月20日〜21日"

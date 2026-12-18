@@ -895,8 +895,10 @@
     const loc = window.BB_LANG || "en-GB";
     const year = new Intl.DateTimeFormat(loc, { timeZone: zone, year: "numeric" }).format(start);
     const s = new Intl.DateTimeFormat(loc, day).format(start);
-    if (!endsAt) return `${s} ${year}`;
+    if (!endsAt) return /^zh/.test(loc) ? `${year}${s}` : `${s} ${year}`;
     const e = new Intl.DateTimeFormat(loc, day).format(new Date(endsAt));
+    // Chinese puts the year first: "2026年12月19日 – 12月20日"
+    if (/^zh/.test(loc)) return s === e ? `${year}${s}` : `${year}${s} \u2013 ${e}`;
     return s === e ? `${s} ${year}` : `${s} \u2013 ${e} ${year}`;
   }
 

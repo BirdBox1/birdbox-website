@@ -232,12 +232,24 @@
       off: "Używamy reklamowych plików cookie Meta, żeby wiedzieć, które reklamy przyprowadzają ludzi na nasze kursy. Nie są potrzebne do działania strony i włączamy je tylko za twoją zgodą.",
       privacy: "Polityka prywatności", reject: "Odrzuć", accept: "Akceptuj",
       switchOff: "Wyłącz", keepOn: "Pozostaw włączone", label: "Cookies", settings: "Ustawienia cookies"
+    },
+    "zh-tw": {
+      on: "我們使用 Meta 廣告 Cookie，了解哪些廣告讓大家找到我們的課程。網站運作不需要這些 Cookie，你可以在這裡關閉。",
+      off: "我們使用 Meta 廣告 Cookie，了解哪些廣告讓大家找到我們的課程。網站運作不需要這些 Cookie，未經你同意我們不會啟用。",
+      privacy: "隱私權聲明", reject: "拒絕", accept: "接受",
+      switchOff: "關閉", keepOn: "保持開啟", label: "Cookie", settings: "Cookie 設定"
+    },
+    "zh-cn": {
+      on: "我们使用 Meta 广告 Cookie，了解哪些广告让大家找到我们的课程。网站运行不需要这些 Cookie，你可以在这里关闭。",
+      off: "我们使用 Meta 广告 Cookie，了解哪些广告让大家找到我们的课程。网站运行不需要这些 Cookie，未经你同意我们不会启用。",
+      privacy: "隐私声明", reject: "拒绝", accept: "接受",
+      switchOff: "关闭", keepOn: "保持开启", label: "Cookie", settings: "Cookie 设置"
     }
   };
 
   function words() {
     var m = /\/quiz\/([a-z]{2})\/?$/.exec(location.pathname) ||
-      /^\/([a-z]{2})(\/|$)/.exec(location.pathname); // the translated site, e.g. /es/
+      /^\/([a-z]{2}(?:-[a-z]{2})?)(\/|$)/.exec(location.pathname); // the translated site, e.g. /es/
     var q = new URLSearchParams(location.search).get("lang");
     var lang = (m && m[1]) || (q || "").toLowerCase();
     return WORDS[lang] || WORDS.en;

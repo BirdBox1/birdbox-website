@@ -557,6 +557,7 @@ const BRAND = {
 const LANG = {
   en: "English", fr: "French", es: "Spanish", de: "German", it: "Italian",
   ja: "Japanese", ko: "Korean", pt: "Portuguese", pl: "Polish",
+  "zh-tw": "Chinese (Taiwan)", "zh-cn": "Chinese (China)",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -1489,6 +1490,9 @@ function formatDates(c) {
     // Korean: "2027년 3월 20일~21일"
     if (window.BB_LANG === "ko") return end.toLocaleDateString("ko", { year: "numeric", month: "long", timeZone: tz }) +
       " " + Number(s.day) + "일~" + Number(e.day) + "일";
+    // Chinese: "2027年3月20日至21日"
+    if (/^zh/.test(window.BB_LANG || "")) return end.toLocaleDateString(window.BB_LANG, { year: "numeric", month: "long", timeZone: tz }) +
+      Number(s.day) + "日至" + Number(e.day) + "日";
     // Japanese: "2027年3月20日〜21日"
     if (window.BB_LANG === "ja") return end.toLocaleDateString("ja", { year: "numeric", month: "long", timeZone: tz }) +
       Number(s.day) + "日〜" + Number(e.day) + "日";
