@@ -94,6 +94,10 @@
   .filmhow ol{margin:0;padding-left:20px;font-size:14.5px;line-height:1.5;color:var(--muted)}
   .filmhow li{margin:0 0 6px} .filmhow b{color:var(--ink)}
   @media(max-width:760px){.filmhow{grid-template-columns:1fr}}
+  /* athlete tabs on the reviews list */
+  .athtabs{display:flex;flex-wrap:wrap;gap:4px;margin:18px 0 0;border-bottom:2px solid var(--accent)}
+  .athtabs button{font:inherit;font-size:13px;font-weight:700;padding:9px 14px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-bottom:none;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .athtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -136,6 +140,7 @@
       <button class="btn ghost" id="b-compare" type="button" disabled>Compare</button>
       <span class="note" id="cmp-note">Tick two or three reviews to compare them.</span>
     </div>
+    <div class="athtabs" id="ath-tabs" role="tablist"></div>
     <div class="reviews" id="reviews"></div>
     <p class="note hidden" id="no-reviews">No reviews yet. Press “New head path review” to film and trace your first rep.</p>
   </section>
@@ -271,8 +276,11 @@
   <!-- 3. Review -->
   <div class="panel hidden" id="p-review">
     <h2>3 · My critical review</h2>
-    <label class="f" for="r-who">Athlete and context</label>
-    <input type="text" id="r-who" placeholder="e.g. Member, 2 years training, first linked bar muscle-ups">
+    <label class="f" for="r-name">Athlete</label>
+    <input type="text" id="r-name" list="ath-names" placeholder="The athlete's name, so their reps sit together in one tab">
+    <datalist id="ath-names"></datalist>
+    <label class="f" for="r-who">Context</label>
+    <input type="text" id="r-who" placeholder="e.g. 2 years training, first linked bar muscle-ups">
 
     <label class="f" for="r-where">Where does the head path stray?</label>
     <textarea id="r-where" placeholder="Describe where the head breaks off its arch — e.g. as the hips reach the bar, the eyes lift and the head moves back and away instead of continuing up and over the bar."></textarea>
@@ -341,7 +349,7 @@ let localFile = null;
 function resetEditor() {
   rep = { start: null, end: null }; bar = null; heads = { start: null, end: null }; track = []; mode = null; stats = null; sel = null; hist = [];
   $("p-result").classList.add("hidden"); $("p-review").classList.add("hidden");
-  ["r-who", "r-where", "r-why", "r-plan"].forEach((id) => ($(id).value = ""));
+  ["r-name", "r-who", "r-where", "r-why", "r-plan"].forEach((id) => ($(id).value = ""));
   $("summary").classList.add("hidden"); $("save-msg").textContent = ""; $("b-fix").classList.remove("on"); $("b-fix").textContent = "Edit points";
   $("fixbar").classList.add("hidden"); dirty = false;
 }
@@ -351,7 +359,7 @@ vid.onloadedmetadata = async () => {
     const r = pending; pending = null;
     rep = { ...r.rep }; bar = r.bar && { ...r.bar }; heads = { start: r.heads.start && { ...r.heads.start }, end: r.heads.end && { ...r.heads.end } };
     track = r.track.map((p) => ({ ...p, pose: p.pose ? JSON.parse(JSON.stringify(p.pose)) : null }));
-    $("r-who").value = r.who || ""; $("r-where").value = r.where || ""; $("r-why").value = r.why || ""; $("r-plan").value = r.plan || "";
+    $("r-name").value = r.athlete || ""; $("r-who").value = r.who || ""; $("r-where").value = r.where || ""; $("r-why").value = r.why || ""; $("r-plan").value = r.plan || "";
     $("p-result").classList.remove("hidden"); $("p-review").classList.remove("hidden");
     repNote(); analyse(); await seek(track[track.length - 1].t); draw(); dirty = false;
     $("trace-note").textContent = "Saved head path. Trace again only if you want to start the line afresh.";
@@ -843,11 +851,33 @@ const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const when = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 // ---------- my reviews ----------
-let picked = [];
+let picked = [], tab = "";
+// Reviews are grouped by athlete: one tab each, plus All reviews. Ticks carry across tabs, so an athlete can be compared with themselves or with others.
+const nameOf = (r) => (r.athlete || "").trim();
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+function athleteNames() {
+  // One tab per name, whatever the capitals; the tab shows the spelling used most often.
+  const groups = {};
+  pf.reviews.forEach((r) => { const n = nameOf(r); if (!n) return; const k = n.toLowerCase(); (groups[k] = groups[k] || {})[n] = (groups[k][n] || 0) + 1; });
+  return Object.values(groups).map((g) => Object.keys(g).sort((a, b) => g[b] - g[a] || (/^[A-Z]/.test(b) ? 1 : 0) - (/^[A-Z]/.test(a) ? 1 : 0))[0]).sort((a, b) => a.localeCompare(b));
+}
+function renderTabs() {
+  const names = athleteNames(), noName = pf.reviews.some((r) => !nameOf(r));
+  if (tab && tab !== "~" && !names.some((n) => sameName(n, tab))) tab = "";
+  if (tab === "~" && !noName) tab = "";
+  const tabs = [["", "All reviews (" + pf.reviews.length + ")"]].concat(names.map((n) => [n, n + " (" + pf.reviews.filter((r) => sameName(nameOf(r), n)).length + ")"]));
+  if (noName && names.length) tabs.push(["~", "No athlete name (" + pf.reviews.filter((r) => !nameOf(r)).length + ")"]);
+  $("ath-tabs").classList.toggle("hidden", pf.reviews.length === 0);
+  $("ath-tabs").innerHTML = tabs.map(([k, t]) => `<button type="button" role="tab" data-tab="${esc(k)}" class="${(tab === k || (k && tab && k !== "~" && sameName(k, tab))) ? "on" : ""}" title="${esc(t)}">${esc(t)}</button>`).join("");
+  $("ath-tabs").querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; renderList(); }));
+  $("ath-names").innerHTML = names.map((n) => `<option value="${esc(n)}">`).join("");
+}
 async function renderList() {
-  const list = [...pf.reviews].sort((a, b) => (b.updated || "").localeCompare(a.updated || ""));
-  picked = picked.filter((id) => list.some((r) => r.id === id));
-  $("no-reviews").classList.toggle("hidden", list.length > 0);
+  renderTabs();
+  const all = [...pf.reviews].sort((a, b) => (b.updated || "").localeCompare(a.updated || ""));
+  picked = picked.filter((id) => all.some((r) => r.id === id));
+  const list = all.filter((r) => !tab || (tab === "~" ? !nameOf(r) : sameName(nameOf(r), tab)));
+  $("no-reviews").classList.toggle("hidden", all.length > 0);
   const urls = await signed(list.map((r) => r.clip.poster).filter(Boolean));
   $("reviews").innerHTML = list.map((r) => {
     const chips = (r.summary && r.summary.rows || []).filter(([, , g]) => g).slice(0, 5)
@@ -855,7 +885,7 @@ async function renderList() {
     return `<div class="rv${picked.includes(r.id) ? " picked" : ""}" data-id="${r.id}">
       <img src="${urls[r.clip.poster] || ""}" alt="" data-open="${r.id}">
       <div class="body"><span class="when">${when(r.created)}${r.updated !== r.created ? " · edited " + when(r.updated) : ""}</span>
-        <span class="who">${esc(r.who) || "Bar muscle-up"}</span><div class="chips">${chips}</div>
+        <span class="who">${esc(nameOf(r) || r.who) || "Bar muscle-up"}</span>${nameOf(r) && r.who ? `<span class="when">${esc(r.who)}</span>` : ""}<div class="chips">${chips}</div>
         <div class="acts"><button class="btn ghost small" type="button" data-open="${r.id}">Open</button>
           <label><input type="checkbox" data-pick="${r.id}"${picked.includes(r.id) ? " checked" : ""}> Compare</label></div></div></div>`;
   }).join("");
@@ -870,7 +900,8 @@ async function renderList() {
 }
 function pickNote() {
   $("b-compare").disabled = picked.length < 2;
-  $("cmp-note").textContent = picked.length < 2 ? "Tick two or three reviews to compare them." : picked.length + " ticked.";
+  const names = picked.map((id) => pf.reviews.find((r) => r.id === id)).filter(Boolean).map((r) => nameOf(r) || "no name");
+  $("cmp-note").textContent = picked.length < 2 ? "Tick two or three reviews to compare them. Ticks stay when you change tab, so you can compare one athlete over time or against others." : picked.length + " ticked: " + names.join(", ") + ".";
 }
 $("b-new").onclick = () => {
   current = null; localFile = null; resetEditor(); vid.removeAttribute("src"); vid.load();
@@ -988,7 +1019,7 @@ $("b-save").onclick = async () => {
       const poster = await posterBlob();
       if (poster && r.clip.poster) await db.storage.from(BUCKET).upload(r.clip.poster, poster, { contentType: "image/jpeg", upsert: true });
     }
-    r.who = $("r-who").value.trim(); r.where = $("r-where").value.trim(); r.why = $("r-why").value.trim(); r.plan = $("r-plan").value.trim();
+    r.athlete = $("r-name").value.trim().replace(/\s+/g, " "); r.who = $("r-who").value.trim(); r.where = $("r-where").value.trim(); r.why = $("r-why").value.trim(); r.plan = $("r-plan").value.trim();
     r.summary = { rows: stats.rows, auto: $("auto").textContent };
     r.marks = { crossT: stats.crossIdx >= 0 ? r.track[stats.crossIdx].t : null, lowT: r.track[stats.pullIdx].t };
     r.updated = now;
@@ -1034,7 +1065,7 @@ $("b-compare").onclick = async () => {
   const grid = $("cmp-grid");
   grid.style.gridTemplateColumns = "repeat(" + rs.length + ", minmax(0,1fr))";
   grid.innerHTML = rs.map((r, k) => `<div class="cmp-cell"><div class="stage"><video playsinline muted preload="auto" crossorigin="anonymous"></video><canvas></canvas></div>
-    <h3>${esc(r.who) || "Bar muscle-up"} <span class="note">· ${when(r.created)}</span> <button class="btn ghost small" type="button" data-flip="${k}" style="padding:3px 8px;margin-left:6px">⇄ Flip</button></h3>
+    <h3>${esc(nameOf(r) || r.who) || "Bar muscle-up"} <span class="note">· ${when(r.created)}</span> <button class="btn ghost small" type="button" data-flip="${k}" style="padding:3px 8px;margin-left:6px">⇄ Flip</button></h3>
     <div class="chips">${(r.summary.rows || []).filter(([, , g]) => g).map(([a, b, g]) => `<span class="chip" style="color:${COL[g]}" title="${esc(b)}">${esc(label(a))}</span>`).join("")}</div></div>`).join("");
   $("c-play").disabled = true; $("c-play").textContent = "Loading…";
   const urls = await signed(rs.map((r) => r.clip.path));
