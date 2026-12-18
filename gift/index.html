@@ -122,19 +122,24 @@
   .paid { max-width: 640px; margin: 0 auto; padding: 72px 16px 96px; text-align: center; }
   .paid h1 { margin-bottom: 12px; }
   .paid a { color: var(--accentText); }
+/* German and other translated pages: the form below is drawn by code before
+   the translations arrive, so it waits for them (at most 2.5 s) instead of
+   flashing English first (Sarah, 18 Dec 2026). */
+html:not([lang="en"]):not(.bb-i18n-ready) [data-i18n-wait] { visibility: hidden; animation: bb-i18n-show 0s 2.5s forwards; }
+@keyframes bb-i18n-show { to { visibility: visible; } }
 </style>
 </head>
 <body>
 <nav class="bb-topbar"></nav>
 
-<section class="paid hide" id="paid">
+<section class="paid hide" id="paid" data-i18n-wait>
   <p class="kicker">Thank you</p>
   <h1>Your gift card is on its way</h1>
   <p class="lead">We have emailed you the card and its code, with a link to a version you can print. If you chose to send it to someone, it goes to them on the day you picked.</p>
   <p class="small">Nothing in your inbox within a few minutes? Check spam, or email <a href="mailto:info@birdboxcoaching.com">info@birdboxcoaching.com</a>.</p>
 </section>
 
-<main class="wrap" id="shop">
+<main class="wrap" id="shop" data-i18n-wait>
   <div>
     <div class="bonus hide" id="bonus"></div>
     <p class="kicker">Gift cards</p>

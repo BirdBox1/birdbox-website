@@ -14,7 +14,9 @@ const lang = location.pathname.split("/")[1];
 
 if (LANGUAGES.includes(lang)) {
   window.BB_LANG = lang;
-  start().catch((e) => console.warn("translation did not load", e));
+  start().catch((e) => console.warn("translation did not load", e))
+    // parts marked data-i18n-wait stay hidden until this is set
+    .finally(() => document.documentElement.classList.add("bb-i18n-ready"));
 }
 
 async function start() {
