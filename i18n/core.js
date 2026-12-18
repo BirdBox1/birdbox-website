@@ -35,7 +35,7 @@ export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
 // Keep in step with LIVE in /i18n/picker.js.
 // bump a language here when its /share/{lang}/ pictures are redrawn
 const SHARE_VERSION = { fr: 2 };
-export const LIVE_LANGUAGES = ["de", "ja", "fr", "it"];
+export const LIVE_LANGUAGES = ["de", "ja", "fr", "it", "es"];
 
 // Course cities in Japanese (Gus, 17 Dec 2026: city names in katakana,
 // to match the country). A city not listed here stays in English: add it
