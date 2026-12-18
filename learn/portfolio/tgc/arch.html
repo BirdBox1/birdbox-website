@@ -86,6 +86,13 @@
   .boards.solo .board:last-child{display:none}
   .board svg{display:block;width:100%;height:auto}
   .board .cap{position:absolute;left:10px;top:8px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#555}
+  /* The skeletons stay on screen (pinned to the top) while you use the tension buttons and sliders, as on the pelvis tool. */
+  .stage{position:sticky;top:0;z-index:5;background:var(--paper);padding:8px 0;margin-bottom:10px}
+  .stage .boards{grid-template-columns:1fr 1fr;gap:8px}
+  .stage .boards.solo{grid-template-columns:minmax(0,1fr)}
+  .stage .board svg{width:auto;max-width:100%;height:min(46vh,470px);margin:0 auto}
+  @media(max-width:640px){.stage .board{padding-top:14px}.stage .board svg{height:28vh}.stage .board .cap{font-size:9px;left:6px;top:4px}}
+  @media print{.stage{position:static}}
   .ctl{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
   @media(min-width:760px){.ctl{grid-template-columns:1fr 1fr 1fr}}
   .ctl label.f{margin:0 0 6px}
@@ -160,11 +167,14 @@
     <h1>The arch: length and tension</h1>
     <p class="lede">The pelvis does not change in the arch: the bottom stays squeezed in a posterior pelvic tilt, and the shape comes from extension of the thoracic spine, with the abs in tight to protect the lower back. Switch the tension on and off, rise into the arch, and watch the length from fingertips to toes.</p>
 
-    <div class="panel">
+    <div class="stage-wrap">
+    <div class="stage">
       <div class="boards" id="boards">
         <div class="board"><span class="cap">Standing arch</span><svg id="sv-stand" viewBox="0 0 400 470" role="img" aria-label="Standing skeleton in the arch"></svg></div>
         <div class="board"><span class="cap">On the floor · arch hold</span><svg id="sv-floor" viewBox="0 0 400 300" role="img" aria-label="Skeleton lying face down in the arch hold"></svg></div>
       </div>
+    </div>
+    <div class="panel">
       <label class="f">Length and tension</label>
       <p class="sub" style="margin:0 0 8px">Everything starts switched on. Tap any of them to switch it off and on again, and watch what happens to the shape.</p>
       <div class="tg" id="tg"></div>
@@ -176,6 +186,7 @@
       </div>
       <div class="verdict" id="verdict"></div>
       <div class="quad" id="quad"></div>
+    </div>
     </div>
 
     <div class="panel">
