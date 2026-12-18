@@ -110,13 +110,31 @@ async function connect(me, b) {
   return json({ ok: true });
 }
 
+// Countries are stored as English names ("Spain"). In the coach's own
+// language the email names it their way ("Bilbao, España"; Marcus, 18 Dec 2026).
+const REGION_CODES = (() => {
+  const m = {};
+  try {
+    const en = new Intl.DisplayNames(["en"], { type: "region" });
+    for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) {
+      const c = String.fromCharCode(a, b);
+      try { const n = en.of(c); if (n && n !== c) m[n.toLowerCase()] = c; } catch { /* not a region */ }
+    }
+  } catch { /* no Intl: names stay in English */ }
+  return m;
+})();
+export function countryFor(name, lang) {
+  const code = REGION_CODES[String(name || "").trim().toLowerCase()];
+  if (!code || !lang || lang === "en") return name;
+  try { return new Intl.DisplayNames([lang], { type: "region" }).of(code) || name; } catch { return name; }
+}
+
 function emailConnect(to, me, fromEmail, message, requestId) {
   const first = String(to.full_name || "").split(" ")[0] || "there";
   const listing = `${SITE_URL}/trainer-directory/coach/${encodeURIComponent(me.slug)}`;
-  const where = [me.gym_name, [me.city, me.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const report = `${SITE_URL}/.netlify/functions/directory-contact?report=${requestId}&sig=${sign(requestId)}`;
   const manage = `${SITE_URL}/learn/directory/`;
-  return sendToCoach(to, (L) => ({
+  return sendToCoach(to, (L) => { const where = [me.gym_name, [me.city, countryFor(me.country, L)].filter(Boolean).join(", ")].filter(Boolean).join(" · "); return {
     to: to.public_email || to.email,
     replyTo: fromEmail,
     subject: `${me.full_name}, a BirdBox coach, would like to connect`,
@@ -147,7 +165,7 @@ Don't want messages from other coaches? <a href="${manage}">Switch it off on you
 <p>BirdBox Coaching</p>
 </div>`,
     keep: [me.full_name, String(me.full_name || "").split(" ")[0], where, message, ...String(message || "").split("\n"), first],
-  }));
+  }; });
 }
 
 export default watch("directory-connect", __watched);
