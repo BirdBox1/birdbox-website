@@ -26,7 +26,7 @@
     const row = document.createElement("div");
     row.className = "lang";
     row.innerHTML = `<select id="lang-${n}" aria-label="Language ${n + 1}"><option value="">Choose a language…</option>${
-      languages.map((l) => `<option${l === value ? " selected" : ""}>${esc(l)}</option>`).join("")}<option value="other"${known ? "" : " selected"}>Other</option></select>
+      languages.map((l) => `<option${l === value ? " selected" : ""}${l === "English" ? ' data-i18n="English (language)"' : ""}>${esc(l)}</option>`).join("")}<option value="other"${known ? "" : " selected"} data-i18n="Other (language)">Other</option></select>
       <input type="text" placeholder="Type the language" aria-label="Other language" class="${known ? "hidden" : ""}" value="${known ? "" : esc(value)}">
       ${n ? '<button type="button" class="x" data-drop-lang>Remove</button>' : ""}`;
     box.appendChild(row);
