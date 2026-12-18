@@ -43,6 +43,12 @@
   /* logged out while the course is open (19 Nov 2026) */
   .relog{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:24px;background:rgba(10,8,8,.82)}
   .relog input[readonly]{color:var(--muted)}
+  /* course material agreement, once per account per version (18 Dec 2026) */
+  .card.wide{max-width:520px}
+  .card ul{color:var(--muted);font-size:15px;line-height:1.55;margin:0 0 18px;padding-left:20px}
+  .card ul li{margin:0 0 6px}
+  .card .agree{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink);margin:0 0 16px;cursor:pointer}
+  .card .agree input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--accent)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/scorm-again@3.4.4/dist/scorm2004.min.js"></script>
 <link rel="icon" href="/favicon-birdbox.ico" sizes="any">
@@ -83,6 +89,24 @@
   </div>
 </div>
 
+<!-- Course material agreement: once per account per version (18 Dec 2026) -->
+<div id="agree" class="screen hidden">
+  <div class="card wide">
+    <h1>Before you start</h1>
+    <p>This course and everything in it (videos, text, images, manuals, portfolio tools and exams) belongs to BirdBox Coaching Limited and is for your own learning only.</p>
+    <ul>
+      <li>Don't share your login or course links.</li>
+      <li>Don't copy, download, record, screenshot or share the material.</li>
+      <li>Don't use it to teach or run your own courses.</li>
+      <li>Your portfolio, reflections and exam must be your own work, not written by another person or by AI.</li>
+    </ul>
+    <p>Breaking these terms can mean losing access and having your certificate revoked. Full terms: <a href="/agreements/#terms" target="_blank" rel="noopener">section 1.9 of our agreements</a>.</p>
+    <label class="agree"><input id="a-tick" type="checkbox"> I agree to these terms.</label>
+    <button id="a-go" type="button">Continue</button>
+    <div id="a-msg" class="msg"></div>
+  </div>
+</div>
+
 <div id="stage" class="hidden"></div>
 
 <!-- Logged out while the course is open: log back in without leaving it -->
@@ -109,7 +133,7 @@ const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const $ = (id) => document.getElementById(id);
 const slug = new URLSearchParams(location.search).get("course") || "";
-const show = (id) => ["login", "note", "stage"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
+const show = (id) => ["login", "note", "agree", "stage"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
 
 function note(h, p) {
   $("note-h").textContent = h;
@@ -207,9 +231,37 @@ async function boot() {
   attempt = a;
   reviewOnly = passedRow(a);
 
+  // Course material agreement (agreements page 1.9): once per account per
+  // version, before any course opens. Admins skip it. (Nathan, 18 Dec 2026)
+  if (!isAdmin) {
+    const { data: ag, error: agErr } = await db.from("learn_agreements")
+      .select("version").eq("user_id", session.user.id).eq("version", AGREE_VERSION).limit(1);
+    if (agErr) { note("Something went wrong", "We could not load this course. Refresh the page, or write to info@birdboxcoaching.com."); return; }
+    if (!(ag && ag.length)) await askAgreement();
+  }
+
   started = true;
   ownerId = session.user.id;
   launch();
+}
+
+// Bump with the agreements page version when section 1.9 changes.
+const AGREE_VERSION = "2026-12-v1";
+function askAgreement() {
+  show("agree");
+  return new Promise((done) => {
+    const msg = $("a-msg");
+    $("a-tick").onchange = () => { msg.textContent = ""; };
+    $("a-go").onclick = async () => {
+      if (!$("a-tick").checked) { msg.className = "msg err"; msg.textContent = "Tick the box to agree before you continue."; return; }
+      $("a-go").disabled = true;
+      const { error } = await db.from("learn_agreements").insert({ user_id: session.user.id, version: AGREE_VERSION });
+      $("a-go").disabled = false;
+      // 23505 = already agreed (e.g. in another tab): carry on.
+      if (error && error.code !== "23505") { msg.className = "msg err"; msg.textContent = "We could not save that. Check your connection and try again."; return; }
+      done();
+    };
+  });
 }
 
 // ---------------- SCORM ----------------
