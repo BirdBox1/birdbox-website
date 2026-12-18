@@ -20,6 +20,12 @@
 // from what it says it is for; anything that cannot be told apart is
 // shown as Other, never guessed.
 //
+// Bank transfers count too (Nathan, 18 Dec 2026): an invoice on the main
+// account marked paid in Stripe by bank transfer counts as taken
+// on the day it was marked paid, in euro at that day's rate. Stripe took
+// no money for these, so they have no Stripe fee and are not in "paid
+// out": the money went straight into the bank.
+//
 // "Paid out" is what Stripe sent to the bank this month (after fees and
 // refunds, a few days after the payments). It is the figure to match
 // against the Revolut statement.
@@ -163,12 +169,13 @@ async function month(accounts, q) {
 // One account's month: payments and refunds (in euro as settled), payouts.
 async function accountMonth(a, from, to) {
   const s = a.stripe;
-  const [charges, refunds, payouts] = await Promise.all([
+  const [charges, refunds, payouts, bankPaid] = await Promise.all([
     listAll(s.charges, { created: { gte: from, lt: to }, expand: ["data.balance_transaction"] }),
     listAll(s.refunds, { created: { gte: from, lt: to }, expand: ["data.balance_transaction", "data.charge"] }),
     // the bank's name and last digits, when the key is allowed to see them
     listAll(s.payouts, { arrival_date: { gte: from, lt: to }, expand: ["data.destination"] })
       .catch(() => listAll(s.payouts, { arrival_date: { gte: from, lt: to } })),
+    a.id === "main" ? bankTransfers(a, from, to) : [],
   ]);
 
   const ok = charges.filter((c) => c.status === "succeeded" && c.captured);
@@ -202,6 +209,16 @@ async function accountMonth(a, from, to) {
       fee_eur: bt && typeof bt === "object" && bt.fee
         ? (bt.currency === "eur" ? bt.fee : await dayRateEur(bt.fee, bt.currency, c.created)) || 0
         : 0,
+    });
+  }
+  // invoices marked paid in Stripe because the money came by bank transfer
+  for (const { inv, at, cents } of bankPaid) {
+    if (!cents) continue;
+    items.push({
+      ...(sortByInvoice(inv) || { kind: "other", label: inv.description || "Invoice " + (inv.number || "") }),
+      account: a.name + " · bank transfer", at, bank_transfer: true,
+      cents, currency: inv.currency.toUpperCase(),
+      eur: inv.currency === "eur" ? cents : await dayRateEur(cents, inv.currency, at),
     });
   }
   for (const r of okRefunds) {
@@ -248,6 +265,45 @@ async function dayRateEur(cents, cur, at) {
   }
   const rate = await dayRates.get(key);
   return rate ? Math.round(cents / rate) : null;
+}
+
+// Invoices marked paid in Stripe because the money came by bank transfer,
+// on a day in this month. Two ways this is done: a payment recorded on
+// the invoice ("Bank transfer (Revolut)", how Poznań was marked on 2 Dec
+// 2026), or the older "paid outside Stripe". Card payments are left out:
+// they are already counted from the charges. Stripe cannot list invoices
+// by the day they were paid, so this looks through the paid invoices made
+// in the 18 months before the month ends. Straight to the API, with a
+// newer version than the stripe package here: it shows how each invoice
+// was paid.
+async function bankTransfers(a, from, to) {
+  const out = [];
+  let after = "";
+  for (;;) {
+    const q = new URLSearchParams({ status: "paid", limit: "100", "created[gte]": String(to - 548 * 86400),
+      "created[lt]": String(to), "expand[]": "data.payments" });
+    if (after) q.set("starting_after", after);
+    const r = await fetch("https://api.stripe.com/v1/invoices?" + q, {
+      headers: { Authorization: `Bearer ${process.env[a.env]}`, "Stripe-Version": "2025-03-31.basil" } });
+    if (!r.ok) throw new Error("invoices " + r.status);
+    const page = await r.json();
+    for (const inv of page.data) {
+      const pays = inv.payments?.data || [];
+      const recorded = pays.filter((p) => p.payment?.type === "payment_record" && p.status === "paid");
+      for (const p of recorded) {
+        const at = p.status_transitions?.paid_at || inv.status_transitions?.paid_at;
+        if (at >= from && at < to) out.push({ inv, at, cents: p.amount_paid || p.amount_requested || 0 });
+      }
+      // the older "paid outside Stripe": paid, with no payment of any kind on it
+      const at = inv.status_transitions?.paid_at;
+      if (!pays.some((p) => p.status === "paid") && inv.amount_paid > 0 && at >= from && at < to) {
+        out.push({ inv, at, cents: inv.amount_paid });
+      }
+    }
+    if (!page.has_more || !page.data.length) break;
+    after = page.data[page.data.length - 1].id;
+  }
+  return out;
 }
 
 async function invoiceOf(a, c) {
