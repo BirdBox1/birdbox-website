@@ -196,6 +196,9 @@
   .filmhow ol{margin:0;padding-left:20px;font-size:14.5px;line-height:1.5;color:var(--muted)}
   .filmhow li{margin:0 0 6px} .filmhow b{color:var(--ink)}
   @media(max-width:760px){.filmhow{grid-template-columns:1fr}}
+  /* the button waiting for the learner (choosing the end of the hold) */
+  .btn.wait{background:var(--accent);border-color:var(--accent);color:#fff;animation:waitpulse 1.2s ease-in-out infinite}
+  @keyframes waitpulse{50%{box-shadow:0 0 0 4px rgba(224,85,90,.35)}}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -317,7 +320,7 @@
               </div>
             </div>
         <div id="tbox" class="hidden noprint">
-          <div class="howto"><b>One frame or the hold.</b> <b>Just this frame</b> reads the frame you marked: the simplest, for the best moment of the hold, or a photo. <b>Track the hold</b> follows the athlete from the start to the end of the video (up to 30 seconds), and stops by itself when the athlete comes down; to stop it sooner, play to the end of the hold and press <b>Set the end here</b> first.</div>
+          <div class="howto"><b>One frame or the hold.</b> <b>Just this frame</b> reads the frame you marked: the simplest, for the best moment of the hold, or a photo. <b>Track the hold</b> asks for the end first: play or step on to the last frame of the hold and press <b>Set the end here</b>, and it tracks from the start to there (up to 30 seconds). With no end, it tracks to the end of the video and stops by itself when the athlete comes down.</div>
           <div class="row"><button class="btn ghost small" id="t-end" type="button">Set the end here</button><button class="btn small" id="t-go" type="button">Track the hold</button><span class="state" id="t-state"></span></div>
           <div class="prog hidden" id="t-prog"><i></i></div>
         </div>
@@ -563,7 +566,7 @@ async function edit(o) {
   $("o-move").innerHTML = MOVES.map((m) => `<option>${m}</option>`).join(""); $("o-move").value = MOVES.includes(o.move) ? o.move : MOVES[0]; $("o-move").onchange = () => setMove($("o-move").value);
   $("o-next").innerHTML = '<option value="">Choose…</option>' + NEXT.map((m) => `<option>${m}</option>`).join(""); $("o-next").value = o.next || ""; $("o-next").onchange = () => { o.next = $("o-next").value; changed(); };
   for (const [id, k] of [["o-cue", "cue"], ["o-fix", "fix"], ["o-notes", "notes"]]) { const el = $(id); el.value = o[k] || ""; el.oninput = () => { o[k] = el.value; changed(); }; }
-  faults(); tEnd = null; say(""); ovDraw();
+  faults(); tEnd = null; pickEnd = false; say(""); ovDraw();
   mvState();
   await showFrame(); window.scrollTo(0, 0);
   if (o.clip) openClip(o);
@@ -799,7 +802,7 @@ function paint(cv, P, prompt) {
 const FPS = 10, MAXS = 30;
 const MP = { sh: [11, 12], el: [13, 14], wr: [15, 16], hip: [23, 24], knee: [25, 26], ankle: [27, 28], toes: [31, 32], ear: [7, 8], nose: [0, 0] };
 // each link: [the body part it rides on, from, to]; null = stays where it was marked
-let landmarker = null, tsClock = 0, tEnd = null, vdrag = null;
+let landmarker = null, tsClock = 0, tEnd = null, vdrag = null, pickEnd = false;
 async function getLandmarker() {
   if (landmarker) return landmarker;
   say("Loading the movement tracker. The first time takes a little while (it downloads about 30 MB); after that it is quick.", { pct: 0 });
@@ -835,21 +838,26 @@ function tState() {
   const end = tEnd != null ? tEnd : Math.min(vid.duration || 0, startT() + 10);
   if (tracking) return;
   $("t-state").textContent = !has ? "Open the video again to track the movement." : cur.track && cur.single ? "Read from one frame." : cur.track ? `Tracked ${((cur.track.pts.length - 1) / cur.track.fps).toFixed(1)} s${cur.track.edited ? ", " + cur.track.edited + " points corrected by you" : ""}.` : tEnd != null ? `Ready to track from ${startT().toFixed(1)} s to ${end.toFixed(1)} s.` : "Read just this frame, or track the hold. If the athlete comes down before the end of the video, play to the end of the hold and press Set the end here first.";
-  $("t-go").textContent = cur.track || tEnd != null ? "Track again" : "Track the movement";
+  $("t-go").textContent = pickEnd ? "No end: track to the end of the video" : cur.track || tEnd != null ? "Track again" : "Track the hold";
+  $("t-go").classList.toggle("ghost", pickEnd); $("t-end").classList.toggle("wait", pickEnd); $("t-end").classList.toggle("ghost", !pickEnd);
+  if (pickEnd) $("t-state").textContent = "Choose the end: play or step on to the last frame of the hold, then press Set the end here.";
 }
-$("t-end").onclick = () => { vid.pause(); if (vid.currentTime <= startT() + 0.3) { say("The end must be after the start. Play on to the end of the hold first.", { err: true }); return; } tEnd = Math.min(vid.currentTime, startT() + MAXS); tState(); };
+// Track the hold first asks for the end of the hold: play or step to it and press Set the end here, and tracking starts.
+function unpick() { pickEnd = false; $("t-end").classList.remove("wait"); $("t-end").classList.add("ghost"); $("t-go").classList.remove("ghost"); $("t-go").textContent = "Track again"; }
+function askEnd() { pickEnd = true; vid.pause(); $("tbox").classList.remove("hidden"); tState(); $("t-end").scrollIntoView({ block: "center", behavior: "smooth" }); }
+$("t-end").onclick = () => { vid.pause(); if (vid.currentTime <= startT() + 0.3) { say("The end must be after the start. Play on to the end of the hold first.", { err: true }); return; } tEnd = Math.min(vid.currentTime, startT() + MAXS); if (pickEnd) { unpick(); say(""); track(); return; } tState(); };
 // the body parts the tracker found, as points in the picture (both sides averaged: side on, the legs and arms sit together)
 // a body found in the turned picture, turned back the way it was filmed
 const unturn = (c) => { const o = {}; for (const k of Object.keys(c)) o[k] = [1 - c[k][0], 1 - c[k][1]]; return o; };
 function body(lm) { const o = {}; for (const [k, [a, b]] of Object.entries(MP)) o[k] = [(lm[a].x + lm[b].x) / 2, (lm[a].y + lm[b].y) / 2]; return o; }
-$("t-go").onclick = () => { if (cur.track && !confirm("Track the movement again? Any points you corrected will be lost.")) return; track(); };
+$("t-go").onclick = () => { if (pickEnd) { unpick(); tEnd = null; track(); return; } if (cur.track && !confirm("Track the hold again? Any points you corrected will be lost.")) return; if (tEnd == null) { askEnd(); return; } track(); };
 let tracking = false;
 const autoTrack = () => { if (fi === 0 && !cur.track && markIdx >= LINKS.length && vidIsPhoto) track(true); };
 $("m-skip").onclick = () => { const f = F(); f.noHead = true; markState(); draw(); measure(); renderPhases(); changed(); autoTrack(); };
-$("m-track").onclick = () => $("t-go").onclick();
+$("m-track").onclick = () => { if (cur.track && !confirm("Track the hold again? Any points you corrected will be lost.")) return; tEnd = null; askEnd(); };
 $("m-one").onclick = () => { if (cur.track && !confirm("Read just this frame? The tracked hold and any points you corrected will be replaced.")) return; track(true); };
 async function track(one = false) {
-  one = one || vidIsPhoto;
+  one = one || vidIsPhoto; pickEnd = false;
   if (tracking || !cur) return;
   if (nextIdx(cur.frames && cur.frames[0]) < LINKS.length) { say("Add all " + LINKS.length + " points on the start first.", { err: true }); return; }
   if (!vid.currentSrc || !vid.readyState) { say("Open the video again to track the movement.", { err: true }); return; }
