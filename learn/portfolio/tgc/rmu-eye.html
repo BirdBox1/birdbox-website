@@ -400,6 +400,9 @@ const FAULTS = [
   ["rise", "Shoulders", "Rising higher over, or falling lower below, the rings", "The transition does not travel on a straight line: the shoulders rise up over the rings, or drop down below them.",
     "Strength has not been built through the transition, the space between the pull and the dip.",
     "Transitions from the bottom of the dip to the T-Rex on a straight line, with a toe spot; eccentrics with pauses at positions #3, #4 and #5."],
+  ["early", "Hands / trunk", "Transitioning early", "The shoulders come over the rings before the push down has brought the rings to the upper abs: the T-Rex is on the chest, not the upper abs.",
+    "Push-down strength from the mid chest to the upper abs is not there yet, so the athlete turns over before the rings reach the upper abs.",
+    "Push down for longer before the transition. Build push-down strength from the mid chest to the upper abs: T-Rex holds with the rings on the upper abs, with a toe spot, and eccentrics through the five pause positions, pausing with the rings at the mid chest and at the upper abs."],
   ["hips", "Hips", "Flexing (piking) at the hips", "The hips bend and the hollow is lost: the knees, hips and shoulders are no longer in one straight line.",
     "The hollow is not held: the rib cage is not tucked down and the glutes are not squeezed into a posterior pelvic tilt. Tight hip flexors or weak glutes make that shape hard to hold. With a pike at the hips the tension is lost, and so is the balance through the movement.",
     "For tight hip flexors, eccentric plate split squats to lengthen and strengthen through the hip flexor; for weak glutes, glute bridges for posterior engagement. Alongside them, hollow development and hollow holds, then the ring positions: T-Rex holds with the rib cage tucked down and the glutes squeezed, and ring support holds as one dead straight line."],
@@ -409,7 +412,7 @@ const FAULTS = [
 ];
 const CUE = { grip: "Corner pad of the hand on the ring; squeeze the rings tight.", elbow: "Lock the elbows and turn the rings out: push tall.",
   shoulder: "Push tall, elbows pointing back.", lean: "Push down to rise up, eyes on the horizon.",
-  rise: "Glide across on a straight line.", hips: "Ribs down, squeeze the glutes: stay hollow.", kip: "Slow and smooth: press down the whole time." };
+  rise: "Glide across on a straight line.", hips: "Ribs down, squeeze the glutes: stay hollow.", early: "Keep pushing down: rings to the upper abs, then turn over.", kip: "Slow and smooth: press down the whole time." };
 const FAULT = Object.fromEntries(FAULTS.map((f) => [f[0], f]));
 let session = null, doc = null, cur = null, timer = null, fi = 0, blobs = {}, markIdx = 0, drag = null;
 $("login-form").addEventListener("submit", async (e) => {
@@ -1247,7 +1250,19 @@ const where = (o, near, word) => (!o ? "–" : o.pct < near ? word : (o.front ? 
 //   not-yet rep: body line 96° (a pike and kick after the transition), shoulders 71% in front, 2.2 arm lengths a second.
 // Nathan to check.
 function staticFaults(g) { return []; }
-const RMU = { body: 120, bodyMin: 110, leanBig: 40, fast: 1.5, fastMin: 1.2, elTop: 150 };
+// Where the hands are on the trunk when the shoulders come over the rings (the turn over): 0 at the shoulders, 1 at the hips.
+// A strict ring muscle-up keeps pushing down until the rings reach the upper abs, then transitions. Nathan's clips, 18 Dec:
+// both side-on reps turned over at 35%; the athlete he coached to "push down for longer… missing T-Rex on the upper abs" at 24%.
+function turnOver() {
+  const tr = cur.track; if (!tr || !tr.ph) return null; const [, trex, , top] = tr.ph, w = tr.w, h = tr.h, P0 = ptsAt(0);
+  const fw = P0.rib && P0.tsp ? Math.sign(P0.rib[0] - P0.tsp[0]) || 1 : 1;
+  const on = (k) => { const p = ptsAt(k); if (!p.sh || !p.hip || !p.wr) return null; const tx = (p.hip[0] - p.sh[0]) * w, ty = (p.hip[1] - p.sh[1]) * h;
+    return { over: (p.sh[0] - p.wr[0]) * fw >= 0, frac: (((p.wr[0] - p.sh[0]) * w) * tx + ((p.wr[1] - p.sh[1]) * h) * ty) / (tx * tx + ty * ty || 1) }; };
+  for (let k = Math.max(1, trex - Math.round(tr.fps)); k + 1 <= top; k++) { const a = on(k), b = on(k + 1);
+    if (a && b && a.over && b.over) { const f = [k - 1, k, k + 1].map(on).filter(Boolean).map((x) => x.frac); return { k, pct: 100 * f.reduce((x, y) => x + y, 0) / f.length }; } }
+  return null;
+}
+const RMU = { early: 30, earlyMin: 27, body: 120, bodyMin: 110, leanBig: 40, fast: 1.5, fastMin: 1.2, elTop: 150 };
 function moveBreaks() {
   const tr = cur.track, S = series(), N = S.length, fps = tr.fps, [, trex, dip, top] = tr.ph, out = [], last = N - 1;
   const where = (i) => (i <= 1 ? "at the start" : i < trex ? "on the pull to the T-Rex" : i < dip ? "through the transition, T-Rex to the bottom of the dip" : i <= top ? "on the press up to ring support" : "on the way back down");
@@ -1271,10 +1286,14 @@ function moveBreaks() {
   i = first((k) => shF(k) != null && shF(k) >= RMU.leanBig, from, to);
   if (i >= 0) { const w = worst(shF, i, 1, to);
     add("lean", ["sh", "ear", "wr"], i, w, `The head and shoulders throw forward to ${shF(w).toFixed(0)}% of the arm's length in front of the knuckles ${at(w)}: a big throw forward over the rings, muscling forward instead of up.`, false); }
-  // 3. the support at the top: elbows locked out and one straight line
+  // 3. transitioning early: the shoulders come over the rings with the hands still on the chest
+  const to0 = turnOver();
+  if (to0 && to0.pct < RMU.early) { const m = to0.pct >= RMU.earlyMin;
+    add("early", ["wr", "sh", "hip"], to0.k, to0.k, `${m ? "A little early" : "The transition comes early"}: the shoulders come over the rings ${at(to0.k)} with the hands ${to0.pct.toFixed(0)}% of the way from the shoulders to the hips, around the chest. A strict ring muscle-up keeps pushing down until the rings reach the upper abs (about ${RMU.early + 5}%), then transitions.`, m); }
+  // 4. the support at the top: elbows locked out and one straight line
   const hold = [top, Math.min(last, top + Math.round(fps))], elTop = Math.max(...S.slice(hold[0], hold[1] + 1).map((g) => g.el ?? 0));
   if (elTop && elTop < RMU.elTop) add("elbow", ["sh", "el", "wr"], top, top, `In the ring support the elbows reach ${elTop.toFixed(0)}° at most: not locked out (180° is locked out).`);
-  // 4. speed: a strict rep is slow and smooth, pressing down the whole time; an aggressive change of direction at speed is a kip.
+  // 5. speed: a strict rep is slow and smooth, pressing down the whole time; an aggressive change of direction at speed is a kip.
   // How fast the hands travel against the shoulders, in arm lengths a second, at its fastest on the way up.
   const r = handsSeries(), pull = Math.max(0, r.findIndex((v) => v >= r[0] + 0.1)), upT = (top - pull) / fps;
   let vmax = 0, vi = 0; for (let k = 2; k < Math.min(N, top + 1); k++) { const v = (r[k] - r[k - 2]) * fps / 2; if (v > vmax) { vmax = v; vi = k; } }
@@ -1334,6 +1353,7 @@ function measure() {
       lines.push(`Body line: ${lo.toFixed(0)}° at the least ${lo >= RMU.body ? "(no pike or kick at the hips)." : "(the hips bend: check where on the video)."}`); }
     const el = S.slice(top, Math.min(last, top + fps) + 1).map((g) => g.el).filter((v) => v != null); if (el.length) { const m = Math.max(...el);
       lines.push(`Elbows in the ring support: ${m.toFixed(0)}° ${m >= RMU.elTop ? "(locked out)." : "(not locked out: push tall and turn the rings out)."}`); }
+    const to1 = turnOver(); if (to1) lines.push(`Turning over: the shoulders come over the rings with the hands ${to1.pct.toFixed(0)}% of the way from the shoulders to the hips ${to1.pct >= RMU.early ? "(on the upper abs)." : "(on the chest: push down for longer before the transition)."}`);
     const tg = G[1]; if (tg && tg.shRing) lines.push(`Shoulders through the transition: ${tg.shRing.pct < 5 ? "over the rings" : tg.shRing.pct.toFixed(0) + "% of the arm's length " + (tg.shRing.front ? "in front of" : "behind") + " the ring straps"}. ${tg.shRing.front && tg.shRing.pct >= RMU.leanBig ? "A big throw forward over the rings." : "No big throw forward."}`);
   }
   if (lines.length) { const d = document.createElement("div"); d.className = "rep"; d.innerHTML = "<b>Through the rep</b>"; for (const l of lines) { const p = document.createElement("p"); p.textContent = l; d.appendChild(p); } box.appendChild(d); }
