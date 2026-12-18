@@ -888,7 +888,7 @@ async function sendEmail({ to, lang, build, filename, pdf, brand, workshop = fal
   }
 }
 
-// "TGC Level 1 — Madrid" -> "TGC Nivel 1 — Madrid"
+// "TGC Level 1 — Madrid" -> "TGC Level 1 — Madrid" (Level kept since 17 Dec 2026)
 function titleIn(title, lang) {
   return levelIn(title, lang);
 }

@@ -1176,7 +1176,7 @@ function shortTime(iso, tz) {
   });
 }
 
-// "TCC Level 1 — Sevilla" -> "TCC Nivel 1 — Sevilla"
+// "TCC Level 1 — Sevilla" -> "TCC Level 1 — Sevilla" (Level kept since 17 Dec 2026)
 function titleIn(title, lang) {
   return levelIn(title, lang);
 }

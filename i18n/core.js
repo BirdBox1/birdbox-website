@@ -139,8 +139,8 @@ const CITY_ALSO_NAME = new Set(["Charlotte", "Sofia", "Santiago", "Perth", "Tole
 
 // "Level 1" in a course name, per language. French and Italian keep "Level"
 // (as CrossFit and our French and Italian teams write it: "TGC Level 1";
-// Italian since 17 Dec 2026); Spanish says "Nivel".
-export const LEVEL_WORD = { es: "Nivel", ja: "レベル" };
+// Italian since 17 Dec 2026; Spanish too, as CrossFit Spain writes it).
+export const LEVEL_WORD = { ja: "レベル" };
 export function levelIn(title, lang) {
   const w = LEVEL_WORD[lang];
   // Japanese writes it as CrossFit Japan does, with no space: "レベル1"
@@ -326,6 +326,16 @@ export function stripLang(path) {
 // Only write when something changes. Writing the same value again still
 // counts as a change to the browser, which would wake runtime.js's
 // watcher again, for ever.
+// Spanish writes the euro sign after the amount: "150 €", "4.500 €" (Marcus's
+// review, 18 Dec 2026). Prices built by code or left as numbers only ("€150")
+// are turned round here.
+const EURO_AFTER = { es: true };
+function euroAfter(lang, s) {
+  if (!EURO_AFTER[lang] || typeof s !== "string" || s.indexOf("€") < 0) return s;
+  return s.replace(/€\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d,])/g,
+    (m, a, b) => a.replace(/,/g, ".") + (b ? "," + b.slice(1) : "") + " €");
+}
+
 function setText(node, value) {
   if (node.nodeValue !== value) node.nodeValue = value;
 }
@@ -432,9 +442,11 @@ export function translateTree(root, dict, lang, missing) {
     for (const child of [...el.childNodes]) {
       if (child.nodeType === 3) {
         const text = child.nodeValue;
-        if (!norm(text) || !/[A-Za-z]/.test(text)) continue;
+        if (!norm(text)) continue;
+        if (!/[A-Za-z]/.test(text)) { const e = euroAfter(lang, text); if (e !== text) setText(child, e); continue; }
         const out = lookup(dict, text);
-        if (out != null) setText(child, keepSpace(text, out));
+        if (out != null) setText(child, euroAfter(lang, keepSpace(text, out)));
+        else if (euroAfter(lang, text) !== text) setText(child, euroAfter(lang, text));
         else if (missing && !hasOnlyInline(el)) miss(missing, dict, norm(text));
       } else if (child.nodeType === 1) {
         visit(child);
