@@ -54,6 +54,19 @@
 <link rel="icon" href="/favicon-birdbox.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-birdbox-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon-birdbox.png">
+<script>
+  // The tab shows the course's own icon (TGC, TCC, TEC, TWC); BirdBox Learn's
+  // home page keeps the BirdBox one. Read from the course link, so it is right
+  // on the login screen too. (Nathan, 19 Dec 2026)
+  (function () {
+    var m = (new URLSearchParams(location.search).get("course") || "").match(/^(tgc|tcc|tec|twc)-/);
+    if (!m) return;
+    var b = m[1];
+    document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(function (l) {
+      l.href = l.getAttribute("href").replace("-birdbox", "-" + b);
+    });
+  })();
+</script>
 </head>
 <body>
 
