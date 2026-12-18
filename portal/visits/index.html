@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/error-report.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Website visitors — BirdBox Coaching</title>
+<!--
+  Who opens the public website, per language (Nathan, 18 Dec 2026).
+  Admins only. Figures come from netlify/functions/visits-report.mjs,
+  which reads our own counter (visit.js -> visit.mjs -> site_visits).
+  No cookies, nothing personal; one person counts once a day; the team
+  is left out. Dark text on white throughout (Nathan is partly colour
+  blind): status is shown by shape and word, never colour alone.
+-->
+<style>
+  :root { --ink:#16181b; --paper:#f4f3f0; --card:#fff; --shell:#0d0e10; --rule:#e0ddd7; --soft:#3d3936; }
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .bar{background:var(--shell);color:#fff;padding:0.7rem 1.25rem;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+  .bar .left{display:flex;align-items:center;gap:0.75rem}
+  .mark{width:34px;height:34px;border-radius:4px;background:#fff;display:grid;place-items:center;flex:none}
+  .mark img{width:26px;height:26px;object-fit:contain}
+  .brandname{font-size:0.7rem;letter-spacing:0.18em;text-transform:uppercase;color:#fff}
+  .bar a{color:#fff;font-size:0.85rem;text-decoration:none}
+  .wrap{max-width:68rem;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+  .head{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:1.2rem}
+  h1{font-size:1.4rem;letter-spacing:-0.02em;margin:0;font-weight:600}
+  h2{font-size:0.75rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--ink);margin:0 0 0.9rem;font-weight:700}
+  .switch{display:inline-flex;border:1px solid var(--ink);border-radius:4px;overflow:hidden}
+  .switch button{font:inherit;font-size:0.9rem;padding:0.45rem 0.9rem;border:0;background:#fff;color:var(--ink);cursor:pointer}
+  .switch button[aria-pressed="true"]{background:var(--ink);color:#fff;font-weight:600}
+  .tiles{display:grid;gap:0.9rem;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));margin-bottom:1.1rem}
+  .tile{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:1rem 1.1rem}
+  .tile .k{font-size:0.75rem;letter-spacing:0.12em;text-transform:uppercase;font-weight:700}
+  .tile .v{font-size:1.8rem;font-weight:700;margin-top:0.25rem;font-variant-numeric:tabular-nums}
+  .tile .n{font-size:0.88rem;color:var(--soft);margin-top:0.25rem}
+  .panel{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:1.25rem;margin-bottom:1.1rem}
+  .tablewrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:0.92rem;font-variant-numeric:tabular-nums}
+  th{text-align:left;font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;font-weight:700;padding:0.5rem 0.6rem;border-bottom:1px solid var(--rule);white-space:nowrap}
+  td{padding:0.6rem 0.6rem;border-bottom:1px solid var(--rule);vertical-align:middle}
+  td.num,th.num{text-align:right;white-space:nowrap}
+  .pill{display:inline-block;font-size:0.8rem;font-weight:600;padding:0.15rem 0.6rem;border-radius:999px;white-space:nowrap;border:1.5px solid var(--ink)}
+  .pill.live{background:var(--ink);color:#fff}
+  .pill.hidden-lang{background:#fff;color:var(--ink)}
+  .pill.notbuilt{background:#fff;color:var(--ink);border-style:dashed}
+  .track{height:14px;min-width:4rem}
+  .fill{height:100%;background:var(--ink);border-radius:0 3px 3px 0;min-width:0}
+  .zero{color:var(--soft)}
+  .note{font-size:0.88rem;color:var(--soft);margin:0.8rem 0 0;max-width:75ch}
+  .empty{background:var(--card);border:1px dashed var(--rule);border-radius:8px;padding:2rem 1.25rem;text-align:center;font-size:0.95rem}
+  .two{display:grid;gap:1.1rem;grid-template-columns:repeat(auto-fit,minmax(20rem,1fr))}
+  .two .panel{margin-bottom:0}
+  .hidden{display:none !important}
+  @media (max-width:560px){ .tile .v{font-size:1.5rem} }
+</style>
+<script type="module" src="/portal/menu.js"></script>
+<link rel="icon" href="/favicon-birdbox.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-birdbox-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon-birdbox.png">
+</head>
+<body>
+
+<div class="bar">
+  <span class="left">
+    <span class="mark"><img src="/brand/birdBox.png" alt=""></span>
+    <span class="brandname">Website visitors</span>
+  </span>
+  <a href="/portal/">← Back to portal</a>
+</div>
+
+<div class="wrap">
+  <div id="gate" class="empty">Checking your access…</div>
+
+  <div id="app" class="hidden">
+    <div class="head">
+      <h1 id="title">Website visitors</h1>
+      <div class="switch" role="group" aria-label="Period">
+        <button type="button" data-days="7" aria-pressed="false">7 days</button>
+        <button type="button" data-days="30" aria-pressed="true">30 days</button>
+        <button type="button" data-days="90" aria-pressed="false">90 days</button>
+        <button type="button" data-days="365" aria-pressed="false">12 months</button>
+      </div>
+    </div>
+
+    <div id="loading" class="empty">Counting…</div>
+    <div id="error" class="empty hidden"></div>
+
+    <div id="body" class="hidden">
+      <div class="tiles">
+        <div class="tile"><div class="k">Visitors</div><div class="v" id="t-visitors">0</div><div class="n">Each person once a day</div></div>
+        <div class="tile"><div class="k">Pages opened</div><div class="v" id="t-views">0</div><div class="n" id="t-per"></div></div>
+        <div class="tile"><div class="k">On a phone</div><div class="v" id="t-mobile">0%</div><div class="n">of pages opened</div></div>
+      </div>
+
+      <div class="panel">
+        <h2>By language</h2>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Language</th><th>Website</th><th class="num">Visitors</th><th></th><th class="num">Pages opened</th><th>Last visit</th><th>Mostly from</th></tr></thead>
+          <tbody id="langs"></tbody>
+        </table></div>
+      </div>
+
+      <div class="panel">
+        <h2>Visitors per week</h2>
+        <div class="tablewrap"><table>
+          <thead id="weekhead"></thead>
+          <tbody id="weeks"></tbody>
+        </table></div>
+        <p class="note">Weeks start on Monday. Each person counts once a day.</p>
+      </div>
+
+      <div class="two">
+        <div class="panel">
+          <h2>Most opened pages</h2>
+          <div class="tablewrap"><table>
+            <thead><tr><th>Page</th><th>Language</th><th class="num">Opened</th></tr></thead>
+            <tbody id="pages"></tbody>
+          </table></div>
+        </div>
+        <div class="panel">
+          <h2>Countries</h2>
+          <div class="tablewrap"><table>
+            <thead><tr><th>Country</th><th class="num">Visitors</th><th>Languages read</th></tr></thead>
+            <tbody id="countries"></tbody>
+          </table></div>
+          <h2 style="margin-top:1.4rem">Where they came from</h2>
+          <div class="tablewrap"><table>
+            <thead><tr><th>Website</th><th class="num">Pages opened</th></tr></thead>
+            <tbody id="referrers"></tbody>
+          </table></div>
+          <p class="note">Visitors who typed the address, used a bookmark or tapped a link in an app or email are not listed here.</p>
+        </div>
+      </div>
+
+      <p class="note" id="since"></p>
+      <p class="note">How it counts: our own counter, no cookies and nothing personal kept, so visitors see no banner. The team is left out (any browser signed in to the portal). Search engines and link previews are left out. Translation reviews opened with the preview link are counted under their language.</p>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.48.1/+esm";
+
+const db = createClient(
+  "https://yvdmazpxtpuvidlcifnq.supabase.co",
+  "sb_publishable_GOrQSPEuHhbKLQMgqsATvg_rKpro7uZ"
+);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const n = (v) => Number(v || 0).toLocaleString("en-GB");
+
+// Every language, shown even with no visits. Website status kept in step
+// with LIVE_LANGUAGES in i18n/core.js by hand: change it here when a
+// language goes live.
+const LANGS = [
+  { code: "en", name: "English", status: "live" },
+  { code: "de", name: "German", status: "live" },
+  { code: "es", name: "Spanish", status: "live" },
+  { code: "fr", name: "French", status: "live" },
+  { code: "it", name: "Italian", status: "live" },
+  { code: "ja", name: "Japanese", status: "live" },
+  { code: "pt", name: "Portuguese", status: "hidden" },
+  { code: "pl", name: "Polish", status: "hidden" },
+  { code: "ko", name: "Korean", status: "hidden" },
+  { code: "zh-tw", name: "Chinese (Taiwan)", status: "notbuilt" },
+  { code: "zh-cn", name: "Chinese (China)", status: "notbuilt" },
+];
+const NAME = Object.fromEntries(LANGS.map((l) => [l.code, l.name]));
+const PILL = { live: '<span class="pill live">Live</span>', hidden: '<span class="pill hidden-lang">Hidden</span>', notbuilt: '<span class="pill notbuilt">Not built yet</span>' };
+let countryName;
+try { countryName = new Intl.DisplayNames(["en"], { type: "region" }); } catch { countryName = null; }
+const cn = (c) => c === "??" ? "Unknown" : (countryName ? countryName.of(c) : c);
+const when = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+  const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return days === 0 ? "Today" : days === 1 ? "Yesterday" : date;
+};
+
+let token = null;
+let days = 30;
+start();
+
+async function start() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) {
+    $("gate").innerHTML = 'You are not signed in. <a href="/portal/">Sign in to the portal</a> first, then come back.';
+    return;
+  }
+  const { data: staff } = await db.from("staff").select("id, role, active").eq("id", session.user.id).maybeSingle();
+  if (!staff || !staff.active) { $("gate").textContent = "This account is not an active staff member."; return; }
+  if (staff.role !== "admin") { $("gate").textContent = "Only admins can see website visitors."; return; }
+  try { localStorage.setItem("bb_team", "1"); } catch (e) { /* storage blocked */ }
+  token = session.access_token;
+  $("gate").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  document.querySelectorAll(".switch button").forEach((b) => {
+    b.onclick = () => {
+      days = Number(b.dataset.days);
+      document.querySelectorAll(".switch button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      load();
+    };
+  });
+  load();
+}
+
+async function load() {
+  $("loading").classList.remove("hidden");
+  $("body").classList.add("hidden");
+  $("error").classList.add("hidden");
+  let d;
+  try {
+    const r = await fetch("/.netlify/functions/visits-report?days=" + days, { headers: { Authorization: "Bearer " + token } });
+    d = await r.json();
+    if (!r.ok) throw new Error(d.error || "The visitor figures could not be loaded.");
+  } catch (e) {
+    $("loading").classList.add("hidden");
+    $("error").textContent = e.message || "The visitor figures could not be loaded. Try again in a minute.";
+    $("error").classList.remove("hidden");
+    return;
+  }
+  render(d);
+  $("loading").classList.add("hidden");
+  $("body").classList.remove("hidden");
+}
+
+function render(d) {
+  const label = { 7: "last 7 days", 30: "last 30 days", 90: "last 90 days", 365: "last 12 months" }[d.days];
+  $("title").textContent = "Website visitors, " + label;
+  const views = Number(d.totals?.views || 0);
+  $("t-visitors").textContent = n(d.totals?.visitors);
+  $("t-views").textContent = n(views);
+  const v = Number(d.totals?.visitors || 0);
+  $("t-per").textContent = v ? (views / v).toFixed(1) + " pages per visitor" : "";
+  $("t-mobile").textContent = views ? Math.round((Number(d.mobile || 0) / views) * 100) + "%" : "0%";
+
+  // countries per language, for "Mostly from"
+  const byLangCountry = {};
+  for (const c of d.countries || []) (byLangCountry[c.lang] ||= []).push(c);
+
+  const got = Object.fromEntries((d.languages || []).map((l) => [l.lang, l]));
+  const rows = [...LANGS];
+  for (const l of d.languages || []) if (!NAME[l.lang]) rows.push({ code: l.lang, name: l.lang, status: "hidden" });
+  const max = Math.max(1, ...rows.map((l) => Number(got[l.code]?.visitors || 0)));
+  $("langs").innerHTML = rows.map((l) => {
+    const g = got[l.code];
+    const vis = Number(g?.visitors || 0);
+    const from = (byLangCountry[l.code] || []).sort((a, b) => b.visitors - a.visitors).slice(0, 3).map((c) => cn(c.country)).join(", ");
+    return `<tr>
+      <td><strong>${esc(l.name)}</strong></td>
+      <td>${PILL[l.status] || ""}</td>
+      <td class="num${vis ? "" : " zero"}">${vis ? n(vis) : "0"}</td>
+      <td style="width:28%"><div class="track"><div class="fill" style="width:${(vis / max) * 100}%"></div></div></td>
+      <td class="num${g ? "" : " zero"}">${n(g?.views)}</td>
+      <td style="white-space:nowrap">${g ? esc(when(g.last_seen)) : '<span class="zero">No visits yet</span>'}</td>
+      <td>${esc(from) || "—"}</td>
+    </tr>`;
+  }).join("");
+
+  // weeks: one row per week, one column per language that had visits
+  const langsSeen = rows.filter((l) => got[l.code]).map((l) => l.code);
+  const weeks = {};
+  for (const w of d.weeks || []) (weeks[w.week] ||= {})[w.lang] = w.visitors;
+  const wk = Object.keys(weeks).sort().reverse();
+  $("weekhead").innerHTML = "<tr><th>Week of</th>" + langsSeen.map((c) => `<th class="num">${esc(NAME[c] || c)}</th>`).join("") + "</tr>";
+  $("weeks").innerHTML = wk.length ? wk.map((w) => "<tr><td>" + esc(new Date(w + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })) + "</td>" +
+    langsSeen.map((c) => `<td class="num${weeks[w][c] ? "" : " zero"}">${n(weeks[w][c])}</td>`).join("") + "</tr>").join("")
+    : '<tr><td>No visits counted yet.</td></tr>';
+
+  $("pages").innerHTML = (d.pages || []).slice(0, 25).map((p) => {
+    const href = (p.lang === "en" ? "" : "/" + p.lang) + p.path;
+    return `<tr><td><a href="${esc(href)}" target="_blank" rel="noopener">${esc(href)}</a></td><td>${esc(NAME[p.lang] || p.lang)}</td><td class="num">${n(p.views)}</td></tr>`;
+  }).join("") || '<tr><td colspan="3">No visits counted yet.</td></tr>';
+
+  const byCountry = {};
+  for (const c of d.countries || []) {
+    const o = (byCountry[c.country] ||= { visitors: 0, langs: {} });
+    o.visitors += Number(c.visitors);
+    o.langs[c.lang] = (o.langs[c.lang] || 0) + Number(c.visitors);
+  }
+  $("countries").innerHTML = Object.entries(byCountry).sort((a, b) => b[1].visitors - a[1].visitors).slice(0, 20).map(([c, o]) =>
+    `<tr><td>${esc(cn(c))}</td><td class="num">${n(o.visitors)}</td><td>${esc(Object.entries(o.langs).sort((a, b) => b[1] - a[1]).map(([l]) => NAME[l] || l).join(", "))}</td></tr>`
+  ).join("") || '<tr><td colspan="3">No visits counted yet.</td></tr>';
+
+  $("referrers").innerHTML = (d.referrers || []).map((r) => `<tr><td>${esc(r.referrer)}</td><td class="num">${n(r.views)}</td></tr>`).join("")
+    || '<tr><td colspan="2">None yet.</td></tr>';
+
+  $("since").textContent = d.counting_since
+    ? "Counting since " + new Date(d.counting_since).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + ". Nothing before that was counted."
+    : "Nothing counted yet. Counting starts as soon as this goes live.";
+}
+</script>
+</body>
+</html>

@@ -54,6 +54,17 @@
     fbq('track', 'PageView');
   });
 
+  // ---- Our own visitor counter ------------------------------------------
+  // No cookies and nothing personal, so it does not wait for consent. See
+  // visit.js (Nathan, 18 Dec 2026).
+  if (!document.getElementById("bb-visit-js")) {
+    var vs = document.createElement("script");
+    vs.id = "bb-visit-js";
+    vs.src = "/visit.js";
+    vs.async = true;
+    document.head.appendChild(vs);
+  }
+
   // ---- Navigation -------------------------------------------------------
   var LINKS = [
     { href: "/shop/", text: "Shop" },
