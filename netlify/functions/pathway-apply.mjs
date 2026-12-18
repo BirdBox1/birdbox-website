@@ -106,6 +106,7 @@ const __watched = async (req) => {
   if (!a.cv_path) return json({ error: "Upload your CV." }, 400);
   if (!a.philosophy_path) return json({ error: "Upload your coaching philosophy." }, 400);
   if (a.why.split(/\s+/).filter(Boolean).length < 300) return json({ error: "Your written piece needs at least 300 words." }, 400);
+  if (a.why.split(/\s+/).filter(Boolean).length > 600) return json({ error: "Your written piece can be at most 600 words." }, 400);
   if (a.reference.name.length < 2 || !EMAIL_RE.test(a.reference.email)) return json({ error: "Add your reference's name and email." }, 400);
   if (a.reference.email === a.email) return json({ error: "Your reference needs to be someone other than you." }, 400);
   if (!b.agree_terms || !b.agree_privacy) return json({ error: "Tick both boxes at the end to confirm." }, 400);

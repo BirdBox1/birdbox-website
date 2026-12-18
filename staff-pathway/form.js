@@ -44,7 +44,7 @@
   function words() { return $("why").value.trim().split(/\s+/).filter(Boolean).length; }
   function updateCount() {
     const n = words();
-    $("count").textContent = n + (n === 1 ? " word" : " words") + (n < 300 ? " (at least 300)" : "");
+    $("count").textContent = n + (n === 1 ? " word" : " words") + (n < 300 ? " (at least 300)" : n > 600 ? " (at most 600)" : "");
     $("count").className = "count" + (n >= 300 && n <= 600 ? " ok" : "");
   }
 
@@ -214,6 +214,14 @@
     const note = $("note"), btn = $("submit");
     if (Object.keys(uploading).length) {
       $("note").className = "note err"; $("note").textContent = "Wait for your uploads to finish, then send.";
+      return;
+    }
+    // The written piece is 300 to 600 words (Nathan, 18 Dec 2026).
+    const n = words();
+    if (n < 300 || n > 600) {
+      note.className = "note err";
+      note.textContent = n < 300 ? "Your written piece needs at least 300 words." : "Your written piece can be at most 600 words.";
+      $("why").focus();
       return;
     }
     const v = collect();
