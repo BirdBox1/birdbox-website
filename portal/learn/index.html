@@ -54,6 +54,11 @@
   .course .m{font-size:0.82rem;color:var(--muted)}
   .pill{display:inline-block;font-size:0.7rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;padding:0.1rem 0.45rem;border-radius:3px;margin-left:0.4rem;vertical-align:middle}
   .pill.ok{background:#e3f3ea;color:var(--good)} .pill.no{background:#fbecd9;color:var(--warn)}
+  /* uploaded but not live yet (18 Dec 2026) */
+  .pill.test{background:#e6eef8;color:#2a5d8f}
+  .course .wait{font-size:0.82rem;color:#2a5d8f;margin-top:0.2rem}
+  .golive{display:flex;gap:0.5rem;align-items:flex-start;margin:0.2rem 0 0.9rem;font-size:0.9rem;cursor:pointer}
+  .golive input{margin-top:0.2rem}
   .or{text-align:center;color:var(--muted);font-size:0.8rem;margin:0.2rem 0 0.8rem}
   .progress{height:10px;background:#eceae6;border-radius:5px;overflow:hidden;margin-top:1rem}
   .progress div{height:100%;width:0;background:var(--accent);transition:width .2s}
@@ -268,6 +273,7 @@
         <label for="u-dir">The unzipped export folder <span class="hint">(the folder that has imsmanifest.xml in it)</span></label>
         <input id="u-dir" type="file" webkitdirectory directory multiple>
       </div>
+      <label class="golive"><input id="u-live" type="checkbox"> <span>Make this version live straight away. <span class="hint">Leave unticked to upload it as a test version: learners keep the current version until you press “Make live” on the course above.</span></span></label>
       <button id="u-go" class="btn" type="button">Upload</button>
       <div id="u-bar" class="progress hidden"><div></div></div>
       <div id="u-stat" class="stat"></div>
@@ -399,7 +405,35 @@ async function loadCourses() {
       cur ? cur.file_count + " files, " + mb(cur.total_bytes) + ", uploaded " + new Date(cur.created_at).toLocaleDateString("en-GB") : null
     ].filter(Boolean).join(" · ");
     info.appendChild(t); info.appendChild(m);
+    // A newer ready version that is not live yet (uploaded as a test version).
+    const waiting = (c.learn_versions || [])
+      .filter((v) => v.status === "ready" && v.id !== c.current_version && (!cur || new Date(v.created_at) > new Date(cur.created_at)))
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+    if (waiting) {
+      const w = document.createElement("div");
+      w.className = "wait";
+      const tp = document.createElement("span");
+      tp.className = "pill test"; tp.style.marginLeft = "0"; tp.textContent = "Test version";
+      w.appendChild(tp);
+      w.appendChild(document.createTextNode(" " + waiting.file_count + " files, " + mb(waiting.total_bytes) + ", uploaded " +
+        new Date(waiting.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) + ". Not live yet."));
+      info.appendChild(w);
+    }
     row.appendChild(info);
+    if (waiting) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn small";
+      b.textContent = "Make live";
+      b.onclick = async () => {
+        if (!confirm("Make the test version of “" + c.title + "” live?\n\nEveryone who opens this course from now on gets the new version.")) return;
+        b.disabled = true;
+        const { error } = await db.from("learn_courses").update({ current_version: waiting.id }).eq("id", c.id);
+        if (error) { b.disabled = false; alert("That did not work: " + error.message); return; }
+        await loadCourses();
+      };
+      row.appendChild(b);
+    }
     if (cur) {
       const a = document.createElement("a");
       a.className = "btn ghost small";
@@ -728,13 +762,21 @@ $("u-go").addEventListener("click", async () => {
     const { error: rErr } = await db.from("learn_versions").update({ status: "ready", file_count: pack.length, total_bytes: bytes }).eq("id", ver.id);
     // not switched to a version still marked as uploading (step 4C, 30 Nov 2026)
     if (rErr) throw new Error("Files uploaded, but the version could not be marked ready (" + rErr.message + "). Try again; the course has not been switched.");
-    const { error: cErr } = await db.from("learn_courses").update({ current_version: ver.id }).eq("id", courseId);
-    if (cErr) throw new Error(cErr.message);
+    // Test version unless "make live" was ticked (18 Dec 2026): learners keep
+    // the current version until "Make live" is pressed on the course.
+    const goLive = $("u-live").checked;
+    if (goLive) {
+      const { error: cErr } = await db.from("learn_courses").update({ current_version: ver.id }).eq("id", courseId);
+      if (cErr) throw new Error(cErr.message);
+    }
 
     bar(1);
     stat("");
     msg.className = "msg ok";
-    msg.textContent = "Done — " + pack.length + " files, " + mb(bytes) + ". This version is now live. Use “Open course” above to try it.";
+    msg.textContent = "Done — " + pack.length + " files, " + mb(bytes) + ". " + (goLive
+      ? "This version is now live. Use “Open course” above to try it."
+      : "Uploaded as a test version: it is NOT live. Learners keep the current version until you press “Make live” on the course above.");
+    $("u-live").checked = false;
     $("u-zip").value = ""; $("u-dir").value = "";
     await loadCourses();
   } catch (e) {
