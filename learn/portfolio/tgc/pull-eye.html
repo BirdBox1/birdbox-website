@@ -268,7 +268,7 @@
 
       <div class="panel">
         <h2>2. Mark the links</h2>
-        <p class="sub">Film from the side, with the whole body and the bar in the frame and the camera still. Open the video, pause on the start position (hanging in hollow) and press <b>Use this frame as the start</b>. Click the points on the video, in order, from the toes up. As soon as the points are in, the tracker follows the athlete and plays the movement back with the points moving on the athlete (if the head is hidden, press <b>Head hidden? Skip it</b>). A strict pull-up is one rep: it finds the halfway point, the top and the end. A beat swing is tracked for up to 10 seconds: it finds the hollow at the front and the arch at the back. If a point drifts, pause and drag it.</p>
+        <p class="sub">Film from the side, with the whole body and the bar in the frame and the camera still. Open the video, pause on the start position (hanging in hollow) and press <b>Use this frame as the start</b>. Click the points on the video, in order, from the toes up. As soon as the points are in, the tracker follows the athlete and plays the movement back with the points moving on the athlete (if the head is hidden, press <b>Head hidden? Skip it</b>). A strict pull-up is one rep: it finds the halfway point, the top and the end. A beat swing is tracked for up to 10 seconds: it finds the hollow at the back of the swing and the arch at the front. If a point drifts, pause and drag it.</p>
         <div class="row noprint"><label class="btn ghost small" for="v-file" style="cursor:pointer">Open a video</label><input type="file" id="v-file" accept="video/*" class="hidden"></div>
         <div class="vwrap">
           <div class="vleft">
@@ -1428,7 +1428,7 @@ function moveBreaks() {
       if (i >= 0) { const w = worst((k) => (S[k].ear && !S[k].ear.front ? S[k].ear.pct : null), i, 1);
         add("pushaway", ["ear", "sh", "wr"], i, w, `The ear shows behind the line of the arm ${at(w)} (${S[w].ear.pct.toFixed(0)}% of the arm's length): pushing the bar away instead of starting from the midline. In a good swing the arm hides the ear.`, S[w].ear.pct < 12); } }
     const { fronts, backs, x, span } = swings();
-    // the hollow at the front of each swing, the arch at the back
+    // the hollow at the back of each swing (body behind the bar), the arch at the front
     const fr = fronts.filter((i) => S[i] && S[i].hip != null), bk = backs.filter((i) => S[i] && S[i].hip != null);
     // (Michi good: the hip at the front of each swing 132 to 139, a tight hollow; Michi bad: 104 to 111, a pike)
     const pike = fr.filter((i) => S[i].hip < 122), open = fr.filter((i) => S[i].hip > 185);
