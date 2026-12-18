@@ -190,6 +190,12 @@
   .rep{margin-top:12px;padding:12px 14px;border-left:3px solid var(--accent);background:var(--panel2)}
   .rep b{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
   .rep p{margin:4px 0;font-size:14px;line-height:1.5}
+  /* how to film: the set-up picture beside five short tips */
+  .filmhow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:center;margin:4px 0 16px}
+  .filmhow img{display:block;width:100%;height:auto;border:1px solid var(--line)}
+  .filmhow ol{margin:0;padding-left:20px;font-size:14.5px;line-height:1.5;color:var(--muted)}
+  .filmhow li{margin:0 0 6px} .filmhow b{color:var(--ink)}
+  @media(max-width:760px){.filmhow{grid-template-columns:1fr}}
 </style>
 <link rel="icon" href="/favicon-tgc.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tgc-32.png">
@@ -269,6 +275,16 @@
       <div class="panel">
         <h2>2. Mark the links</h2>
         <p class="sub">Film from the side at floor height, with the whole body in the frame and the camera still. Open the video, pause on the top of the push-up (elbows locked out, in the hollow) and press <b>Use this frame as the start</b>. Click the points on the video, in order, from the toes up: the toes, ankle, knee, hip, rib cage, thoracic spine, shoulder, head, elbow, and the hand on the floor (the wrist). As soon as the points are in, the tracker follows the athlete for up to 12 seconds and finds every rep. If a point drifts, pause and drag it.</p>
+        <div class="filmhow noprint">
+          <img src="img/film-setup-push.svg" alt="How to film a push-up: from the side, the phone on its side at floor height and kept still, 2 to 3 metres away, the whole body in the frame from the toes to the head, square on and not from the head or feet end or an angle">
+          <ol>
+            <li><b>Side on and square:</b> film straight at the athlete's side, not from the head or feet end, or an angle.</li>
+            <li><b>Phone on its side, at floor height,</b> about 2–3 m away, kept still (propped up on the floor).</li>
+            <li><b>The whole body in the frame,</b> from the toes to the head, with the hands and the floor in shot.</li>
+            <li><b>One athlete in the shot,</b> with nothing between the camera and the athlete.</li>
+            <li><b>Start filming at the top of the push-up before the first rep,</b> and stop after the last rep.</li>
+          </ol>
+        </div>
         <div class="row noprint"><label class="btn ghost small" for="v-file" style="cursor:pointer">Open a video</label><input type="file" id="v-file" accept="video/*" class="hidden"></div>
         <div class="vwrap">
           <div class="vleft">
@@ -561,7 +577,7 @@ async function list() {
   $("v-list").classList.remove("hidden"); $("v-edit").classList.add("hidden"); $("v-compare").classList.add("hidden"); cur = null;
   const box = $("obs-list"); box.innerHTML = "";
   const obs = [...doc.obs].sort((a, b) => (b.created || "").localeCompare(a.created || ""));
-  if (!obs.length) { box.innerHTML = '<p class="sub">No observations yet. Press <b>New observation</b>, open a video of an athlete on the bar, and mark the links.</p>'; return; }
+  if (!obs.length) { box.innerHTML = '<p class="sub">No observations yet. Press <b>New observation</b>, open a video of an athlete doing push-ups, and mark the links.</p>'; return; }
   const thumb = (o) => ((o.frames || []).find((f) => f && f.still) || {}).still;
   Object.assign(urls, await signed(obs.map(thumb).filter(Boolean)).catch(() => ({})));
   for (const o of obs) {
@@ -675,7 +691,7 @@ async function showFrame() {
   }
   $("sbox").classList.add("hidden"); $("mui").classList.add("hidden");
   const ph = phasesOf(cur);
-  $("f-empty").textContent = fi > 0 ? "Mark the start and track the movement: this position is found for you." : "Open the video, pause on the start position (hanging in hollow), and press Use this frame as the start.";
+  $("f-empty").textContent = fi > 0 ? "Mark the start and track the movement: this position is found for you." : "Open the video, pause on the top of the push-up (elbows locked out, in the hollow), and press Use this frame as the start.";
   $("f-empty").classList.remove("hidden"); measure();
 }
 
