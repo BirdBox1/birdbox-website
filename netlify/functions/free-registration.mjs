@@ -28,7 +28,7 @@ const supabase = createClient(
 );
 
 // Must match the wording at /agreements/.
-const WAIVER_VERSION = "2026-08-v1";
+const WAIVER_VERSION = "2026-12-v1";
 
 const OFFICE = "info@birdboxcoaching.com";
 const FROM = process.env.ALERT_FROM || OFFICE;

@@ -38,7 +38,7 @@ import { withLocalPrice } from "../lib/local-price.mjs";
 import { needsLevel1, readPrereqToken } from "../lib/prereq.mjs";
 
 // Bump this whenever the wording at /agreements/ changes.
-const WAIVER_VERSION = "2026-08-v1";
+const WAIVER_VERSION = "2026-12-v1";
 
 // Deposit is 25% unless the course carries its own deposit_cents.
 const DEPOSIT_RATE = 0.25;
