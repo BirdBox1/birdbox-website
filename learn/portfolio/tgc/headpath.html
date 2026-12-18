@@ -25,6 +25,10 @@
   .btn.ghost:hover{border-color:var(--ink)}
   .btn.small{font-size:11px;padding:7px 12px}
   .btn.on{background:var(--amber);border-color:var(--amber);color:#14100F}
+  /* rep markers: red while waiting for a tap, orange once done */
+  .btn.wait{background:var(--accent);border-color:var(--accent);color:#fff;animation:waitpulse 1.2s ease-in-out infinite}
+  .btn.done{background:var(--amber);border-color:var(--amber);color:#14100F}
+  @keyframes waitpulse{50%{box-shadow:0 0 0 4px rgba(224,85,90,.35)}}
   .btn[disabled]{opacity:.5;cursor:not-allowed}
   .wrap{max-width:1080px;margin:0 auto;padding:36px 20px 64px}
   .kicker{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
@@ -376,14 +380,33 @@ $("b-play").onclick = () => { if (vid.paused) { vid.play(); $("b-play").textCont
 vid.onpause = () => { $("b-play").textContent = "Play"; };
 $("b-start").onclick = () => { rep.start = vid.currentTime; heads.start = null; if (rep.end != null && rep.end <= rep.start) { rep.end = null; heads.end = null; } repNote(); draw(); };
 $("b-end").onclick = () => { rep.end = vid.currentTime; heads.end = null; if (rep.start != null && rep.start >= rep.end) { rep.start = null; heads.start = null; } repNote(); draw(); };
-function setMode(m) {
-  mode = mode === m ? null : m;
-  const labels = { bar: ["b-bar", "Tap the bar", "Now tap the bar on the video"], h1: ["b-h1", "Tap the ear at the start", "Now tap the athlete's ear"], h2: ["b-h2", "Tap the ear at the end", "Now tap the athlete's ear"] };
-  for (const [k, [id, off, on]] of Object.entries(labels)) { $(id).classList.toggle("on", mode === k); $(id).textContent = mode === k ? on : off; }
+// Each marker turns orange with a tick once it is set; the one waiting for a tap is red.
+function markerLabels() {
+  const labels = {
+    start: ["b-start", "Rep starts here", null, rep.start != null], end: ["b-end", "Rep ends here", null, rep.end != null],
+    bar: ["b-bar", "Tap the bar", "Now tap the bar on the video", !!bar],
+    h1: ["b-h1", "Tap the ear at the start", "Now tap the athlete's ear (start)", !!heads.start],
+    h2: ["b-h2", "Tap the ear at the end", "Now tap the athlete's ear (end)", !!heads.end],
+  };
+  for (const [k, [id, off, on, done]] of Object.entries(labels)) {
+    const waiting = mode === k, b = $(id);
+    b.classList.toggle("wait", waiting); b.classList.toggle("done", done && !waiting);
+    b.classList.toggle("ghost", !waiting && !done && k !== "start" && k !== "end");
+    b.textContent = waiting ? on : off + (done ? " ✓" : "");
+  }
 }
+function setMode(m) { mode = mode === m ? null : m; markerLabels(); }
 $("b-bar").onclick = () => setMode("bar");
 $("b-h1").onclick = async () => { vid.pause(); await seek(rep.start); setMode("h1"); };
 $("b-h2").onclick = async () => { vid.pause(); await seek(rep.end); setMode("h2"); };
+// After a tap, go straight on to the next marker still to do.
+async function nextMarker() {
+  mode = null;
+  if (!bar) mode = "bar";
+  else if (rep.start != null && !heads.start) { vid.pause(); await seek(rep.start); mode = "h1"; }
+  else if (rep.end != null && !heads.end) { vid.pause(); await seek(rep.end); mode = "h2"; }
+  markerLabels(); repNote(); draw();
+}
 
 function repNote() {
   const s = rep.start != null ? rep.start.toFixed(2) + "s" : "not set", e = rep.end != null ? rep.end.toFixed(2) + "s" : "not set";
@@ -392,7 +415,8 @@ function repNote() {
   $("b-h1").disabled = rep.start == null; $("b-h2").disabled = rep.end == null;
   const ready = rep.start != null && rep.end != null && bar && heads.start && heads.end;
   $("b-trace").disabled = !ready;
-  $("trace-note").textContent = ready ? "Ready — this takes a few seconds." : "Mark the rep, tap the bar, and tap the ear at the start and the end first.";
+  $("trace-note").textContent = ready ? "All markers set ✓ Ready — this takes a few seconds." : "Mark the rep, tap the bar, and tap the ear at the start and the end first.";
+  markerLabels();
 }
 
 // ---------- camera movement ----------
@@ -446,7 +470,7 @@ cv.onclick = (ev) => {
   const p = canvasPoint(ev);
   if (mode === "bar" || mode === "h1" || mode === "h2") {
     if (mode === "bar") bar = { ...p, t: vid.currentTime }; else if (mode === "h1") heads.start = p; else heads.end = p;
-    setMode(mode); repNote(); draw(); return;
+    nextMarker(); return;
   }
 };
 
