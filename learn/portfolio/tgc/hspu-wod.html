@@ -114,7 +114,7 @@
   <section id="login" class="hidden">
     <p class="kicker">BirdBox Learn</p>
     <h1>My TGC portfolio</h1>
-    <p class="lede">Log in with the email address you bought your course with, and your handstand push-up workout planner opens here.</p>
+    <p class="lede">Log in with the email address you bought your course with, and your workout of the day scale opens here.</p>
     <form class="card" id="login-form">
       <label for="l-email">Email</label>
       <input id="l-email" type="email" autocomplete="email" required>
@@ -161,7 +161,7 @@
     <div class="panel">
       <h2>1. My workout</h2>
       <p class="sub">Write the workout as you would put it on the board.</p>
-      <textarea id="p-workout" style="min-height:80px" placeholder="e.g. Diane: 21-15-9 deadlifts and handstand push-ups"></textarea>
+      <textarea id="p-workout" style="min-height:80px" placeholder="e.g. Fran: 21-15-9 thrusters and pull-ups"></textarea>
       <div class="mvrow mvh"><span>Movement you are scaling</span><span>Type</span><span>Reps per round, as written</span><span></span></div>
       <div id="moves"></div>
       <button class="btn ghost small noprint" id="b-move" type="button" style="margin-top:4px">+ Add a movement</button>
@@ -175,9 +175,9 @@
       <label class="f" for="p-who">Athlete or group</label>
       <input type="text" id="p-who" placeholder="e.g. Jeremy">
       <label class="f" for="p-now">Where they are now</label>
-      <textarea id="p-now" placeholder="e.g. Holds a handstand against the wall for 20 seconds and lowers to a headstand with control. Cannot press a strict handstand push-up yet."></textarea>
+      <textarea id="p-now" placeholder="e.g. Hangs in hollow for 20 seconds and holds the chin over the bar with control. Cannot do a strict pull-up yet."></textarea>
       <label class="f" for="p-towards">What they are developing towards</label>
-      <textarea id="p-towards" placeholder="e.g. A strict handstand push-up, then kipping handstand push-ups in a workout."></textarea>
+      <textarea id="p-towards" placeholder="e.g. A strict pull-up, then kipping pull-ups in a workout."></textarea>
     </div>
 
     <div class="panel">
@@ -185,7 +185,7 @@
       <p class="sub">What is this workout for, and what should it feel like?</p>
       <div class="chips" id="stim"></div>
       <label class="f" for="p-stim">Explain the stimulus as you would to the class</label>
-      <textarea id="p-stim" placeholder="e.g. Fast and heavy breathing. Diane is a sprint: if you are going over 5 minutes, the scale is wrong for today."></textarea>
+      <textarea id="p-stim" placeholder="e.g. Fast and heavy breathing. Fran is a sprint: if you are going over 5 minutes, the scale is wrong for today."></textarea>
     </div>
 
     <div class="panel">
@@ -197,11 +197,11 @@
     <div class="panel">
       <h2>5. Why this scale</h2>
       <label class="f" for="w-level" style="margin-top:0">How it fits the athlete's level, and what it develops</label>
-      <textarea id="w-level" placeholder="e.g. The holds and the eccentric build the strength and the position upside down that the press needs."></textarea>
+      <textarea id="w-level" placeholder="e.g. The holds and the eccentric build the strength and the shape at the top of the pull-up, and the beat swings build the skill for kipping."></textarea>
       <label class="f" for="w-stim">How it keeps the intended stimulus</label>
       <textarea id="w-stim" placeholder="e.g. They finish in the same time as the athletes doing it as written, so the intensity is the same."></textarea>
       <label class="f" for="w-vol">The total volume and intensity across the workout</label>
-      <textarea id="w-vol" placeholder="e.g. 24 seconds upside down and 30 push-ups in total. The seconds come down each round as fatigue builds, so the shape holds."></textarea>
+      <textarea id="w-vol" placeholder="e.g. 24 seconds on the bar, 30 ring rows and 45 beat swings in total. The seconds come down each round as fatigue builds, so the shape holds."></textarea>
     </div>
 
     <div class="panel">
@@ -323,7 +323,7 @@ function seg(id, list, o, key, after) {
 const reps = (m) => (String(m.reps || "").match(/\d+/g) || []).slice(0, 10).map(Number);
 const fmt = (n, u) => (u === "kg" ? "" : u === "s" ? n + "s" : n + (n === 1 ? " rep" : " reps")); // a load per round does not add up
 const mname = (m, i) => (m.name || "").trim() || "Movement " + (i + 1);
-const PH = { iso: "e.g. Handstand hold against the wall", ecc: "e.g. Lower from handstand to headstand", con: "e.g. Push-ups", skill: "e.g. Kick-up to handstand",
+const PH = { iso: "e.g. Chin over the bar hold", ecc: "e.g. Lower from the bar", con: "e.g. Ring rows", skill: "e.g. Beat swings",
   load: "e.g. 30 kg instead of 43 kg", replace: "e.g. Dumbbell thrusters", segment: "e.g. Sets of 7 with a short rest" };
 
 // step 1: one row per movement being scaled
@@ -331,7 +331,7 @@ function renderMoves() {
   const box = $("moves"); box.innerHTML = "";
   doc.moves.forEach((m, i) => {
     const row = document.createElement("div"); row.className = "mvrow";
-    const nm = document.createElement("input"); nm.type = "text"; nm.value = m.name || ""; nm.placeholder = i ? "e.g. Toes to bar" : "e.g. Handstand push-ups";
+    const nm = document.createElement("input"); nm.type = "text"; nm.value = m.name || ""; nm.placeholder = i ? "e.g. Thrusters" : "e.g. Pull-ups";
     nm.setAttribute("aria-label", "Movement " + (i + 1));
     nm.oninput = () => { m.name = nm.value; renderScales(); changed(); };
     const rp = document.createElement("input"); rp.type = "text"; rp.value = m.reps || ""; rp.placeholder = "e.g. 21-15-9";
