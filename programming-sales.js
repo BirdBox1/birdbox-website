@@ -146,8 +146,8 @@ function tierCard(t, { pop, note, apply }) {
 // one blog plan (Nathan, 13 Dec 2026): Tier 1 is Gymnastics + Community
 const NAMES = { 1: "Gymnastics + Community", 2: "Gymnastics + Community", 3: "Gymnastics + 1:1 Feedback" };
 const NOTES = {
-  1: "Post your videos in the premium community and join the weekly group call.",
-  2: "Post your videos in the premium community and join the weekly group call.",
+  1: "Post your videos in the Premium community and join the weekly group call.",
+  2: "Post your videos in the Premium community and join the weekly group call.",
   3: "Your coach is confirmed within 24 hours of joining.",
 };
 // Tier 3 links down to what feedback looks like

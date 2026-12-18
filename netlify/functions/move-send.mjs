@@ -268,7 +268,7 @@ function write(o) {
   // what they get, and what it normally costs
   const plan = {
     t2_offer: { title: "Gymnastics + Community", line: `Normally ${euro(NORMAL[2])} a month. Yours for <b>${price} a month</b>, VAT included, for as long as you keep your plan.`,
-      what: "The improved TGC programming plus the premium community: coaching questions answered, a place to share your training videos, and feedback from Barney in the group." },
+      what: "The improved TGC programming plus the Premium community: coaching questions answered, a place to share your training videos, and feedback from Barney in the group." },
     t1_promised: { title: "Gymnastics", line: `Normally ${euro(NORMAL[1])} a month. You keep <b>${price} a month</b>, VAT included, for as long as you keep your plan.`,
       what: "The improved TGC programming, with every session, demonstration video and your results in the app." },
     t1_only: { title: "Gymnastics", line: `<b>${price} a month</b>, VAT included, for as long as you keep your plan.`,
