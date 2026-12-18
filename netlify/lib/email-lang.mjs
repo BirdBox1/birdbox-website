@@ -63,7 +63,7 @@ function upper(dict) {
 }
 
 // "it" -> "Italian", for office alerts about an email that fell back to English
-const LANG_NAMES = { es: "Spanish", fr: "French", it: "Italian", de: "German", pt: "Portuguese", pl: "Polish", ja: "Japanese", ko: "Korean", "zh-tw": "Chinese (Taiwan)", "zh-cn": "Chinese (China)" };
+const LANG_NAMES = { es: "Spanish", fr: "French", it: "Italian", de: "German", pt: "Portuguese", pl: "Polish", ja: "Japanese", ko: "Korean", "zh-tw": "Chinese (Taiwan)", "zh-cn": "Chinese (China)", nl: "Dutch" };
 export function langName(code) { return LANG_NAMES[code] || String(code || ""); }
 
 // The language to write to someone in: one the site speaks, else English.
@@ -91,8 +91,9 @@ const IT_WORDS = new Set("il lo la gli le di del della dei delle degli e per con
 const DE_WORDS = new Set("der die das und ist nicht ein eine einen einem dem den des mit für auf du dein deine deinen dir dich wir uns unser unsere zu zum zur von im bei sind wird werden auch noch schon hier danke hallo kannst hast bist wenn oder aber nach vor über".split(" "));
 const PT_WORDS = new Set("o os as um uma uns umas do da dos das no na nos nas ao aos pelo pela é são não com para por que tu te teu tua teus tuas ti nós nosso nossa estás tens podes vais foi ser estar também já aqui obrigado olá se ou mas depois antes sobre mais muito".split(" "));
 const PL_WORDS = new Set("i w z na do że się nie jest to dla od po przez twój twoja twoje twojego ci cię ty my nas nasz nasza jak już jeszcze tutaj dziękujemy cześć możesz masz jesteś lub ale przed po o kurs kursu".split(" "));
+const NL_WORDS = new Set("de het een en niet je jij jouw jullie wij ons onze voor met op van te bij zijn wordt worden ook nog hier bedankt hoi kun kunt heb hebt bent als maar na naar dat deze dit er wat hoe waar cursus".split(" "));
 // Japanese has no words in Latin letters, so any English left counts as English
-const LOCAL = { es: ES_WORDS, fr: FR_WORDS, it: IT_WORDS, de: DE_WORDS, pt: PT_WORDS, pl: PL_WORDS, ja: new Set(), ko: new Set(), "zh-tw": new Set(), "zh-cn": new Set() };
+const LOCAL = { es: ES_WORDS, fr: FR_WORDS, it: IT_WORDS, de: DE_WORDS, pt: PT_WORDS, pl: PL_WORDS, ja: new Set(), ko: new Set(), "zh-tw": new Set(), "zh-cn": new Set(), nl: NL_WORDS };
 // words spelt the same in English and that language: they count for neither
 const BOTH = {
   es: new Set(["a", "no", "me", "e", "o", "mi", "has", "ha"]),
@@ -105,6 +106,7 @@ const BOTH = {
   ko: new Set(),
   "zh-tw": new Set(),
   "zh-cn": new Set(),
+  nl: new Set(["in", "is", "we", "of", "over", "door", "al", "die", "me"]),
 };
 function looksEnglish(text, lang = "es") {
   text = String(text).replace(/https?:\/\/\S+/g, " ").replace(/\S+@\S+\.\S+/g, " ")

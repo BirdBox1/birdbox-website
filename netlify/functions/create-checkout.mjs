@@ -63,7 +63,7 @@ function nice(isoDate, lang) {
 // A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
 // checkout wording in Spanish, and back to the Spanish pages afterwards.
 // Anything else is English, exactly as before.
-const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko", "zh-tw", "zh-cn"];
+const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko", "zh-tw", "zh-cn", "nl"];
 // Stripe's own names for the Chinese checkout pages
 const STRIPE_LOCALE = { "zh-tw": "zh-TW", "zh-cn": "zh" };
 const ES = {
@@ -163,6 +163,30 @@ const KO = {
 };
 
 // Chinese, Taiwan (Traditional) and China (Simplified), 18 Dec 2026
+const NL = {
+  first: "Voornaam deelnemer",
+  last: "Achternaam deelnemer",
+  onlineLang: "Taal van je bijbehorende online cursus",
+  prereq: (p) => `Heb je ${p} in de afgelopen 5 jaar afgerond?`,
+  yes: "Ja",
+  notYet: "Nog niet, neem contact met me op",
+  terms: "Ik heb de verkoopvoorwaarden van BirdBox Coaching en de risicoaanvaarding en afstandsverklaring gelezen en ga ermee akkoord.",
+  depositName: (t) => `${t} – aanbetaling`,
+  planName: (t) => `${t} – eerste termijn`,
+  depositNote: (bal, days) => `Aanbetaling. Het restbedrag van ${bal} wordt ${days} dagen voor de cursus automatisch afgeschreven.`,
+  planNote: (m, each, start) => `Eerste termijn. Daarna ${m} maandelijkse termijnen van ongeveer ${each}, die vanaf ${start} automatisch van deze kaart worden afgeschreven. 0% rente: hetzelfde totaal als in één keer betalen.`,
+  localNote: (pct, list) => `${pct}% lager dan ${list} om de wisselkoers te compenseren.`,
+  codeGift: (code, off, gift, pays) => `Code ${code} toegepast: ${off} korting. De cadeaukaart ${gift} betaalt ${pays} incl. btw; de rest betaal je hier.`,
+  gift: (gift, pays) => `De cadeaukaart ${gift} betaalt ${pays} incl. btw; de rest betaal je hier.`,
+  pass: (off, first, last) => `Level 1 Online-deelnemer: ${off} korting. Gereserveerd voor ${first} ${last}.`,
+  code: (code, off) => `Code ${code} toegepast: ${off} korting.`,
+  vat: (pct) => `De btw (${pct}) wordt bij het afrekenen toegevoegd.`,
+  plusVat: " excl. btw",
+  planSubmit: (first, plus, bal, m, parts) => `Vandaag betaal je ${first}${plus}. De rest, ${bal}${plus}, wordt in ${m} maandelijkse termijnen (${parts}) van deze kaart afgeschreven. 0% rente: je betaalt precies hetzelfde totaal als in één keer betalen. Hiermee verplicht je je om de volledige cursusprijs te betalen.`,
+  depositSubmit: (dep, plus, bal, days) => `Je betaalt een aanbetaling van ${dep}${plus}. De rest, ${bal}${plus}, wordt ${days} dagen voor de start van de cursus van deze kaart afgeschreven.`,
+  on: "op",
+};
+
 const ZH_TW = {
   first: "參加者名字",
   last: "參加者姓氏",
@@ -338,7 +362,7 @@ const __watched = async (req) => {
   try {
     const body = await req.json();
     const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
-    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL, ja: JA, ko: KO, "zh-tw": ZH_TW, "zh-cn": ZH_CN }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
+    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL, ja: JA, ko: KO, "zh-tw": ZH_TW, "zh-cn": ZH_CN, nl: NL }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
     const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";
