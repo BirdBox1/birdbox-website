@@ -1050,7 +1050,13 @@ function collect() {
   // edits it, and stops moving once the post is live — changing it
   // then would break any link already shared.
   let slug;
-  if (isAdmin()) slug = $("p-slug").value.trim() || slugify(title);
+  // A new post starts as draft-<time>; an admin who never typed a link of
+  // their own gets one from the title on publishing, not /blog/draft-…
+  // (Sarah, 18 Dec 2026).
+  if (isAdmin()) {
+    const typed = $("p-slug").value.trim();
+    slug = typed && !(/^draft-\d+$/.test(typed) && post.status !== "published") ? typed : slugify(title);
+  }
   else if (post.status === "published") slug = post.slug;
   else slug = slugify(title) || post.slug;
 
@@ -1156,7 +1162,9 @@ $("mydelete").addEventListener("click", async () => {
 /* ---------------- admin ---------------- */
 
 $("publish").addEventListener("click", async () => {
-  const slug = $("p-slug").value.trim();
+  const typed = $("p-slug").value.trim();
+  // the link it will really get (see collect): a draft-… link becomes the title's
+  const slug = /^draft-\d+$/.test(typed) && post.status !== "published" ? slugify($("p-title").value.trim()) : typed;
   if (!slug) {
     $("p-msg").className = "msg err";
     $("p-msg").textContent = "It needs a link before it can go live.";
