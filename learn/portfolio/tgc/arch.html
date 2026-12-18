@@ -166,6 +166,7 @@
         <div class="board"><span class="cap">On the floor · arch hold</span><svg id="sv-floor" viewBox="0 0 400 300" role="img" aria-label="Skeleton lying face down in the arch hold"></svg></div>
       </div>
       <label class="f">Length and tension</label>
+      <p class="sub" style="margin:0 0 8px">Everything starts switched on. Tap any of them to switch it off and on again, and watch what happens to the shape.</p>
       <div class="tg" id="tg"></div>
       <div class="ctl four">
         <div><label class="f" for="r-arch">Arch</label><input type="range" id="r-arch" min="0" max="100" value="0"><div class="ends2"><span>Flat</span><span>Rise</span></div></div>
@@ -226,7 +227,7 @@ let session = null, doc = null, timer = null;
 // ---------- the skeleton (the same rig as the pelvis and rib cage tool) ----------
 // Body coordinates: hip joint at the origin, y up, facing +x; 1 unit ≈ 0.44 cm (about 1.75 m tall).
 // E: arch, 0 flat … 1 full rise. sh: shoulder flexion range in degrees. sp: spine, 0 close-set … 1 wide-set.
-const st = { E: 0, P: -1, sh: 180, sp: 0.5, toes: true, knees: true, glutes: true, together: true, abs: true, headN: true, reach: false };
+const st = { E: 0, P: -1, sh: 180, sp: 0.5, toes: true, knees: true, glutes: true, together: true, abs: true, headN: true, reach: true };
 const TENSION = [["toes", "Toes pointed"], ["knees", "Knees locked out"], ["glutes", "Glutes squeezed"], ["together", "Legs together"], ["abs", "Abs tight"], ["headN", "Head neutral"], ["reach", "Reach long"]];
 const rot = ([x, y], d) => { const a = d * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; };
 const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
