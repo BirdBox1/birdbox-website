@@ -741,7 +741,10 @@ function markState() {
   $("m-how").innerHTML = fi > 0 && cur.track ? "<b>Found by the tracker.</b> Check each point sits on its link. Drag any point that is off; the tracking around this moment moves with it."
     : cur.track ? "<b>The start.</b> Drag any point to move it; the tracking around the start moves with it. To mark the start again, press Mark the links again."
     : (isHead(cur.move) ? "<b>Click on the picture to add the points in order, from the contact up, starting with the wrist</b>: the elbow, the shoulder, the head on the floor, the middle of the torso (at the height of the bottom of the sternum), then the hips, knee, ankle and toes. Made a mistake? Drag a point to move it, or press Undo." : "<b>Click on the picture to add the points in order, from the contact up, starting with the wrist</b>: the elbow, the shoulder, the head (on the ear), the middle of the torso (at the height of the bottom of the sternum), then the hips, knee, ankle and toes. Made a mistake? Drag a point to move it, or press Undo.");
-  $("m-order").classList.toggle("hidden", !!cur.track);
+  // once every point is in, the long how-to and the list fold away so the tracking buttons sit beside the video
+  const allIn = markIdx >= LINKS.length;
+  $("m-order").classList.toggle("hidden", !!cur.track || allIn);
+  $("m-how").parentElement.classList.toggle("hidden", allIn && !cur.track);
   $("m-order").innerHTML = LINKS.map(([k, name], i) => `<li class="${P[k] || (k === "ear" && F().noHead) ? "done" : i === markIdx ? "now" : ""}">${name}${k === "ear" && F().noHead ? " (skipped)" : ""}</li>`).join("");
   $("m-undo").disabled = !Object.keys(P).length || !!cur.track;
   $("m-redo").classList.toggle("hidden", fi > 0);
@@ -840,10 +843,11 @@ function tState() {
   $("t-state").textContent = !has ? "Open the video again to track the movement." : cur.track && cur.single ? "Read from one frame." : cur.track ? `Tracked ${((cur.track.pts.length - 1) / cur.track.fps).toFixed(1)} s${cur.track.edited ? ", " + cur.track.edited + " points corrected by you" : ""}.` : tEnd != null ? `Ready to track from ${startT().toFixed(1)} s to ${end.toFixed(1)} s.` : "Read just this frame, or track the hold. If the athlete comes down before the end of the video, play to the end of the hold and press Set the end here first.";
   $("t-go").textContent = pickEnd ? "No end: track to the end of the video" : cur.track || tEnd != null ? "Track again" : "Track the hold";
   $("t-go").classList.toggle("ghost", pickEnd); $("t-end").classList.toggle("wait", pickEnd); $("t-end").classList.toggle("ghost", !pickEnd);
+  $("tbox").querySelector(".howto").classList.toggle("hidden", pickEnd);
   if (pickEnd) $("t-state").textContent = "Choose the end: play or step on to the last frame of the hold, then press Set the end here.";
 }
 // Track the hold first asks for the end of the hold: play or step to it and press Set the end here, and tracking starts.
-function unpick() { pickEnd = false; $("t-end").classList.remove("wait"); $("t-end").classList.add("ghost"); $("t-go").classList.remove("ghost"); $("t-go").textContent = "Track again"; }
+function unpick() { pickEnd = false; $("tbox").querySelector(".howto").classList.remove("hidden"); $("t-end").classList.remove("wait"); $("t-end").classList.add("ghost"); $("t-go").classList.remove("ghost"); $("t-go").textContent = "Track again"; }
 function askEnd() { pickEnd = true; vid.pause(); $("tbox").classList.remove("hidden"); tState(); $("t-end").scrollIntoView({ block: "center", behavior: "smooth" }); }
 $("t-end").onclick = () => { vid.pause(); if (vid.currentTime <= startT() + 0.3) { say("The end must be after the start. Play on to the end of the hold first.", { err: true }); return; } tEnd = Math.min(vid.currentTime, startT() + MAXS); if (pickEnd) { unpick(); say(""); track(); return; } tState(); };
 // the body parts the tracker found, as points in the picture (both sides averaged: side on, the legs and arms sit together)
