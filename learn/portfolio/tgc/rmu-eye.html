@@ -401,8 +401,8 @@ const FAULTS = [
     "Strength has not been built through the transition, the space between the pull and the dip.",
     "Transitions from the bottom of the dip to the T-Rex on a straight line, with a toe spot; eccentrics with pauses at positions #3, #4 and #5."],
   ["hips", "Hips", "Flexing (piking) at the hips", "The hips bend and the hollow is lost: the knees, hips and shoulders are no longer in one straight line.",
-    "The hollow is not held: the rib cage is not tucked down and the glutes are not squeezed into a posterior pelvic tilt. With a pike at the hips the tension is lost, and so is the balance through the movement.",
-    "Hollow holds; T-Rex holds with the rib cage tucked down and the glutes squeezed; ring support holds as one dead straight line."],
+    "The hollow is not held: the rib cage is not tucked down and the glutes are not squeezed into a posterior pelvic tilt. Tight hip flexors or weak glutes make that shape hard to hold. With a pike at the hips the tension is lost, and so is the balance through the movement.",
+    "For tight hip flexors, eccentric plate split squats to lengthen and strengthen through the hip flexor; for weak glutes, glute bridges for posterior engagement. Alongside them, hollow development and hollow holds, then the ring positions: T-Rex holds with the rib cage tucked down and the glutes squeezed, and ring support holds as one dead straight line."],
   ["kip", "The whole rep", "An aggressive change of direction at speed", "The rep is fast, with a quick change from the pull to the catch in the dip: a kip, not a strict ring muscle-up.",
     "Pull, transition, dip: strength has not been built in the space between the pull and the dip, so the athlete uses speed to get through it.",
     "Build strength through the whole range: eccentrics with the five pause positions, then a toe-spotted concentric. Spotting is the best form of scaling. Hold the standard to one strict ring muscle-up with mastery before kipping."],
@@ -589,7 +589,8 @@ async function showFrame() {
   if (f && f.t != null && live()) {
     // the points go on the video itself, paused on this frame
     $("sbox").classList.add("hidden"); $("mui").classList.remove("hidden"); $("f-empty").classList.add("hidden");
-    vid.pause(); if (Math.abs(vid.currentTime - f.t) > 0.02) await seekTo(f.t);
+    const ft = cur.track && f.ti != null ? vT(cur.track, f.ti) : f.t;
+    vid.pause(); if (Math.abs(vid.currentTime - ft) > 0.02) await seekTo(ft);
     ovDraw(); markState(); measure(); return;
   }
   if (f && (f.local || f.still)) {
@@ -613,13 +614,13 @@ vid.addEventListener("loadedmetadata", async () => { $("vbox").classList.remove(
   if (cur && cur.move === MOVES[0] && cur.track && !cur.clip && !vidIsClip && !tracking) {
     say("Keeping this rep: it plays through once while it saves…"); playAfterLoad = true; await keepRep(); if (!cur.clip) playAfterLoad = false; else say("Kept. Play the rep loops the one rep with the points on it.");
     if (cur.clip) return; }
-  if (playAfterLoad && cur && cur.track) { playAfterLoad = false; vid.currentTime = cur.track.t0; vid.play().catch(() => {}); } });
+  if (playAfterLoad && cur && cur.track) { playAfterLoad = false; vid.currentTime = vT(cur.track, 0); vid.play().catch(() => {}); } });
 let playAfterLoad = false;   // after keeping the rep, play it from the kept clip
 $("v-back").onclick = () => { vid.pause(); vid.currentTime = Math.max(0, vid.currentTime - 1 / 30); };
 $("v-fwd").onclick = () => { vid.pause(); vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 1 / 30); };
 $("v-play").onclick = () => {
   if (!vid.paused) { vid.pause(); return; }
-  if (cur && cur.track && (vid.currentTime >= repEnd() - 0.05 || vid.currentTime < cur.track.t0)) vid.currentTime = cur.track.t0;
+  if (cur && cur.track && (vid.currentTime >= repEnd() - 0.05 || vid.currentTime < vT(cur.track, 0))) vid.currentTime = vT(cur.track, 0);
   vid.play();
 };
 const playLabel = () => ($("v-play").textContent = !vid.paused ? "Pause" : cur && cur.track ? "Play the rep" : "Play");
@@ -786,7 +787,7 @@ async function track() {
   if (tracking || !cur) return;
   if (nextIdx(cur.frames && cur.frames[0]) < LINKS.length) { say("Add all " + LINKS.length + " points on the start first.", { err: true }); return; }
   if (!vid.currentSrc || !vid.readyState) { say("Open the video again to track the movement.", { err: true }); return; }
-  tracking = true; $("tbox").classList.remove("hidden");
+  tracking = true; trackThumbs = []; $("tbox").classList.remove("hidden");
   toStage();
   const btn = $("t-go"); btn.disabled = true; vid.pause();
   try {
@@ -801,6 +802,7 @@ async function track() {
       await seekTo(Math.min(t0 + i / FPS, vid.duration - 0.001)); octx.drawImage(vid, 0, 0, W, H);
       // each frame is read on its own (following from frame to frame made the tracker hold on to a misread);
       // on the rings, the shoulders are always above the hips, so any body that is not is a misread
+      trackThumbs[i] = thumbOf(off);
       const res = lm.detect(off), cands = (res.landmarks || []).map(body).filter((c) => c.sh[1] < c.hip[1] - 0.04);
       // the athlete: until found, the body nearest the coach's points; after that, the body nearest the last one found.
       // A body that jumps further than 7% of the picture in a fifteenth of a second is a misread; after a miss the
@@ -841,21 +843,32 @@ async function track() {
       for (const k of ["rib", "tsp"]) { const [u, v] = tie[k]; o[k] = np([Hh[0] + u * d[0] + v * d[1], Hh[1] + u * d[1] - v * d[0]]); }
       return LINKS.map(([k]) => o[k]); });
     cur.track = { t0: +t0.toFixed(3), fps: FPS, w: W, h: H, edited: 0, pts: pts.map((fr) => fr.map((p) => (p ? [+p[0].toFixed(4), +p[1].toFixed(4)] : null))) };
+    thumbsFor = cur.track;
     if (cur.move === MOVES[0] && tEnd == null) trimRep();
     await findPhases();
     // play the rep back with the points on it
     await seekTo(t0); ovDraw(); measure(); renderPhases(); markState(); draw(); changed(); tState();
     toStage();
     let kept = false;
-    if (!cur.clip) { say("Tracked. Keeping the rep: it plays through once while it saves…"); playAfterLoad = true; await keepRep(); if (cur !== me) return; kept = !!cur.clip; if (!kept) playAfterLoad = false; }
-    if (!kept) vid.play().catch(() => {}); playLabel();
+    if (!cur.clip) { say("Tracked. Keeping the rep: it plays through once while it saves…"); playAfterLoad = true; await keepRep(); if (cur !== me) return; kept = !!cur.clip && !cur.track.ct; if (!kept) playAfterLoad = false; }
+    if (!kept) { vid.currentTime = vT(cur.track, 0); vid.play().catch(() => {}); } playLabel();
     say(cur.clip ? "Tracked and kept. Play the rep loops the one rep with the points on it. Pause and drag any point that drifts." : "Tracked. Play the rep loops the one rep with the points on it. Pause and drag any point that drifts.");
   } catch (e) { say("The tracking did not work: " + (e.message || String(e)) + " Press Track again to try again.", { err: true }); console.error(e); }
   finally { btn.disabled = false; $("t-prog").classList.add("hidden"); tracking = false; }
 }
 function clearTrack() { if (!cur) return; delete cur.track; if (cur.frames) cur.frames.length = Math.min(cur.frames.length, 1); for (const i of Object.keys(blobs)) if (+i > 0) delete blobs[i]; ovDraw(); }
 const ptsAt = (i) => { const fr = cur.track.pts[Math.max(0, Math.min(cur.track.pts.length - 1, i))]; const o = {}; LINKS.forEach(([k], j) => { if (fr[j]) o[k] = [...fr[j]]; }); return o; };
-const ptsGlide = (t) => { const x = (t - cur.track.t0) * cur.track.fps, i = Math.floor(x), f = x - i, A = ptsAt(i), B = ptsAt(i + 1), o = {};
+// Track frame i and the time in the video. On the original video the frames are evenly spaced (fps). A kept clip is
+// recorded as the video plays, and on a long ring muscle-up the playback runs unevenly while it records, so the clip drifts
+// out of step with the points (Nathan, 18 Dec: Show me landed on the start of the pull, the points on the transition).
+// So the clip keeps its own time for every tracked frame (tr.ct), found by matching its pictures to the original's.
+// The track's own times (t0, fps) are the original video's; ct is used when the kept clip is the video.
+const vT = (tr, i, clip = vidIsClip) => { const c = clip ? tr.ct : null; if (!c) return tr.t0 + i / tr.fps; const n = c.length - 1;
+  if (i <= 0) return c[0] + i / tr.fps; if (i >= n) return c[n] + (i - n) / tr.fps; const a = Math.floor(i); return c[a] + (i - a) * (c[a + 1] - c[a]); };
+const tI = (tr, t, clip = vidIsClip) => { const c = clip ? tr.ct : null; if (!c) return (t - tr.t0) * tr.fps; const n = c.length - 1;
+  if (t <= c[0]) return (t - c[0]) * tr.fps; if (t >= c[n]) return n + (t - c[n]) * tr.fps;
+  let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= t) lo = m; else hi = m; } return lo + (t - c[lo]) / ((c[hi] - c[lo]) || 1e-6); };
+const ptsGlide = (t) => { const x = tI(cur.track, t), i = Math.floor(x), f = x - i, A = ptsAt(i), B = ptsAt(i + 1), o = {};
   for (const k of Object.keys(A)) o[k] = B[k] ? [A[k][0] + f * (B[k][0] - A[k][0]), A[k][1] + f * (B[k][1] - A[k][1])] : A[k]; return o; };
 const tframe = (i) => ({ pts: ptsAt(i), w: cur.track.w, h: cur.track.h });
 // the angles through the movement, smoothed over about half a second (seven frames): the tracker wobbles a few degrees from
@@ -873,7 +886,7 @@ function headMove(S) {
   const arm = Math.hypot((P0.sh[0] - P0.wr[0]) * tr.w, (P0.sh[1] - P0.wr[1]) * tr.h) || 1;
   S.forEach((g, i) => { const p = ptsAt(i); g.hmv = p.ear ? Math.hypot((p.ear[0] - P0.ear[0]) * tr.w, (p.ear[1] - P0.ear[1]) * tr.h) / arm * 100 : null; });
 }
-const nearT = (t) => Math.max(0, Math.min(cur.track.pts.length - 1, Math.round((t - cur.track.t0) * cur.track.fps)));
+const nearT = (t) => Math.max(0, Math.min(cur.track.pts.length - 1, Math.round(tI(cur.track, t))));
 // The hands against the shoulders through the rep, in arm lengths (shoulder to elbow to knuckles, as marked at the start):
 // about -1 in the hang (hands above the head), 0 with the hands level with the shoulders, and up to about +1 in the ring support.
 // Smoothed over about half a second.
@@ -892,7 +905,7 @@ async function findPhases() {
   if (dip <= trex) dip = Math.round((trex + top) / 2);
   trex = Math.max(1, trex); dip = Math.max(trex + 1, dip); top = Math.min(last, Math.max(dip + 1, top));
   tr.ph = [0, trex, dip, top];
-  for (let i = 1; i < tr.ph.length; i++) { await seekTo(tr.t0 + tr.ph[i] / tr.fps); await setFrame(i, tr.ph[i]); }
+  for (let i = 1; i < tr.ph.length; i++) { await seekTo(vT(tr, tr.ph[i])); await setFrame(i, tr.ph[i]); }
   cur.frames[0].ti = 0;
 }
 // a dragged point corrects the tracking around that moment: fully at the frame, fading out over half a second
@@ -912,20 +925,20 @@ function ovDraw() {
   vcv.classList.toggle("edit", !!((on || marking) && vid.paused));
   if (marking) { const here = Math.abs(vid.currentTime - f0.t) < 0.05; if (here) paint(vcv, f0.pts, markIdx < LINKS.length && vid.paused); else vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height); chartDraw(); return; }
   if (!on) { vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height); chartDraw(); return; }
-  const t = shownT(), tr = cur.track, i = nearT(t), inside = t >= tr.t0 - 0.05 && t <= tr.t0 + (tr.pts.length - 1) / tr.fps + 0.05;
+  const t = shownT(), tr = cur.track, i = nearT(t), inside = t >= vT(tr, 0) - 0.05 && t <= vT(tr, tr.pts.length - 1) + 0.05;
   // while it plays, the points glide between the tracked frames (15 a second) so they keep up with fast legs
   if (inside) paint(vcv, vid.paused ? ptsAt(i) : ptsGlide(t), false); else vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height);
   chartDraw();
 }
 // once tracked, Play loops the one rep with the points on it (Nathan: the points went when the video ran on into the next rep)
 let playEnd = null;
-const repEnd = () => cur.track.t0 + (cur.track.pts.length - 1) / cur.track.fps;
+const repEnd = () => vT(cur.track, cur.track.pts.length - 1);
 // While the video plays, Safari's clock runs ahead of the picture on screen, so the points drew where the athlete was
 // about to be (Nathan, 18 Dec). Where the browser reports the time of the frame actually shown, draw for that frame.
 let frameT = null;
 if ("requestVideoFrameCallback" in vid) { const onFrame = (now, md) => { frameT = md.mediaTime; vid.requestVideoFrameCallback(onFrame); }; vid.requestVideoFrameCallback(onFrame); }
 const shownT = () => (vid.paused || frameT == null || Math.abs(frameT - vid.currentTime) > 0.5 ? vid.currentTime : frameT);
-(function loop() { if (!vid.paused) { if (cur && cur.track && !recording && (vid.currentTime >= repEnd() || vid.currentTime < cur.track.t0 - 0.05)) vid.currentTime = cur.track.t0; ovDraw(); } requestAnimationFrame(loop); })();
+(function loop() { if (!vid.paused) { if (cur && cur.track && !recording && (vid.currentTime >= repEnd() || vid.currentTime < vT(cur.track, 0) - 0.05)) vid.currentTime = vT(cur.track, 0); ovDraw(); } requestAnimationFrame(loop); })();
 vid.addEventListener("play", () => { hl = null; });
 // the first rep ends when the athlete is back down in the hang after the support (or the video ends); the next rep is left out
 function trimRep() {
@@ -986,10 +999,10 @@ function plotChart(c, tr, S, t, small = false) {
     S.forEach((s, i) => { const v = s.hmv; if (v == null) { pen = false; return; } pen ? g.lineTo(X(i), HY(v)) : g.moveTo(X(i), HY(v)); pen = true; }); g.stroke(); g.setLineDash([]);
   }
   for (const [key, , col] of SERIES) { g.strokeStyle = col; g.lineWidth = (small ? 1.8 : 2.2) * k; g.beginPath(); let pen = false; S.forEach((s, i) => { const v = s[key]; if (v == null) { pen = false; return; } pen ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); pen = true; }); g.stroke(); }
-  if (t != null) { const i = (t - tr.t0) * tr.fps; if (i >= 0 && i <= N) { g.strokeStyle = "#fff"; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(X(i), T); g.lineTo(X(i), bot); g.stroke(); } }
+  if (t != null) { const i = tI(tr, t); if (i >= 0 && i <= N) { g.strokeStyle = "#fff"; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(X(i), T); g.lineTo(X(i), bot); g.stroke(); } }
 }
 $("chart").addEventListener("click", (e) => { if (!cur || !cur.track || !vid.currentSrc) return; const c = $("chart"), r = c.getBoundingClientRect(), L = 40, Rt = 10, N = cur.track.pts.length - 1;
-  const f = Math.max(0, Math.min(1, (e.clientX - r.left - L) / (r.width - L - Rt))); vid.pause(); vid.currentTime = cur.track.t0 + f * N / cur.track.fps; });
+  const f = Math.max(0, Math.min(1, (e.clientX - r.left - L) / (r.width - L - Rt))); vid.pause(); vid.currentTime = vT(cur.track, f * N); });
 
 // ---------- keep the rep: a short clip of just this rep, kept privately, so it can be opened again and compared ----------
 // (same as the head path review: recorded in the browser, up to 720 px, the rep and a little either side)
@@ -1008,7 +1021,7 @@ async function recordClip(t0, t1) {
   const sc = Math.min(1, 720 / Math.max(vid.videoWidth, vid.videoHeight)), w = Math.round(vid.videoWidth * sc / 2) * 2, h = Math.round(vid.videoHeight * sc / 2) * 2;
   const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
   vid.pause(); await seekTo(t0); g.drawImage(vid, 0, 0, w, h);
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 2500000 });
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 2500000, videoKeyFrameIntervalDuration: 500 });
   const chunks = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise((r) => (rec.onstop = r));
   recording = true; rec.start(200);
@@ -1048,6 +1061,40 @@ async function alignLag(clip, t0, t1) {
   } catch (e) { return clip.lag; }
   finally { URL.revokeObjectURL(cv.src); }
 }
+// a small grey picture of a frame (32 px wide), to match the kept clip against the original frame by frame
+let trackThumbs = null, thumbsFor = null;   // the small pictures of the last tracking, and the track they belong to
+const thumbCv = document.createElement("canvas"), thumbG = thumbCv.getContext("2d", { willReadFrequently: true });
+function thumbOf(src) { const w = src.videoWidth || src.width, h = src.videoHeight || src.height, W = 32, H = Math.max(1, Math.round(32 * h / w)); thumbCv.width = W; thumbCv.height = H;
+  thumbG.drawImage(src, 0, 0, W, H); const d = thumbG.getImageData(0, 0, W, H).data, o = new Float32Array(W * H); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]; return o; }
+// The kept clip is recorded as the video plays, and the browser does not always keep its timing even (on Nathan's ring
+// muscle-up the clip ran ahead and behind by up to a second). So each tracked frame is matched to the moment in the clip that
+// looks the same, keeping the order (a frame never goes back in time): tr.ct, the clip time of every tracked frame.
+// Returns null if the clip cannot be read frame by frame (every sample looks the same), and the plain offset is used instead.
+async function alignFrames(clip, tr, t0src) {
+  const cv = document.createElement("video"); cv.muted = true; cv.playsInline = true; cv.src = URL.createObjectURL(clip.blob);
+  try {
+    await new Promise((res, rej) => { cv.onloadeddata = res; cv.onerror = rej; setTimeout(rej, 5000); });
+    const N = tr.pts.length;
+    let A = thumbsFor === tr && trackThumbs && trackThumbs.length >= N ? trackThumbs.slice(0, N) : null;
+    if (!A) { A = []; for (let i = 0; i < N; i++) { await seekOn(vid, t0src + i / tr.fps); A.push(thumbOf(vid)); } }
+    const dur = isFinite(cv.duration) && cv.duration > 0 ? cv.duration : clip.dur, step = 1 / tr.fps, M = Math.floor(dur / step) + 1, B = [];
+    for (let j = 0; j < M; j++) { await seekOn(cv, Math.min(dur - 0.01, j * step)); B.push(thumbOf(cv)); $("k-state").textContent = `Lining up the kept rep… ${Math.round(100 * j / M)}%`; }
+    // a clip that cannot be read frame by frame shows the same picture everywhere
+    const diff = (a, b) => { let s = 0; for (let k = 0; k < a.length; k++) s += Math.abs(a[k] - b[k]); return s; };
+    let moved = 0; for (let j = 1; j < M; j++) moved = Math.max(moved, diff(B[0], B[j]));
+    if (moved < 1000 * B[0].length / 100) return null;
+    // in order: each tracked frame stays on the same moment of the clip or moves on by up to four samples
+    const C = A.map((a) => B.map((b) => diff(a, b))), D = C.map((r) => r.slice()), P = C.map((r) => r.map(() => 0));
+    for (let i = 1; i < N; i++) for (let j = 0; j < M; j++) { let b = Infinity, bj = j; for (let k = 0; k <= 4 && j - k >= 0; k++) if (D[i - 1][j - k] < b) { b = D[i - 1][j - k]; bj = j - k; } D[i][j] = C[i][j] + b; P[i][j] = bj; }
+    let j = 0; for (let k = 1; k < M; k++) if (D[N - 1][k] < D[N - 1][j]) j = k;
+    const J = new Array(N); for (let i = N - 1; i >= 0; i--) { J[i] = j; j = P[i][j]; }
+    // frames sharing a sample are spread evenly up to the next one, so the points still glide
+    const ct = J.map((x) => x * step);
+    for (let i = 0; i < N;) { let e = i; while (e + 1 < N && J[e + 1] === J[i]) e++; const nx = e + 1 < N ? ct[e + 1] : ct[i] + step; for (let k = i; k <= e; k++) ct[k] = +(ct[i] + (nx - ct[i]) * (k - i) / (e - i + 1)).toFixed(3); i = e + 1; }
+    return ct;
+  } catch (e) { return null; }
+  finally { URL.revokeObjectURL(cv.src); }
+}
 let recording = false;
 $("k-go").onclick = () => keepRep();
 async function keepRep() {
@@ -1064,13 +1111,20 @@ async function keepRep() {
     st.textContent = "Uploading the rep…";
     const up = await db.storage.from(BUCKET).upload(path, clip.blob, { contentType: clip.mime, upsert: true });
     if (up.error) throw up.error;
-    // from now on the kept clip is this observation's video: move the times onto the clip
-    const shift = clip.lag - t0;
-    cur.track.t0 = +(cur.track.t0 + shift).toFixed(3);
-    for (const f of cur.frames) if (f && f.t != null) f.t = +(f.t + shift).toFixed(3);
+    // from now on the kept clip is this observation's video: move the times onto the clip, frame by frame from the timing log
+    const ct = vidIsClip ? null : await alignFrames(clip, cur.track, cur.track.t0); if (cur !== me) return;
+    if (ct) {
+      // the times stay on the original video while it is open (this visit); the kept clip uses ct when it is opened again
+      cur.track.ct = ct;
+    } else {
+      const shift = clip.lag - t0;
+      cur.track.t0 = +(cur.track.t0 + shift).toFixed(3);
+      for (const f of cur.frames) if (f && f.t != null) f.t = +(f.t + shift).toFixed(3);
+    }
     cur.clip = { path, mime: clip.mime, w: clip.w, h: clip.h, dur: +clip.dur.toFixed(2), kept: new Date().toISOString() };
     tEnd = null; await save();
-    vidIsClip = true; vid.src = URL.createObjectURL(clip.blob); vid.load();
+    // with the clip lined up, carry on with the original video this visit (Show me lands exactly on it)
+    if (!cur.track.ct) { vidIsClip = true; vid.src = URL.createObjectURL(clip.blob); vid.load(); }
     st.textContent = "";
   } catch (e) { st.textContent = "Not kept: " + (e.message || e); }
   finally { btn.disabled = false; delete st.dataset.busy; kState(); }
@@ -1095,11 +1149,11 @@ function findingsOf(o) {
     return [...st, ...(o.track ? moveBreaks() : [])]; } finally { cur = keep; }
 }
 const ptsOf = (o, i) => { const tr = o.track, fr = tr.pts[Math.max(0, Math.min(tr.pts.length - 1, i))], out = {}; LINKS.forEach(([k], j) => { if (fr[j]) out[k] = fr[j]; }); return out; };
-const repSpan = (o) => [o.track.t0, o.track.t0 + (o.track.pts.length - 1) / o.track.fps];
+const repSpan = (o) => [vT(o.track, 0, true), vT(o.track, o.track.pts.length - 1, true)];
 const cMin = () => Math.min(...cmp.map((c) => repSpan(c.o)[0] - c.a)), cMax = () => Math.max(...cmp.map((c) => repSpan(c.o)[1] - c.a));
 function setAlign(al) {
   cAlign = al; document.querySelectorAll("[data-al]").forEach((b) => b.classList.toggle("on", b.dataset.al === al));
-  cmp.forEach((c) => { const tr = c.o.track; c.a = al === "top" && tr.ph ? tr.t0 + tr.ph[3] / tr.fps : tr.t0; });
+  cmp.forEach((c) => { const tr = c.o.track; c.a = al === "top" && tr.ph ? vT(tr, tr.ph[3], true) : vT(tr, 0, true); });
   cSeek(Math.max(cMin(), 0));
 }
 function setSpeed(sp) { cSpeed = sp; document.querySelectorAll("[data-sp]").forEach((b) => b.classList.toggle("on", +b.dataset.sp === sp)); cmp.forEach((c) => (c.v.playbackRate = sp)); if (cPlaying) { cTau0 = cTau; cWall = performance.now(); } }
@@ -1107,7 +1161,7 @@ document.querySelectorAll("[data-al]").forEach((b) => (b.onclick = () => setAlig
 document.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => setSpeed(+b.dataset.sp)));
 function cDraw(c) {
   const r = c.st.getBoundingClientRect(); c.c.width = Math.round(r.width * devicePixelRatio); c.c.height = Math.round(r.height * devicePixelRatio);
-  const tr = c.o.track, i = Math.round((c.v.currentTime - tr.t0) * tr.fps);
+  const tr = c.o.track, i = Math.round(tI(tr, c.v.currentTime, true));
   if (i >= -1 && i <= tr.pts.length) paint(c.c, ptsOf(c.o, i), false); else c.c.getContext("2d").clearRect(0, 0, c.c.width, c.c.height);
   if (c.ch) plotChart(c.ch, tr, c.S, c.v.currentTime, true);
 }
@@ -1151,7 +1205,7 @@ $("b-compare").onclick = async () => {
   const srcs = await Promise.all(os.map(async (o) => { try { return URL.createObjectURL(await (await fetch(us[o.clip.path])).blob()); } catch (e) { return us[o.clip.path] || ""; } }));
   cmp = os.map((o, k) => { const cell = grid.children[k], st = cell.querySelector(".stage"), v = cell.querySelector("video"), c = st.querySelector("canvas"); v.src = srcs[k]; fitStage(st, o.clip.w, o.clip.h, 0.6);
     const keep = cur; cur = o; let S; try { S = series(); } finally { cur = keep; }
-    return { o, v, c, st, a: o.track.t0, ch: cell.querySelector(".cchart"), S }; });
+    return { o, v, c, st, a: vT(o.track, 0, true), ch: cell.querySelector(".cchart"), S }; });
   sizeCharts();
   await Promise.all(cmp.map((c) => new Promise((res) => { if (c.v.readyState >= 1) res(); else { c.v.onloadedmetadata = res; c.v.onerror = res; } })));
   cmp.forEach((c) => (c.v.onseeked = () => cDraw(c)));
@@ -1197,7 +1251,7 @@ const RMU = { body: 120, bodyMin: 110, lean: 20, leanBig: 40, fast: 1.5, fastMin
 function moveBreaks() {
   const tr = cur.track, S = series(), N = S.length, fps = tr.fps, [, trex, dip, top] = tr.ph, out = [], last = N - 1;
   const where = (i) => (i <= 1 ? "at the start" : i < trex ? "on the pull to the T-Rex" : i < dip ? "through the transition, T-Rex to the bottom of the dip" : i <= top ? "on the press up to ring support" : "on the way back down");
-  const sec = (i) => (tr.t0 + i / fps).toFixed(1) + " s";
+  const sec = (i) => vT(tr, i).toFixed(1) + " s";
   const first = (test, from = 0, to = N) => { for (let i = from; i + 2 < Math.min(N, to); i++) if (test(i) && test(i + 1) && test(i + 2)) return i; return -1; };
   const worst = (val, from, dir, to = N) => { let b = from; for (let i = from; i < Math.min(N, to); i++) { const v = val(i); if (v != null && (val(b) == null || (dir < 0 ? v < val(b) : v > val(b)))) b = i; } return b; };
   const add = (key, links, i, w, text, minimal = false) => out.push({ key, links, i, w, when: `From ${sec(i)} · ${where(i)}`, text, minimal });
@@ -1244,7 +1298,7 @@ function breaks() {
     d.querySelector(".what").textContent = x.text; d.querySelector(".cue span").textContent = CUE[key]; d.querySelector(".why").textContent = why; d.querySelector(".fix").textContent = fix;
     const row = d.querySelector(".row");
     if (T2B && cur.track && vid.currentSrc) { const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = "Show me";
-      b.onclick = async () => { vid.pause(); hl = x.links; await seekTo(cur.track.t0 + (x.w ?? x.i) / cur.track.fps); ovDraw(); toStage(); }; row.appendChild(b); }
+      b.onclick = async () => { vid.pause(); hl = x.links; await seekTo(vT(cur.track, x.w ?? x.i)); ovDraw(); toStage(); }; row.appendChild(b); }
     const t = document.createElement("button"); t.type = "button"; t.className = "btn ghost small";
     const set = () => (t.textContent = cur.faults[key] ? "In my faults ✓" : "Add to my faults"); set();
     t.onclick = () => { cur.faults[key] = !cur.faults[key]; set(); faults(); changed(); }; row.appendChild(t);
