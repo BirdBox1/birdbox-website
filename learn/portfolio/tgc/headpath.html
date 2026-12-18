@@ -608,9 +608,20 @@ function analyse() {
   // from the lowest point of the head (the bottom of the swing back from the arch) to the catch,
   // as the course's head path image is drawn; the arch check covers the whole rep.
   const topIdx = ok[ok.length - 1][1];
-  const pullIdx = ok.reduce((m, [p, i]) => (p.y > track[m].y ? i : m), ok[0][1]);
   const bw = barW();
   const crossIdx = ok.find(([p]) => p.y <= bw.y)?.[1] ?? -1;
+  // The bottom of the pull: walk back from where the head reaches the bar (or the catch) while the
+  // head keeps getting lower; the lowest point of that last drop is where the pull starts. A rep
+  // marked from earlier in the swing (where the head can sit even lower) is not counted as the pull.
+  let pullIdx = ok[0][1];
+  {
+    // heights smoothed over five frames so one wobbly frame does not stop the walk early
+    const ys = ok.map((_, k) => { const v = ok.slice(Math.max(0, k - 2), k + 3).map(([p]) => p.y).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; });
+    const from = ok.findIndex(([, i]) => i === (crossIdx >= 0 ? crossIdx : topIdx)), tol = 0.1 * T;
+    let m = from;
+    for (let k = from - 1; k >= 0; k--) { if (ys[k] < ys[m] - tol) break; if (ys[k] > ys[m]) m = k; }
+    pullIdx = ok[m][1];
+  }
   const win = track.slice(pullIdx, topIdx + 1).filter((p) => p.x != null);
   const xs = win.map((p) => p.x), rise = Math.max(1, track[pullIdx].y - track[topIdx].y);
   const shape = (Math.max(...xs) - Math.min(...xs)) / rise;
