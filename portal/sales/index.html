@@ -8,7 +8,8 @@
 <!--
   One month of sales on one page (Nathan, 7 Nov 2026). Admins only.
   Everything comes from netlify/functions/sales-report.mjs:
-    - taken: money Stripe actually took this month, refunds taken off,
+    - taken: money Stripe actually took this month, plus invoices marked
+      paid by bank transfer (on the day marked paid), refunds taken off,
       VAT included, sorted into seminars, online courses, programming and
       gift cards; anything that cannot be told apart shows as Other
     - sold: seminar places booked, online courses bought, new paid
@@ -137,7 +138,7 @@
               <th class="num">Programming</th><th class="num">Gift cards</th><th class="num">Paid out</th><th class="num">New sales</th><th class="num">Still to come</th></tr></thead>
             <tbody id="ytable"></tbody>
           </table></div>
-          <p class="note">Came in is what Stripe took each month, VAT included, in euro as converted on the day.
+          <p class="note">Came in is what Stripe took each month, plus invoices marked paid by bank transfer, VAT included, in euro as converted on the day.
             Still to come is the plan payments Stripe is set to take, never programming, at today's rate.
             Paid out is what reached the bank. New sales is the full value sold that month.</p>
         </div>
@@ -200,6 +201,7 @@
 
       <p class="note">Payments taken are what Stripe took this month, VAT included, in euro as Stripe converted
         them on the day, so a past month does not change. A refund counts in the month it was given.
+        Invoices marked paid in Stripe by bank transfer count on the day they were marked paid; they are not in paid out.
         New sales are the full value of what was sold this month, plan payments still to come included;
         programming counts only what was taken, as it is month to month.
         Still to come is every plan payment Stripe is set to take, never programming; the euro figure there
