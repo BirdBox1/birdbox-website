@@ -59,6 +59,11 @@
   .ses .v small{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:6px}
   .ses.future .v{opacity:.45}
   .ses.done.no .v{color:var(--amber)} .ses.done.ok .v{color:var(--good)} .ses.done.rep .v{color:var(--good)}
+  .ses .v .tr8{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-top:3px}
+  .ses .v .tedit{font:inherit;font-size:11.5px;font-weight:700;margin-left:8px;padding:3px 8px;background:none;color:var(--muted);border:1px solid var(--line);cursor:pointer;vertical-align:middle}
+  .tset{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 18px;padding:8px 10px;background:var(--paper);border:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+  .tset label{display:flex;align-items:center;gap:5px}
+  .tset input{width:48px;font:inherit;font-weight:700;padding:4px 6px}
   .mk{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .mk button{font:inherit;font-size:12px;font-weight:700;padding:7px 10px;background:var(--paper);color:var(--muted);border:1px solid var(--line);cursor:pointer}
   .mk button:disabled{opacity:.35;cursor:default}
@@ -296,6 +301,22 @@ const SETS = 3, WEEKS = 5, PER_WEEK = 3, DAYS = ["Session 1", "Session 2", "Sess
 const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const front = (a) => { const b = a.slice(); for (let k = 1; k < b.length; k++) if (b[k] < b[k - 1]) { b[k]++; return b; } b[0]++; return b; };
 const sum = (a) => a.reduce((x, y) => x + y, 0);
+// Max under 10 (Nathan, 18 Dec; the app's rule, train.pathway_tempo, as on the TGC programming): 40% as a decimal
+// (4 reps = 1.6). The whole reps stand; the leftover becomes a hold at the top, a lowering and a hold at the bottom on
+// the last rep of every set: under 5, a 2–4 s hold and a 2–9 s lowering from the size of the leftover; 5 to 9, 3 s and
+// 3 s. With no whole rep, it is 1 rep that starts at the top. Each session is done twice before a rep is added, and the
+// reps never go above the max. The coach can change the hold and lowering of any set in any session (doc.tt).
+const UNDER = 10;
+const lowMax = (m) => m > 0 && m < UNDER;
+const startReps = (m) => Math.max(1, Math.round(m * 0.4));
+const leftTempo = (x) => { const w = Math.floor(x + 1e-9), rem = Math.round((x - w) * 100) / 100;
+  if (x >= UNDER || rem === 0) return { h: 0, e: 0 };
+  if (x >= 5) return { h: 3, e: 3 };
+  return { h: Math.min(4, 2 + Math.round(rem * 3)), e: Math.min(9, 2 + Math.floor(rem * 8)) }; };
+const frontD = (a) => { const b = a.slice(); for (let k = 1; k < b.length; k++) if (b[k] < b[k - 1] - 1e-9) { b[k] += 1; return b; } b[0] += 1; return b; };
+// the hold and lowering for each set of a session: the coach's own numbers if set, otherwise the rule's
+const setTempo = (s, j) => { const o = ((doc.tt || {})[s.i] || {})[j]; return o ? { h: n(o.h), e: n(o.e), own: true } : (s.auto ? s.auto[j] : { h: 0, e: 0 }); };
+const setEcc = (s) => s.kind !== "reps" ? sum(s.sets) : s.sets.reduce((a, x, j) => { const t = setTempo(s, j); return a + (t.e ? (x - 1) * eccSec() + t.e : x * eccSec()); }, 0);
 const RULES = [
   ["Tempo", "Every rep: {tempo}. The overload comes from time under tension and tempo, not a higher percentage."],
   ["Rest", "About 3 minutes between sets. This is strength: an every-minute-on-the-minute gives 40 to 45 seconds, which is not enough to recover."],
@@ -311,23 +332,39 @@ const CHECKS = [
 // The block, worked out session by session from what has been marked so far.
 function plan() {
   const zero = !!doc.zero, max = n(doc.max), res = doc.res || [];
-  const out = []; let reps = zero ? null : Array(SETS).fill(Math.max(1, Math.round(max * 0.4)));
-  let secs = zero ? Array(SETS).fill(3) : null, tut = 0, firstAt = null;
+  const low = !zero && lowMax(max);
+  const out = []; let reps = zero ? null : Array(SETS).fill(low ? Math.round(max * 4) / 10 : startReps(max));
+  let secs = zero ? Array(SETS).fill(3) : null, tut = 0, firstAt = null, done = 0;
   for (let i = 0; i < WEEKS * PER_WEEK; i++) {
     const r = res[i] || "";
-    if (reps) out.push({ i, kind: "reps", sets: reps.slice(), r });
+    if (reps && low) out.push({ i, kind: "reps", sets: reps.map((x) => Math.max(1, Math.floor(x + 1e-9))), r,
+      auto: reps.map(leftTempo), top: reps.some((x) => x < 1) });
+    else if (reps) out.push({ i, kind: "reps", sets: reps.slice(), r });
     else out.push({ i, kind: "zero", sets: secs.slice(), r });
     if (!reps) {
       if (r) tut += sum(secs) * 2; // the hold and the lowering, every set
       if (r === "rep") { firstAt = i; reps = Array(SETS).fill(1); }
       else if (r === "ok" || r === "") secs = front(secs); // future sessions assume success
+    } else if (low) { // each session twice, then a rep to the front, never above the max
+      if (r === "ok" || r === "") { done++; if (done >= 2) { const nx = frontD(reps); if (Math.max(...nx.map((x) => Math.floor(x + 1e-9))) <= max) reps = nx; done = 0; } }
     } else if (r === "ok" || r === "") reps = front(reps); // future sessions assume success
   }
   return { out, tut, firstAt, ready: zero || max > 0 };
 }
 function setText(s) {
-  return s.kind === "reps" ? s.sets.join(" - ") + ` <small>${sum(s.sets)} reps</small>`
-    : s.sets.map((x) => `${x}:${x}`).join(", ") + ` <small>jump to chin above the bar: hold : lower, in seconds</small>`;
+  if (s.kind === "reps") {
+    let t = s.sets.join(" - ") + ` <small>${sum(s.sets)} reps</small>`;
+    if (s.auto) {
+      const ts = s.sets.map((x, j) => setTempo(s, j)), key = (o) => o.h + ":" + o.e, any = ts.some((o) => o.h || o.e);
+      const say = (o) => o.h || o.e ? `${o.h} s hold at the top, ${o.e} s lowering, ${o.h} s hold at the bottom` : "no holds";
+      const line = !any ? "Whole reps, no holds." : new Set(ts.map(key)).size === 1
+        ? (s.top ? "The rep starts at the top: " : "Last rep of every set: ") + say(ts[0]) + "."
+        : ts.map((o, j) => `Set ${j + 1}: ${say(o)}`).join("; ") + " (on the last rep).";
+      t += `<button type="button" class="tedit" data-tt="${s.i}">Change holds</button><span class="tr8">${line}</span>`;
+    }
+    return t;
+  }
+  return s.sets.map((x) => `${x}:${x}`).join(", ") + ` <small>jump to chin above the bar: hold : lower, in seconds</small>`;
 }
 // Route 2, the individualised approach (Programming aspects lecture): change one variable at a time from the
 // athlete's own max: intensity (% of max), then volume (sets), then frequency (sessions a week), two weeks each.
@@ -386,7 +423,7 @@ function weeksLinear() {
     const ses = p.out.slice(w * PER_WEEK, w * PER_WEEK + PER_WEEK);
     let vol = 0, ecc = 0, pct = [], zero = 0;
     for (const s of ses) {
-      if (s.kind === "reps") { vol += sum(s.sets); ecc = Math.max(ecc, sum(s.sets) * eccSec()); if (m) pct.push(Math.round(Math.max(...s.sets) / m * 100)); }
+      if (s.kind === "reps") { vol += sum(s.sets); ecc = Math.max(ecc, setEcc(s)); if (m) pct.push(Math.round(Math.max(...s.sets) / m * 100)); }
       else { zero += s.sets.length; ecc = Math.max(ecc, sum(s.sets)); }
     }
     out.push({ w: w + 1, freq: ses.length, pct: pct.length ? Math.min(...pct) + (Math.max(...pct) > Math.min(...pct) ? "–" + Math.max(...pct) : "") + "%" : (zero ? "No reps yet" : "–"),
@@ -415,6 +452,7 @@ function renderBlock() {
   $("block-sub").textContent = ind ? "Two weeks at each step, changing one variable at a time from the athlete's own max. Set the numbers for your athlete. Before the main element of the session (gymnastics first)."
     : "Three sessions a week for five weeks, then retest in week 6. Before the main element of the session (gymnastics first).";
   $("mark-sub").innerHTML = ind ? "Tick each week when it is done. Change the intensity, sets or sessions to suit your athlete; keep the tempo and the rest."
+    : lowMax(n(doc.max)) && !doc.zero ? "After each session, mark it. Under 10 reps, each session is done twice: after two <b>Achieved</b>, the next adds one rep to the front (2-1-1, then 2-2-1, then 2-2-2), never above the max. <b>Not yet</b>: repeat the same session next time."
     : "After each session, mark it. <b>Achieved</b>: the next session adds one rep to the front (5-4-4, then 5-5-4, then 5-5-5). <b>Not yet</b>: repeat the same session next time.";
   $("retest-label").textContent = (ind ? "Week 9" : "Week 6") + " retest: max reps with mastery";
   if (ind) { startHint(); renderInd(); } else renderLinear();
@@ -423,8 +461,12 @@ function renderBlock() {
 function startHint() {
   $("start-hint").hidden = !(doc.zero || n(doc.max) > 0);
   if (doc.zero) $("start-hint").innerHTML = "No reps yet: every set is a jump to chin above the bar, a hold and a slow lowering. <b>3:3</b> means a 3-second hold (isometric), then a 3-second lowering (eccentric). Each session, have one try at a strict rep.";
-  else if (n(doc.max) > 0) $("start-hint").innerHTML = `Max ${n(doc.max)} reps, so 40% is <b>${Math.max(1, Math.round(n(doc.max) * 0.4))}</b> reps. The block starts at <b>3 sets of ${Math.max(1, Math.round(n(doc.max) * 0.4))}</b>.`;
+  else if (n(doc.max) > 0) { const m = n(doc.max), d = Math.round(m * 4) / 10, w = Math.floor(d + 1e-9);
+    $("start-hint").innerHTML = lowMax(m) && doc.route !== "ind"
+      ? `Max ${m} reps, so 40% is <b>${d}</b>. ${w ? `The whole reps stand (<b>3 sets of ${w}</b>)` : "That is under 1 rep, so each set is <b>1 rep that starts at the top</b>"}${d > w ? `, and the leftover becomes a hold at the top, a slow lowering and a hold at the bottom on the last rep of every set` : ""}. Under 10 reps, each session is done twice before a rep is added, and the reps never go above ${m}. Use "Change holds" to set your own hold and lowering for any set.`
+      : `Max ${m} reps, so 40% is <b>${startReps(m)}</b> reps. The block starts at <b>3 sets of ${startReps(m)}</b>.`; }
 }
+let openTT = null;
 function renderLinear() {
   const p = plan(), box = $("block"); box.innerHTML = "";
   startHint();
@@ -438,8 +480,8 @@ function renderLinear() {
       const s = p.out[w * PER_WEEK + d], row = document.createElement("div");
       const future = s.i > lastMarked + 1;
       row.className = "ses" + (s.r ? " done " + s.r : "") + (future ? " future" : "");
-      const e = s.kind === "reps" ? sum(s.sets) * eccSec() : sum(s.sets);
-      const et = s.kind === "reps" ? `× ${eccSec()} s down = ${e} s eccentric` : `${e} s eccentric (the lowering)`;
+      const e = setEcc(s);
+      const et = s.kind === "reps" ? (s.auto ? `${e} s eccentric` : `× ${eccSec()} s down = ${e} s eccentric`) : `${e} s eccentric (the lowering)`;
       row.innerHTML = `<span class="d">${DAYS[d]}</span><span class="v">${setText(s)}${eccOn() ? `<span class="ecc${e > ECC_LIMIT ? " over" : ""}">${et}</span>` : ""}</span>`;
       const g = document.createElement("div"); g.className = "mk";
       const opts = s.kind === "zero" ? [["ok", "Achieved"], ["no", "Not yet"], ["rep", "First strict rep!"]] : [["ok", "Achieved"], ["no", "Not yet"]];
@@ -449,12 +491,25 @@ function renderLinear() {
         b.onclick = () => { res[s.i] = res[s.i] === k ? "" : k; for (let j = s.i + 1; j < res.length; j++) if (!res[s.i]) res[j] = ""; renderBlock(); changed(); };
         g.appendChild(b);
       }
-      row.appendChild(g); wk.appendChild(row);
+      row.appendChild(g);
+      if (s.auto && (openTT === s.i)) {
+        const ed = document.createElement("div"); ed.className = "tset";
+        ed.innerHTML = s.sets.map((x, j) => { const o = setTempo(s, j); return `<label>Set ${j + 1} (${x}): hold <input type="number" min="0" max="30" step="1" data-j="${j}" data-k="h" value="${o.h}"> s, lower <input type="number" min="0" max="30" step="1" data-j="${j}" data-k="e" value="${o.e}"> s</label>`; }).join("")
+          + `<button type="button" class="tedit" data-reset="${s.i}">Back to the rule</button>`;
+        ed.querySelectorAll("input").forEach((inp) => inp.onchange = () => {
+          const tt = doc.tt = doc.tt || {}, ss = tt[s.i] = tt[s.i] || {}, j = +inp.dataset.j;
+          ss[j] = Object.assign({ h: setTempo(s, j).h, e: setTempo(s, j).e }, ss[j] || {}, { [inp.dataset.k]: Math.max(0, Math.round(n(inp.value))) });
+          renderBlock(); changed(); });
+        ed.querySelector("[data-reset]").onclick = () => { if (doc.tt) delete doc.tt[s.i]; renderBlock(); changed(); };
+        row.appendChild(ed);
+      }
+      wk.appendChild(row);
     }
     box.appendChild(wk);
   }
   const r6 = document.createElement("div"); r6.className = "wk"; r6.innerHTML = `<div class="wh">Week 6</div><div class="ses"><span class="d">Session 1</span><span class="v">Retest: max reps with mastery (step 4)</span></div>`;
   box.appendChild(r6);
+  box.querySelectorAll("[data-tt]").forEach((b) => b.onclick = () => { openTT = openTT === +b.dataset.tt ? null : +b.dataset.tt; renderBlock(); });
   // the tally
   const done = res.filter(Boolean).length, last = p.out[p.out.length - 1];
   let t = `<b>${done}</b> of ${WEEKS * PER_WEEK} sessions marked.`;
@@ -467,8 +522,9 @@ function renderLinear() {
 function renderRetest() {
   const h = $("retest-hint"), r = n(doc.retest), m = n(doc.max);
   h.hidden = !r;
-  if (r) h.innerHTML = doc.zero || !m ? `Retest: <b>${r}</b> reps. The next block starts at 3 sets of <b>${Math.max(1, Math.round(r * 0.4))}</b>.`
-    : `From <b>${m}</b> to <b>${r}</b> reps${r > m ? `: <b>+${r - m}</b>` : ""}. The next block starts at 3 sets of <b>${Math.max(1, Math.round(r * 0.4))}</b> (40% of ${r}).`;
+  const nx = (v) => lowMax(v) ? `<b>${Math.round(v * 4) / 10}</b> (40% of ${v}: the whole reps, with the leftover as holds and a slow lowering)` : `3 sets of <b>${startReps(v)}</b> (40% of ${v})`;
+  if (r) h.innerHTML = doc.zero || !m ? `Retest: <b>${r}</b> reps. The next block starts at ${nx(r)}.`
+    : `From <b>${m}</b> to <b>${r}</b> reps${r > m ? `: <b>+${r - m}</b>` : ""}. The next block starts at ${nx(r)}.`;
   $("b-next").disabled = !r;
   const hb = $("history"); hb.innerHTML = "";
   if ((doc.history || []).length) {
@@ -480,15 +536,15 @@ $("b-next").onclick = () => {
   if (!confirm("Start the next block? This block is kept under Earlier blocks, and the new one starts from the retest.")) return;
   doc.history = doc.history || [];
   doc.history.push({ route: doc.route, who: doc.who || "", move: doc.move || "", max: n(doc.max), zero: !!doc.zero, retest: n(doc.retest), res: doc.res || [], wk: doc.wk || [], phases: doc.phases || null });
-  doc.max = String(n(doc.retest)); doc.zero = false; doc.res = []; doc.wk = []; doc.retest = ""; doc.date = "";
+  doc.max = String(n(doc.retest)); doc.zero = false; doc.res = []; doc.tt = {}; doc.wk = []; doc.retest = ""; doc.date = "";
   render(); changed(); window.scrollTo(0, 0);
 };
 function render() {
   for (const [id, key] of [["p-who", "who"], ["p-move", "move"], ["p-date", "date"], ["p-r1", "r1"], ["p-r2", "r2"]]) { const el = $(id); el.value = doc[key] || ""; el.oninput = () => { doc[key] = el.value; changed(); }; }
   const mx = $("p-max"); mx.value = doc.max || ""; mx.disabled = !!doc.zero;
-  mx.oninput = () => { doc.max = mx.value; doc.res = []; renderBlock(); changed(); };
+  mx.oninput = () => { doc.max = mx.value; doc.res = []; doc.tt = {}; renderBlock(); changed(); };
   const z = $("p-zero"); z.checked = !!doc.zero;
-  z.onchange = () => { if ((doc.res || []).some(Boolean) && !confirm("This clears the sessions marked so far. Carry on?")) { z.checked = !z.checked; return; } doc.zero = z.checked; doc.res = []; mx.disabled = z.checked; renderBlock(); changed(); };
+  z.onchange = () => { if ((doc.res || []).some(Boolean) && !confirm("This clears the sessions marked so far. Carry on?")) { z.checked = !z.checked; return; } doc.zero = z.checked; doc.res = []; doc.tt = {}; mx.disabled = z.checked; renderBlock(); changed(); };
   const rt = $("p-retest"); rt.value = doc.retest || ""; rt.oninput = () => { doc.retest = rt.value; renderRetest(); changed(); };
   renderTempo();
   doc.checks = doc.checks || {};
