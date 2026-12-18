@@ -37,6 +37,7 @@ const LINKS = [
   { href: "/portal/broadcast/",   label: "Message the team", admin: true },
   { group: "Business" },
   { href: "/portal/sales/",       label: "Sales", admin: true },
+  { href: "/portal/visits/",      label: "Website visitors", admin: true },
   { href: "/portal/codes/",       label: "Discount codes", admin: true },
   { href: "/portal/gift-cards/",  label: "Gift cards", admin: true },
   { href: "/portal/coachrx-move/", label: "CoachRx move", admin: true },
@@ -195,6 +196,8 @@ function build() {
     const { canUseMentor } = await import("/portal/mentor/access.js");
     if (!canUseMentor(staff)) panel.querySelectorAll('[data-mentor="1"]').forEach((a) => a.remove());
     who.textContent = staff.full_name;
+    // Team browsers are left out of the visitor counter (visit.js).
+    try { localStorage.setItem("bb_team", "1"); } catch (e) { /* storage blocked */ }
     if (staff.role !== "admin") {
       panel.querySelectorAll('[data-admin="1"]').forEach((a) => a.remove());
       // Headings left with nothing under them (Business, for a coach).

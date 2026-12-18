@@ -46,6 +46,17 @@
   // ViewContent check passes straight away and the event still goes.
   withConsent(function () {
 
+  // ---- Our own visitor counter ------------------------------------------
+  // No cookies and nothing personal, so it does not wait for consent. See
+  // visit.js (Nathan, 18 Dec 2026).
+  if (!document.getElementById("bb-visit-js")) {
+    var vs = document.createElement("script");
+    vs.id = "bb-visit-js";
+    vs.src = "/visit.js";
+    vs.async = true;
+    document.head.appendChild(vs);
+  }
+
   // ---- Pixel ------------------------------------------------------------
   if (!window.fbq) {
     !function(f,b,e,v,n,t,s)
