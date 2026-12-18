@@ -974,13 +974,18 @@ function ovDraw() {
   vcv.classList.toggle("edit", !!((on || marking) && vid.paused));
   if (marking) { const here = Math.abs(vid.currentTime - f0.t) < 0.05; if (here) paint(vcv, f0.pts, markIdx < LINKS.length && vid.paused); else vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height); chartDraw(); return; }
   if (!on) { vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height); chartDraw(); return; }
-  const t = vid.currentTime, tr = cur.track, i = nearT(t), inside = t >= tr.t0 - 0.05 && t <= tr.t0 + (tr.pts.length - 1) / tr.fps + 0.05;
+  const t = shownT(), tr = cur.track, i = nearT(t), inside = t >= tr.t0 - 0.05 && t <= tr.t0 + (tr.pts.length - 1) / tr.fps + 0.05;
   if (inside) paint(vcv, ptsAt(i), false); else vcv.getContext("2d").clearRect(0, 0, vcv.width, vcv.height);
   chartDraw();
 }
 // once tracked, Play loops the hold with the points on it
 let playEnd = null;
 const repEnd = () => cur.track.t0 + (cur.track.pts.length - 1) / cur.track.fps;
+// While the video plays, Safari's clock runs ahead of the picture on screen, so the points drew where the athlete was
+// about to be (Nathan, 18 Dec). Where the browser reports the time of the frame actually shown, draw for that frame.
+let frameT = null;
+if ("requestVideoFrameCallback" in vid) { const onFrame = (now, md) => { frameT = md.mediaTime; vid.requestVideoFrameCallback(onFrame); }; vid.requestVideoFrameCallback(onFrame); }
+const shownT = () => (vid.paused || frameT == null || Math.abs(frameT - vid.currentTime) > 0.5 ? vid.currentTime : frameT);
 (function loop() { if (!vid.paused) { if (cur && cur.track && !recording && (vid.currentTime >= repEnd() || vid.currentTime < cur.track.t0 - 0.05)) vid.currentTime = cur.track.t0; ovDraw(); } requestAnimationFrame(loop); })();
 vid.addEventListener("play", () => { hl = null; });
 for (const e of ["seeked", "pause", "play", "loadedmetadata"]) vid.addEventListener(e, () => { ovDraw(); tState(); });
