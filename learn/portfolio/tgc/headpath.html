@@ -619,6 +619,10 @@ function polyFit(xs, ys, deg) {
 // from the bar and y = up, both as a share of the rise, so it can be sized to any athlete.
 const MODEL = [[0, 0], [0.13, 0.03], [0.32, 0.08], [0.45, 0.20], [0.53, 0.31], [0.56, 0.42], [0.54, 0.49],
   [0.48, 0.60], [0.40, 0.69], [0.29, 0.80], [0.19, 0.89], [0.05, 1]];
+// The course drawing is 0.56 wide to 1 high, but filmed good reps are tighter (about 0.4 on the staff
+// good rep 20.02.08, 18 Dec 2026), so the guide line is drawn at 0.4 wide. Nathan: the full-width arch
+// sat far behind a good rep and was not realistic.
+const GUIDE_W = 0.4 / 0.56;
 const polyVal = (co, x) => co.reduce((s, c, k) => s + c * x ** k, 0);
 const worst = (...g) => (g.includes("bad") ? "bad" : g.includes("amber") ? "amber" : "good");
 const grade = (v, [g, a]) => (v <= g ? "good" : v <= a ? "amber" : "bad");
@@ -700,7 +704,7 @@ function analyse() {
   }
   const where = (p) => (p.y > bw.y + 0.15 * T ? "as the head rises to the bar" : p.y > bw.y - 0.5 * T ? "as the head goes over the bar" : "on top of the bar");
   const p0 = track[pullIdx], away = Math.sign(xs.reduce((a, b) => a + b, 0) / xs.length - p0.x) || 1;   // the arch bulges the way the head travels
-  const guide = MODEL.map(([u, v]) => ({ x: p0.x + u * rise * away, y: p0.y - v * rise }));
+  const guide = MODEL.map(([u, v]) => ({ x: p0.x + u * GUIDE_W * rise * away, y: p0.y - v * rise }));
   stats = { guide, T, shape, keep, worstDev, eyes, pullIdx, topIdx, crossIdx, n: ok.length, edited: track.filter((p) => p.fixed).length };
 
   const sg = grade(shape, B.shape);
@@ -715,7 +719,7 @@ function analyse() {
   const kg = knee == null ? null : grade(180 - knee, B.knees);
   const og = over == null ? null : grade(over, B.over);
   const rows = [
-    ["Head path shape", (sg === "good" ? "Tall and tight" : sg === "amber" ? "Starting to stretch" : "Long and shallow") + " (" + shape.toFixed(2) + " wide to 1 high; course model 0.56)", sg],
+    ["Head path shape", (sg === "good" ? "Tall and tight" : sg === "amber" ? "Starting to stretch" : "Long and shallow") + " (" + shape.toFixed(2) + " wide to 1 high; a good rep is about 0.4)", sg],
     ["Keeps the arch", (keep === "good" ? "Smooth throughout" : keep === "amber" ? "Starts to divert " : "Sharp diversion ") + (keep === "good" ? "" : where(worstDev)) + " (breaks " + worstDev.dev.toFixed(2) + " torso lengths off the arch)", keep],
     ["Over the bar", over == null ? "Does not reach bar height" : (og === "good" ? "Rises high above the bar" : og === "amber" ? "Starting to travel forward" : "Travels forward rather than up") + " (" + over.toFixed(1) + " forward to 1 up)", og ?? "bad"],
     ["Eyes on the horizon", eyes == null ? "Not clear on video" : eg === "good" ? "On the horizon" : "Looking up (" + Math.round(eyes) + "°)", eg],
