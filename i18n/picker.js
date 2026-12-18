@@ -13,12 +13,12 @@
 (function () {
   "use strict";
   var LIVE = ["de", "ja", "fr", "it", "es"];
-  var LANGS = [{ code: "en", label: "EN", name: "English" }, { code: "es", label: "ES", name: "Español" }, { code: "fr", label: "FR", name: "Français" }, { code: "it", label: "IT", name: "Italiano" }, { code: "de", label: "DE", name: "Deutsch" }, { code: "pt", label: "PT", name: "Português" }, { code: "pl", label: "PL", name: "Polski" }, { code: "ja", label: "JA", name: "日本語" }, { code: "ko", label: "KO", name: "한국어" }];
+  var LANGS = [{ code: "en", label: "EN", name: "English" }, { code: "es", label: "ES", name: "Español" }, { code: "fr", label: "FR", name: "Français" }, { code: "it", label: "IT", name: "Italiano" }, { code: "de", label: "DE", name: "Deutsch" }, { code: "pt", label: "PT", name: "Português" }, { code: "pl", label: "PL", name: "Polski" }, { code: "ja", label: "JA", name: "日本語" }, { code: "ko", label: "KO", name: "한국어" }, { code: "zh-tw", label: "繁中", name: "繁體中文（台灣）" }, { code: "zh-cn", label: "简中", name: "简体中文（中国）" }];
   window.BB_I18N_LIVE = LIVE;
 
-  var m = location.pathname.match(/^\/(es|fr|it|de|pt|pl|ja|ko)(\/|$)/);
+  var m = location.pathname.match(/^\/(es|fr|it|de|pt|pl|ja|ko|zh-tw|zh-cn)(\/|$)/);
   var here = m ? m[1] : "en";
-  var english = m ? (location.pathname.slice(3) || "/") : location.pathname;
+  var english = m ? (location.pathname.slice(m[1].length + 1) || "/") : location.pathname;
   var preview = here !== "en" && LIVE.indexOf(here) < 0;
   var SHOWN = LANGS.filter(function (l) { return preview || l.code === "en" || LIVE.indexOf(l.code) >= 0; });
 

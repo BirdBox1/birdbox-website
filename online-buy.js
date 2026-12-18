@@ -106,6 +106,40 @@
       sale: function (p, end) { return "Black Friday: " + p + "% di sconto, fino al " + end + "."; },
       was: "prima ",
     },
+    "zh-tw": {
+      lang: "選擇課程語言", course: "課程", cur: "選擇幣別",
+      where: "你住在哪裡？", choose: "請選擇…", how: "選擇付款方式",
+      full: "一次付清", fullNote: "信用卡一次付款，立即開通。",
+      plan: "每月分期", n: "期數", of: " 期，每期 ", month: "／月 ",
+      planNote: function (m) { return "信用卡付款。第一期付款後立即開通，" + m + " 期付完後自動結束。"; },
+      vatMaybe: "+ VAT（如適用）", vat: function (r) { return "+ " + r + "% VAT"; }, noVat: "不含 VAT",
+      go: "前往安全付款 →", opening: "正在開啟付款頁面…",
+      vatInfo: "歐盟與英國的買家須依居住國家的稅率支付 VAT。",
+      paidSite: "付款後，我們會用 Email 告訴你如何登入本網站；課程已加入你的帳號。",
+      paidLw: "付款後，我們會用 Email 寄給你 BirdBox Academy 的登入資訊；課程已加入你的帳號。",
+      already: "已經有帳號了嗎？", mine: "前往我的課程 →", lwLogin: "登入 BirdBox Academy →",
+      needCountry: "請先選擇你住在哪裡。",
+      retry: " 請再試一次，或寫信到 info@birdboxcoaching.com。",
+      sale: function (p, end) { return "Black Friday：" + p + "% 折扣，至 " + end + " 止。"; },
+      was: "原價 ",
+    },
+    "zh-cn": {
+      lang: "选择课程语言", course: "课程", cur: "选择币种",
+      where: "你住在哪里？", choose: "请选择…", how: "选择付款方式",
+      full: "一次付清", fullNote: "银行卡一次付款，立即开通。",
+      plan: "按月分期", n: "期数", of: " 期，每期 ", month: "／月 ",
+      planNote: function (m) { return "银行卡付款。第一期付款后立即开通，" + m + " 期付完后自动结束。"; },
+      vatMaybe: "+ VAT（如适用）", vat: function (r) { return "+ " + r + "% VAT"; }, noVat: "不含 VAT",
+      go: "前往安全付款 →", opening: "正在打开付款页面…",
+      vatInfo: "欧盟和英国的买家须按居住国家的税率支付 VAT。",
+      paidSite: "付款后，我们会通过邮件告诉你如何登录本网站；课程已加入你的账号。",
+      paidLw: "付款后，我们会通过邮件发送 BirdBox Academy 的登录信息；课程已加入你的账号。",
+      already: "已经有账号了吗？", mine: "前往我的课程 →", lwLogin: "登录 BirdBox Academy →",
+      needCountry: "请先选择你住在哪里。",
+      retry: " 请再试一次，或发邮件至 info@birdboxcoaching.com。",
+      sale: function (p, end) { return "Black Friday：" + p + "% 折扣，截至 " + end + "。"; },
+      was: "原价 ",
+    },
     ko: {
       lang: "과정 언어 선택", course: "과정", cur: "통화 선택",
       where: "거주 국가", choose: "선택…", how: "결제 방법 선택",
@@ -297,7 +331,7 @@
     // in full shows the old price struck through
     if (o.sale) {
       var endTxt = "";
-      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT", pl: "pl-PL", ja: "ja-JP", ko: "ko-KR" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
+      try { endTxt = new Date(o.sale.ends).toLocaleDateString(({ es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", pt: "pt-PT", pl: "pl-PL", ja: "ja-JP", ko: "ko-KR", "zh-tw": "zh-TW", "zh-cn": "zh-CN" })[state.language] || "en-GB", { day: "numeric", month: "long", timeZone: "Europe/Dublin" }); } catch (e) {}
       box.appendChild(el("div", "ob-sale", (w.sale || WORDS.en.sale)(o.sale.percent, endTxt)));
     }
     var currencies = Object.keys(o.prices);

@@ -63,7 +63,9 @@ function nice(isoDate, lang) {
 // A booking made on the Spanish site (/es/..., Nathan 14 Dec 2026): the
 // checkout wording in Spanish, and back to the Spanish pages afterwards.
 // Anything else is English, exactly as before.
-const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
+const SITE_LANGS = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko", "zh-tw", "zh-cn"];
+// Stripe's own names for the Chinese checkout pages
+const STRIPE_LOCALE = { "zh-tw": "zh-TW", "zh-cn": "zh" };
 const ES = {
   first: "Nombre del participante",
   last: "Apellidos del participante",
@@ -158,6 +160,54 @@ const KO = {
   planSubmit: (first, plus, bal, m, parts) => `오늘 ${first}${plus}을(를) 결제합니다. 나머지 ${bal}${plus}은(는) 이 카드로 매월 ${m}회(${parts}) 결제됩니다. 무이자: 일시불과 정확히 같은 총액입니다. 계속하면 과정 전체 금액을 결제하는 데 동의하게 됩니다.`,
   depositSubmit: (dep, plus, bal, days) => `예약금 ${dep}${plus}을(를) 결제합니다. 나머지 ${bal}${plus}은(는) 과정 시작 ${days}일 전에 이 카드로 결제됩니다.`,
   on: ", ",
+};
+
+// Chinese, Taiwan (Traditional) and China (Simplified), 18 Dec 2026
+const ZH_TW = {
+  first: "參加者名字",
+  last: "參加者姓氏",
+  onlineLang: "配套線上課程的語言",
+  prereq: (p) => `你在過去 5 年內完成過 ${p} 嗎？`,
+  yes: "是",
+  notYet: "還沒有，請與我聯絡",
+  terms: "我已閱讀並同意 BirdBox Coaching 的銷售條款，以及風險承擔與免責聲明。",
+  depositName: (t) => `${t}－訂金`,
+  planName: (t) => `${t}－第一期付款`,
+  depositNote: (bal, days) => `訂金。尾款 ${bal} 將在課程開始前 ${days} 天自動扣款。`,
+  planNote: (m, each, start) => `第一期付款。之後從 ${start} 起，每月自動從這張卡扣款約 ${each}，共 ${m} 期。0% 利息：總額與一次付清相同。`,
+  localNote: (pct, list) => `依匯率調整，比 ${list} 便宜 ${pct}%。`,
+  codeGift: (code, off, gift, pays) => `已套用優惠碼 ${code}：折抵 ${off}。禮物卡 ${gift} 支付含 VAT 的 ${pays}，其餘在此付款。`,
+  gift: (gift, pays) => `禮物卡 ${gift} 支付含 VAT 的 ${pays}，其餘在此付款。`,
+  pass: (off, first, last) => `Level 1 線上課程學員：折抵 ${off}。名額保留給 ${first} ${last}。`,
+  code: (code, off) => `已套用優惠碼 ${code}：折抵 ${off}。`,
+  vat: (pct) => `付款時將加收 VAT（${pct}）。`,
+  plusVat: " + VAT",
+  planSubmit: (first, plus, bal, m, parts) => `你今天支付 ${first}${plus}。其餘 ${bal}${plus} 將分 ${m} 個月從這張卡扣款（${parts}）。0% 利息：總額與一次付清完全相同。繼續即表示你同意支付全部課程費用。`,
+  depositSubmit: (dep, plus, bal, days) => `你支付訂金 ${dep}${plus}。其餘 ${bal}${plus} 將在課程開始前 ${days} 天從這張卡扣款。`,
+  on: "，",
+};
+const ZH_CN = {
+  first: "参加者名字",
+  last: "参加者姓氏",
+  onlineLang: "配套线上课程的语言",
+  prereq: (p) => `你在过去 5 年内完成过 ${p} 吗？`,
+  yes: "是",
+  notYet: "还没有，请与我联系",
+  terms: "我已阅读并同意 BirdBox Coaching 的销售条款，以及风险承担与免责声明。",
+  depositName: (t) => `${t}－定金`,
+  planName: (t) => `${t}－第一期付款`,
+  depositNote: (bal, days) => `定金。尾款 ${bal} 将在课程开始前 ${days} 天自动扣款。`,
+  planNote: (m, each, start) => `第一期付款。之后从 ${start} 起，每月自动从这张卡扣款约 ${each}，共 ${m} 期。0% 利息：总额与一次付清相同。`,
+  localNote: (pct, list) => `按汇率调整，比 ${list} 便宜 ${pct}%。`,
+  codeGift: (code, off, gift, pays) => `已使用优惠码 ${code}：减免 ${off}。礼品卡 ${gift} 支付含 VAT 的 ${pays}，其余在此付款。`,
+  gift: (gift, pays) => `礼品卡 ${gift} 支付含 VAT 的 ${pays}，其余在此付款。`,
+  pass: (off, first, last) => `Level 1 线上课程学员：减免 ${off}。名额保留给 ${first} ${last}。`,
+  code: (code, off) => `已使用优惠码 ${code}：减免 ${off}。`,
+  vat: (pct) => `付款时将加收 VAT（${pct}）。`,
+  plusVat: " + VAT",
+  planSubmit: (first, plus, bal, m, parts) => `你今天支付 ${first}${plus}。其余 ${bal}${plus} 将分 ${m} 个月从这张卡扣款（${parts}）。0% 利息：总额与一次付清完全相同。继续即表示你同意支付全部课程费用。`,
+  depositSubmit: (dep, plus, bal, days) => `你支付定金 ${dep}${plus}。其余 ${bal}${plus} 将在课程开始前 ${days} 天从这张卡扣款。`,
+  on: "，",
 };
 
 const JA = {
@@ -288,7 +338,7 @@ const __watched = async (req) => {
   try {
     const body = await req.json();
     const lang = SITE_LANGS.includes(body.lang) ? body.lang : "";
-    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL, ja: JA, ko: KO }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
+    const es = { es: ES, fr: FR, it: IT, de: DE, pt: PT, pl: PL, ja: JA, ko: KO, "zh-tw": ZH_TW, "zh-cn": ZH_CN }[lang] || null; // the wording in the booking language (named "es" from when Spanish was the only one)
     const langPath = lang ? "/" + lang : "";
     const slug = body.slug;
     const option = body.option || "full";
@@ -652,7 +702,7 @@ const __watched = async (req) => {
       cancel_url: `${origin}${langPath}/c/${course.slug}/`,
     };
     if (lang) {
-      session.locale = lang;
+      session.locale = STRIPE_LOCALE[lang] || lang;
       // the emails after booking go out in this language too
       session.metadata.site_language = lang;
     }

@@ -28,7 +28,10 @@
 // /es/ in front, except the places that are English only (the shop, the
 // staff portal, files).
 
-export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko"];
+// zh-tw = Chinese for Taiwan (Traditional), zh-cn = Chinese for China
+// (Simplified), 18 Dec 2026. Codes are full locale tags so dates and
+// country names come out right.
+export const LANGUAGES = ["es", "fr", "it", "de", "pt", "pl", "ja", "ko", "zh-tw", "zh-cn"];
 // Open to everyone (Nathan, 17 Dec 2026; French added the same day): in the language menu and on
 // Google. The others are only for reviewers with the preview link (see
 // netlify/edge-functions/lang.js); anyone else is sent to the English page.
