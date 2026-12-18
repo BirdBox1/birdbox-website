@@ -343,7 +343,10 @@ function draw(svgId, mode) {
     // when nothing lifts (flat on the floor) it simply settles
     const pelvisPts = front.slice(0, 3), rest = front.slice(3), ok = [];
     for (let t = -40; t <= 40; t += 0.25) { const fp = Math.max(...pelvisPts.map((p) => rot(p, t)[0])), fo = Math.max(...rest.map((p) => rot(p, t)[0])); if (fp >= fo + 2) ok.push(t); }
-    lev = ok.length ? (ok[0] + ok[ok.length - 1]) / 2 : settle(front, com);
+    // of the angles where the pelvis is what touches, take the one that puts the fingertips and the toes at the
+    // same height: chest and legs lift evenly, the line from fingertips to toes parallel to the floor (Nathan 18 Dec)
+    const gap = (t) => Math.abs(rot(b.Ha, t)[0] - rot(near.t, t)[0]);
+    lev = ok.length ? ok.reduce((m, t) => (gap(t) < gap(m) ? t : m), ok[0]) : settle(front, com);
     var floorY = -Math.max(...front.map((p) => rot(p, lev)[0]));
   }
   const U = (p) => { if (floor) { const q = rot(p, lev); return [q[1], -q[0]]; } return p; };
