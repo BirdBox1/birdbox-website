@@ -200,7 +200,7 @@
     de: {
       on: "Wir nutzen Werbe-Cookies von Meta, um zu sehen, welche unserer Anzeigen Menschen zu unseren Kursen führen. Für die Funktion der Website sind sie nicht nötig. Du kannst sie hier ausschalten.",
       off: "Wir nutzen Werbe-Cookies von Meta, um zu sehen, welche unserer Anzeigen Menschen zu unseren Kursen führen. Für die Funktion der Website sind sie nicht nötig, und wir setzen sie nur mit deiner Zustimmung.",
-      privacy: "Datenschutzhinweis", reject: "Ablehnen", accept: "Akzeptieren",
+      privacy: "Datenschutzerklärung", reject: "Ablehnen", accept: "Akzeptieren",
       switchOff: "Ausschalten", keepOn: "Eingeschaltet lassen", label: "Cookies", settings: "Cookie-Einstellungen"
     },
     es: {

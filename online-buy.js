@@ -185,7 +185,7 @@
       vatInfo: "Bei Käufen aus der EU und dem Vereinigten Königreich fällt MwSt. an, zum Satz des Landes, in dem du wohnst. ",
       paidSite: "Sobald du bezahlt hast, schicken wir dir per E-Mail, wie du dich auf dieser Website einloggst – der Kurs ist dann schon in deinem Konto.",
       paidLw: "Sobald du bezahlt hast, bekommst du deinen BirdBox Academy-Zugang per E-Mail – der Kurs ist dann schon in deinem Konto.",
-      already: "Schon eingeloggt? ", mine: "Zu meinen Kursen →", lwLogin: "Bei BirdBox Academy einloggen →",
+      already: "Kurs bereits gebucht? ", mine: "Zu meinen Kursen →", lwLogin: "Bei BirdBox Academy einloggen →",
       needCountry: "Wähle zuerst, wo du wohnst.",
       retry: " Bitte versuch es noch einmal oder schreib an info@birdboxcoaching.com.",
       sale: function (p, end) { return "Black Friday: " + p + " % Rabatt, bis " + end + "."; },
@@ -215,7 +215,9 @@
   // Named in the chosen course language, so a Spanish buyer reads España.
   var countryLists = {};
   function countries() {
-    var lang = WORDS[state.language] ? state.language : "en";
+    // The page's own language first (same as the words in the box), so a
+    // German page lists "Tschad" and "Georgien" (Sarah, 18 Dec 2026).
+    var lang = WORDS[window.BB_LANG] ? window.BB_LANG : WORDS[state.language] ? state.language : "en";
     if (countryLists[lang]) return countryLists[lang];
     var names = null;
     try { names = new Intl.DisplayNames([lang], { type: "region" }); } catch (e) { names = null; }

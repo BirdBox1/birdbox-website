@@ -326,10 +326,10 @@ export function stripLang(path) {
 // Only write when something changes. Writing the same value again still
 // counts as a change to the browser, which would wake runtime.js's
 // watcher again, for ever.
-// Spanish writes the euro sign after the amount: "150 €", "4.500 €" (Marcus's
+// Spanish and German write the euro sign after the amount: "150 €", "4.500 €" (Marcus's
 // review, 18 Dec 2026). Prices built by code or left as numbers only ("€150")
 // are turned round here.
-const EURO_AFTER = { es: true };
+const EURO_AFTER = { es: true, de: true }; // German too (Sarah, 18 Dec 2026)
 function euroAfter(lang, s) {
   if (!EURO_AFTER[lang] || typeof s !== "string" || s.indexOf("€") < 0) return s;
   return s.replace(/€\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d,])/g,
