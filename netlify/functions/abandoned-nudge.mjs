@@ -147,7 +147,10 @@ async function offerHelp(row, course) {
 function build(row, course, lang) {
   const first = (row.first_name || "").trim().split(" ")[0] || "there";
   const link = `${SITE_URL}/c/${course.slug}/`;
-  const where = [course.city, countryIn(course.country, lang)].filter(Boolean).join(", ");
+  // the title usually names the city already ("TCC Level 1 — Sevilla"):
+  // then the place is not added again ("Sevilla en Sevilla", Marcus, 18 Dec 2026)
+  const named = course.city && String(course.title || "").toLowerCase().includes(String(course.city).toLowerCase());
+  const where = named ? "" : [course.city, countryIn(course.country, lang)].filter(Boolean).join(", ");
 
   const when = course.starts_at
     ? new Date(course.starts_at).toLocaleDateString(lang === "en" ? "en-GB" : lang, {
