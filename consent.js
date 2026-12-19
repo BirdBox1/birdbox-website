@@ -233,6 +233,12 @@
       privacy: "Polityka prywatności", reject: "Odrzuć", accept: "Akceptuj",
       switchOff: "Wyłącz", keepOn: "Pozostaw włączone", label: "Cookies", settings: "Ustawienia cookies"
     },
+    nl: {
+      on: "We gebruiken advertentiecookies van Meta om te zien welke advertenties mensen naar onze cursussen leiden. De website heeft ze niet nodig om te werken. Je kunt ze hier uitzetten.",
+      off: "We gebruiken advertentiecookies van Meta om te zien welke advertenties mensen naar onze cursussen leiden. De website heeft ze niet nodig om te werken, en we zetten ze alleen aan met jouw toestemming.",
+      privacy: "Privacyverklaring", reject: "Weigeren", accept: "Accepteren",
+      switchOff: "Uitzetten", keepOn: "Aan laten", label: "Cookies", settings: "Cookie-instellingen"
+    },
     "zh-tw": {
       on: "我們使用 Meta 廣告 Cookie，了解哪些廣告讓大家找到我們的課程。網站運作不需要這些 Cookie，你可以在這裡關閉。",
       off: "我們使用 Meta 廣告 Cookie，了解哪些廣告讓大家找到我們的課程。網站運作不需要這些 Cookie，未經你同意我們不會啟用。",

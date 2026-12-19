@@ -22,7 +22,7 @@ import { db } from "../lib/directory.mjs";
 
 // Kept in step with LANGUAGES in i18n/core.js. Add a language here when
 // it is added there, or its visits count as English.
-const LANGS = new Set(["es", "fr", "it", "de", "pt", "pl", "ja", "ko", "zh-tw", "zh-cn"]);
+const LANGS = new Set(["es", "fr", "it", "de", "pt", "pl", "ja", "ko", "zh-tw", "zh-cn", "nl"]);
 
 // Search engines, link previews and test tools that run page scripts.
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|embedly|whatsapp|telegram|discord|curl|wget|python|node-fetch|axios|playwright|puppeteer|phantom|selenium/i;

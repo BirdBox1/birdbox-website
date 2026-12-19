@@ -160,8 +160,8 @@ function build(row, course, lang) {
     : null;
 
   const name = levelIn(course.title, lang);
-  const IN = { en: " in ", es: " en ", fr: " à ", it: " a ", de: " in ", pt: " em ", pl: ", ", ja: "、", ko: ", ", "zh-tw": "，", "zh-cn": "，" }[lang] || " in ";
-  const ON = { en: " on ", es: " el ", fr: " le ", it: " il ", de: " am ", pt: " a ", pl: ", ", ja: "、", ko: ", ", "zh-tw": "，", "zh-cn": "，" }[lang] || " on ";
+  const IN = { en: " in ", es: " en ", fr: " à ", it: " a ", de: " in ", pt: " em ", pl: ", ", ja: "、", ko: ", ", "zh-tw": "，", "zh-cn": "，", nl: " in " }[lang] || " in ";
+  const ON = { en: " on ", es: " el ", fr: " le ", it: " il ", de: " am ", pt: " a ", pl: ", ", ja: "、", ko: ", ", "zh-tw": "，", "zh-cn": "，", nl: " op " }[lang] || " on ";
   const title = name + (where ? IN + where : "") + (when ? ON + when : "");
 
   // Written the way it would be written by hand, because that is why

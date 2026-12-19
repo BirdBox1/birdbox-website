@@ -20,6 +20,7 @@ import ja from "../../i18n/ja.json" with { type: "json" };
 import ko from "../../i18n/ko.json" with { type: "json" };
 import zhTw from "../../i18n/zh-tw.json" with { type: "json" };
 import zhCn from "../../i18n/zh-cn.json" with { type: "json" };
+import nl from "../../i18n/nl.json" with { type: "json" };
 
 const SITE = "https://birdboxcoaching.com";
 
@@ -31,7 +32,7 @@ const SITE = "https://birdboxcoaching.com";
 const PREVIEW_KEY = "birdbox-review";
 const PREVIEW_COOKIE = "bb_preview";
 
-const DICTS = { es: addCountries(makeDict(es), "es"), fr: addCountries(makeDict(fr), "fr"), it: addCountries(makeDict(it), "it"), de: addCountries(makeDict(de), "de"), pt: addCountries(makeDict(pt), "pt"), pl: addCountries(makeDict(pl), "pl"), ja: addCountries(makeDict(ja), "ja"), ko: addCountries(makeDict(ko), "ko"), "zh-tw": addCountries(makeDict(zhTw), "zh-tw"), "zh-cn": addCountries(makeDict(zhCn), "zh-cn") };
+const DICTS = { es: addCountries(makeDict(es), "es"), fr: addCountries(makeDict(fr), "fr"), it: addCountries(makeDict(it), "it"), de: addCountries(makeDict(de), "de"), pt: addCountries(makeDict(pt), "pt"), pl: addCountries(makeDict(pl), "pl"), ja: addCountries(makeDict(ja), "ja"), ko: addCountries(makeDict(ko), "ko"), "zh-tw": addCountries(makeDict(zhTw), "zh-tw"), "zh-cn": addCountries(makeDict(zhCn), "zh-cn"), nl: addCountries(makeDict(nl), "nl") };
 
 export default async (request) => {
   const url = new URL(request.url);
@@ -117,4 +118,4 @@ export default async (request) => {
   return new Response("<!DOCTYPE html>\n" + document.documentElement.outerHTML, { status: res.status, headers });
 };
 
-export const config = { path: ["/es", "/es/*", "/fr", "/fr/*", "/it", "/it/*", "/de", "/de/*", "/pt", "/pt/*", "/pl", "/pl/*", "/ja", "/ja/*", "/ko", "/ko/*", "/zh-tw", "/zh-tw/*", "/zh-cn", "/zh-cn/*"] };
+export const config = { path: ["/es", "/es/*", "/fr", "/fr/*", "/it", "/it/*", "/de", "/de/*", "/pt", "/pt/*", "/pl", "/pl/*", "/ja", "/ja/*", "/ko", "/ko/*", "/zh-tw", "/zh-tw/*", "/zh-cn", "/zh-cn/*", "/nl", "/nl/*"] };
