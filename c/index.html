@@ -631,7 +631,7 @@ async function load() {
 
   const { data: course, error } = await db
     .from("courses")
-    .select("id, brand, type, level, title, slug, summary, description, movements, workshop_focus, day_shape_override, venue_name, address, city, country, starts_at, ends_at, timezone, capacity, price_cents, deposit_cents, currency, status, language, image_url")
+    .select("id, brand, type, level, title, slug, summary, description, movements, workshop_focus, day_shape_override, venue_name, address, city, state, country, starts_at, ends_at, timezone, capacity, price_cents, deposit_cents, currency, status, language, image_url")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -732,7 +732,9 @@ async function load() {
 
   // City — Country, e.g. London — United Kingdom, Austin — TX
   $("where").textContent =
-    [course.city, course.country].filter(Boolean).join(" — ");
+    [course.country === "US" && course.state && course.city
+      ? course.city + ", " + course.state : course.city, course.country]
+      .filter(Boolean).join(" — ");
 
   state.money = (cents) => new Intl.NumberFormat(window.BB_LANG || undefined, {
     style: "currency", currency: course.currency || "EUR", maximumFractionDigits: 0,

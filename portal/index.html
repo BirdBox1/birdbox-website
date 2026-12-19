@@ -309,6 +309,7 @@
     .tabsort select { flex: 1 1 auto; }
   }
   .course .line { font-size: 0.85rem; color: var(--muted); margin-top: 0.1rem; }
+  .course .line .gym { color: var(--ink); font-weight: 600; }
   .course .flags { margin-top: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
 
   .copy {
@@ -3645,7 +3646,7 @@ async function loadCourses() {
   alertBox.innerHTML = "";
   list.innerHTML = '<p class="empty">Loading…</p>';
 
-  const cols = "id, brand, type, level, title, city, country, starts_at, ends_at, timezone, capacity, currency, status, slug, archived, grants_online_course, completed_at, issues_certificate, host_name, host_email, host2_name, host2_email, host_spots, prepaid_spots, created_at";
+  const cols = "id, brand, type, level, title, city, state, venue_name, country, starts_at, ends_at, timezone, capacity, currency, status, slug, archived, grants_online_course, completed_at, issues_certificate, host_name, host_email, host2_name, host2_email, host_spots, prepaid_spots, created_at";
 
   let all = [];
     if (isAdmin() || isSupport()) {
@@ -3765,6 +3766,19 @@ async function loadCourses() {
         }
       }
     }
+  }
+
+  // Admins only: which live courses have had the host email with the
+  // codes. Same rule as the course page's host button: one with a
+  // sent_at. If it cannot be read, no pill rather than a wrong one.
+  const hostSent = {};
+  if (isAdmin() && tab === "live" && rows.length) {
+    const { data: hostRows, error: hErr } = await db.from("course_emails")
+      .select("course_id, sent_at")
+      .in("course_id", rows.map((c) => c.id))
+      .eq("kind", "host")
+      .not("sent_at", "is", null);
+    if (!hErr) for (const h of hostRows || []) hostSent[h.course_id] = true;
   }
 
   // Admins only: the money still to come on each course, so the card
@@ -4078,8 +4092,19 @@ async function loadCourses() {
         el.querySelector(".topright").append(onEl);
       }
     }
-    el.querySelector(".line").textContent =
-      [c.city, countryName(c.country)].filter(Boolean).join(", ") || "Location to be confirmed";
+    // The gym, then where it is — with the state for a US course, as
+    // US cities are only clear with one (Michaela, 19 Dec 2026).
+    const lineEl = el.querySelector(".line");
+    const place = [c.city, c.country === "US" ? c.state : null, countryName(c.country)]
+      .filter(Boolean).join(", ") || "Location to be confirmed";
+    if (c.venue_name) {
+      const gym = document.createElement("b");
+      gym.className = "gym";
+      gym.textContent = c.venue_name;
+      lineEl.append(gym, " · " + place);
+    } else {
+      lineEl.textContent = place;
+    }
 
     const flags = el.querySelector(".flags");
     const tagEl = document.createElement("span");
@@ -4114,6 +4139,11 @@ async function loadCourses() {
     if (isAdmin() && !isPast(c) && !hasLead[c.id] && c.status !== "draft") {
       const due = days >= 0 && days <= LEAD_DAYS_OUT;
       add("no lead", due ? "nolead due" : "nolead");
+    }
+    // Whether the host has had their email with the codes, so nobody
+    // has to open the course to find out (Michaela, 19 Dec 2026).
+    if (isAdmin() && !isPast(c) && c.status !== "draft" && hostSent[c.id]) {
+      add("host codes sent", "on");
     }
     if (isLow) add(`${taken} booked · ${days}d away`, "low");
 
