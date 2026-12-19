@@ -259,7 +259,10 @@
     display: flex; justify-content: space-between; align-items: baseline;
     gap: 0.75rem; flex-wrap: wrap;
   }
-  .course .title { font-weight: 650; letter-spacing: -0.01em; }
+  /* The title keeps room for itself and the money lines wrap within
+     the right-hand block, so a long euro figure no longer pushes the
+     whole block under the title. */
+  .course .title { font-weight: 650; letter-spacing: -0.01em; flex: 1 1 12rem; min-width: 0; }
   .course .when { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
 
   /* How full it is, top right. Quiet until it matters — amber when
@@ -267,8 +270,10 @@
      because those are the two states worth noticing from a list. */
   .course .topright {
     display: flex; align-items: baseline; gap: 0.55rem;
-    white-space: nowrap; flex: none; flex-wrap: wrap; justify-content: flex-end;
+    white-space: nowrap; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end;
   }
+  .course .topright > .card-income, .course .topright > .card-expected,
+  .course .topright > .card-failed, .course .topright > .card-online { white-space: normal; }
   .course .seats {
     font-size: 0.78rem; font-weight: 650; font-variant-numeric: tabular-nums;
     color: var(--muted); border: 1px solid var(--rule); border-radius: 3px;
