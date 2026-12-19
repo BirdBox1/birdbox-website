@@ -2291,7 +2291,7 @@
 <style>
   /* The shared dialog style shouts its inputs (built for typed
      confirmations). Names, emails and addresses read normally here. */
-  #giwrap .dialog input, #gpwrap .dialog input, #smwrap .dialog input {
+  #giwrap .dialog input, #gpwrap .dialog input, #smwrap .dialog input, #wcwrap .dialog input {
     letter-spacing: normal; font-weight: 400; text-transform: none;
   }
   #gi-sum { background: var(--bg, #f6f6f6); border: 1px solid var(--rule); border-radius: 6px;
@@ -3657,7 +3657,7 @@ async function loadCourses() {
   alertBox.innerHTML = "";
   list.innerHTML = '<p class="empty">Loading…</p>';
 
-  const cols = "id, brand, type, level, title, city, state, venue_name, country, starts_at, ends_at, timezone, capacity, currency, status, slug, archived, grants_online_course, completed_at, issues_certificate, host_name, host_email, host2_name, host2_email, host_spots, prepaid_spots, created_at";
+  const cols = "id, brand, type, level, title, language, city, state, venue_name, country, starts_at, ends_at, timezone, capacity, currency, status, slug, archived, grants_online_course, completed_at, issues_certificate, host_name, host_email, host2_name, host2_email, host_spots, prepaid_spots, created_at";
 
   let all = [];
     if (isAdmin() || isSupport()) {
@@ -10888,6 +10888,24 @@ function welcomeDraft(course, reg) {
   // The title already carries the city — "TCC Level 1 — Munich" — so
   // adding it again reads as "Munich in Munich".
   const me_ = (me && me.full_name) || "your lead coach";
+
+  // Spanish courses start in Spanish (Marcus, 19 Dec 2026). Other
+  // languages stay English until someone has reviewed a translation.
+  if (course.language === "es") {
+    const yo = (me && me.full_name) || "tu coach principal";
+    return {
+      subject: `${course.title}: seré tu coach principal`,
+      body:
+        `Hola {{first_name}}:\n\n` +
+        `¡Qué alegría ver que te has inscrito en el ${course.title}! ` +
+        `Me llamo ${yo} y seré tu coach principal en el seminario.\n\n` +
+        `Tengo muchas ganas de conocerte ese fin de semana. Si mientras ` +
+        `tanto tienes cualquier pregunta, no dudes en escribirme.\n\n` +
+        `Un saludo,\n` +
+        `${yo}`,
+    };
+  }
+
   return {
     subject: `Welcome to ${course.title} — I will be your lead coach`,
     body:
