@@ -5906,12 +5906,23 @@ function precourseFields(course, coachName, lang = "en") {
   // French writes "8h30", "9h00", "17h00", as Jeremy does (Nathan, 17 Dec 2026)
   const hhmm = (date) => {
     const t = instantToZoned(date.toISOString(), tz).time;
-    return lang === "fr" ? t.replace(/^0?(\d{1,2}):(\d\d)$/, "$1h$2") : t;
+    if (lang === "fr") return t.replace(/^0?(\d{1,2}):(\d\d)$/, "$1h$2");
+    // Japanese writes "8:30", not "08:30" (Guston, 21 Dec 2026)
+    if (lang === "ja") return t.replace(/^0(\d):/, "$1:");
+    return t;
   };
   // "Saturday 13 February" / "sábado 13 de febrero"
   const dayName = (date) => date.toLocaleDateString(locale, {
     weekday: "long", day: "numeric", month: "long", timeZone: safeZone(tz),
   }).replace(",", "");
+  // Japanese: "3月13日（土）" in sentences and "3月13日・土" inside
+  // brackets, as Guston writes them (21 Dec 2026)
+  const jaParts = (date) => [
+    date.toLocaleDateString("ja-JP", { month: "long", day: "numeric", timeZone: safeZone(tz) }),
+    date.toLocaleDateString("ja-JP", { weekday: "short", timeZone: safeZone(tz) }),
+  ];
+  const jaDate = (date) => { const [md, wd] = jaParts(date); return md + "（" + wd + "）"; };
+  const jaDot = (date) => { const [md, wd] = jaParts(date); return md + "・" + wd; };
 
   const arrive = new Date(start.getTime() - arriveMins * 60000);
   const day2Arrive = new Date(start.getTime() - 15 * 60000);
@@ -5924,8 +5935,11 @@ function precourseFields(course, coachName, lang = "en") {
     // always the real venue name (Nathan, 17 Dec 2026): openPrecourse stops without one
     venue: course.venue_name || "",
     address: addressLine(course, lang),
-    day1_date: dayName(start),
-    day2_date: end ? dayName(end) : "",
+    day1_date: lang === "ja" ? jaDate(start) : dayName(start),
+    day2_date: end ? (lang === "ja" ? jaDate(end) : dayName(end)) : "",
+    // only the Japanese templates use these
+    day1_dot: lang === "ja" ? jaDot(start) : dayName(start),
+    day2_dot: end ? (lang === "ja" ? jaDot(end) : dayName(end)) : "",
     arrive_time: hhmm(arrive),
     day2_arrive_time: hhmm(day2Arrive),
     start_time: hhmm(start),
@@ -5946,7 +5960,8 @@ function addressLine(course, lang = "en") {
     if (seen.includes(value.toLowerCase())) continue;
     parts.push(value);
   }
-  return parts.join(", ");
+  // Japanese joins with 、 not an English comma (Guston, 21 Dec 2026)
+  return parts.join(lang === "ja" ? "、" : ", ");
 }
 
 // The country in the email's language ("Spain" / "España").
