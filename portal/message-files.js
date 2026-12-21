@@ -43,7 +43,9 @@ const SHOT_QUALITY = 0.85;
 const MAX_BYTES = 15 * 1024 * 1024;
 
 let me = null;
-let pending = null;      // the file chosen but not yet sent
+let pending = null;      // the files chosen but not yet sent (a list)
+// Several at once (Mel, 18 Dec 2026): up to ten in one go.
+const MAX_FILES = 10;
 let lastThread = null;   // who the box was last typed into
 let showingFiles = false;
 let mountingFiles = false;
@@ -462,6 +464,7 @@ function mountButton() {
   input.type = "file";
   input.id = "dmf-file";
   input.accept = "image/*,application/pdf";
+  input.multiple = true;
   input.style.display = "none";
 
   const btn = document.createElement("button");
@@ -477,20 +480,36 @@ function mountButton() {
   btn.addEventListener("click", () => input.click());
 
   input.addEventListener("change", async () => {
-    const file = input.files && input.files[0];
+    const chosen = [...(input.files || [])];
     input.value = "";
-    if (!file) return;
+    if (!chosen.length) return;
 
-    if (file.size > MAX_BYTES) {
-      note.textContent = "That file is too big — 15MB is the limit.";
+    const tooMany = chosen.length > MAX_FILES;
+    const tooBig = chosen.filter((f) => f.size > MAX_BYTES);
+    const files = chosen.filter((f) => f.size <= MAX_BYTES).slice(0, MAX_FILES);
+    if (!files.length) {
+      note.textContent = tooBig.length === 1
+        ? "That file is too big — 15MB is the limit."
+        : "Those files are too big — 15MB each is the limit.";
       pending = null;
       return;
     }
 
     note.textContent = "Preparing…";
-    const body = await shrink(file);
-    pending = { body, name: file.name, type: file.type || "application/octet-stream" };
-    note.textContent = "Ready to send: " + file.name;
+    const list = [];
+    for (const file of files) {
+      const body = await shrink(file);
+      list.push({ body, name: file.name, type: file.type || "application/octet-stream" });
+    }
+    pending = list;
+
+    const left = [];
+    if (tooBig.length) left.push(`${tooBig.length} left out: over 15MB`);
+    if (tooMany) left.push(`only the first ${MAX_FILES} are sent`);
+    note.textContent = (list.length === 1
+      ? "Ready to send: " + list[0].name
+      : `Ready to send ${list.length} files: ` + list.map((f) => f.name).join(", "))
+      + (left.length ? " (" + left.join("; ") + ")" : "");
     btn.textContent = "Change";
   });
 
@@ -525,17 +544,23 @@ async function onSend() {
   const to = await currentThread();
   if (!to) { note.textContent = "Open a conversation first."; return; }
 
-  const file = pending;
+  const files = pending;
   pending = null;
-  note.textContent = "Sending the file…";
+  note.textContent = files.length === 1 ? "Sending the file…" : `Sending ${files.length} files…`;
 
-  try {
+  const upload = async (file) => {
     const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
     const path = `${me.id}/${to}/${Date.now()}-${Math.random().toString(36).slice(2,7)}.${ext}`;
-
     const { error } = await db.storage.from("chat-files")
       .upload(path, file.body, { contentType: file.type, upsert: false });
     if (error) throw new Error(error.message);
+    return path;
+  };
+
+  let done = 0;
+  try {
+    const file = files[0];
+    const path = await upload(file);
 
     // Give the portal a moment to write its own row, then attach to it.
     await new Promise((r) => setTimeout(r, 700));
@@ -563,12 +588,30 @@ async function onSend() {
       }).eq("id", row.id);
       if (updErr) throw new Error(updErr.message);
     }
+    done = 1;
+
+    // The rest go as messages of their own, one after another, in the
+    // order they were chosen.
+    for (const more of files.slice(1)) {
+      note.textContent = `Sending ${done + 1} of ${files.length}…`;
+      const p = await upload(more);
+      const { error: e2 } = await db.from("direct_messages").insert({
+        sender_id: me.id, recipient_id: to, body: "",
+        file_path: p, file_name: more.name,
+        mime_type: more.type, size_bytes: more.body.size || null,
+      });
+      if (e2) throw new Error(e2.message);
+      done += 1;
+    }
 
     note.textContent = "";
     $(BTN_ID).textContent = "Attach";
     decorate().catch(() => {});
   } catch (err) {
-    note.textContent = "Could not send that file: " + err.message;
+    note.textContent = (files.length === 1
+      ? "Could not send that file: "
+      : `${done} of ${files.length} sent. The rest did not go: `) + err.message;
+    decorate().catch(() => {});
   }
 }
 
