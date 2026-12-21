@@ -706,6 +706,9 @@ const LANG = { en: "English", es: "Español", fr: "Français", it: "Italiano", d
 // To add one (e.g. TGC), add its brand and level here.
 const PORTFOLIOS = {
   tcc1: { en: "/learn/portfolio/", es: "/learn/portfolio/es/" },
+  // TGC: English course only. The older es/fr/it courses have no portfolio buttons,
+  // so tasks could never unlock there (21 Dec 2026).
+  tgc1: { en: "/learn/portfolio/tgc/", onlyOwn: true },
   tec: { en: "/learn/portfolio/tec/" },
 };
 function portfolioFor(c) {
@@ -713,7 +716,8 @@ function portfolioFor(c) {
   const level = (String(c.level || "").match(/\d+/) || [""])[0];
   const p = PORTFOLIOS[brand + level] || PORTFOLIOS[brand];
   if (!p) return null;
-  return p[c.language] ? { href: p[c.language], own: true } : { href: p.en, own: false };
+  if (p[c.language]) return { href: p[c.language], own: true };
+  return p.onlyOwn ? null : { href: p.en, own: false };
 }
 
 // The first page: one tile per course family. Tiles for families the learner owns open
