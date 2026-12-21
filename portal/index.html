@@ -3739,7 +3739,7 @@ async function loadCourses() {
   // numbers decide whether a course looks viable.
   const booked = {}, income = {}, namedOn = {};
   const { data: regs } = await db.from("registrations")
-    .select("id, course_id, payment_status, status, amount_paid_cents, invoice_id")
+    .select("id, course_id, payment_status, status, amount_paid_cents, invoice_id, discount_code")
     .in("course_id", rows.map((c) => c.id));
   for (const r of regs || []) {
     if (r.invoice_id) namedOn[r.invoice_id] = (namedOn[r.invoice_id] || 0) + 1;
@@ -3790,6 +3790,29 @@ async function loadCourses() {
       .eq("kind", "host")
       .not("sent_at", "is", null);
     if (!hErr) for (const h of hostRows || []) hostSent[h.course_id] = true;
+  }
+
+  // And whether the host's free places have all been taken up: every
+  // use of the host code is a live booking (Nathan, 21 Dec 2026).
+  // Counted from bookings, not the code's own counter, so a host
+  // booking cancelled since does not count as used.
+  const hostTaken = {};
+  if (isAdmin() && tab === "live" && Object.keys(hostSent).length) {
+    const { data: codes, error: dErr } = await db.from("discount_codes")
+      .select("course_id, code, max_redemptions")
+      .in("course_id", Object.keys(hostSent))
+      .like("label", "Host places%");
+    if (!dErr) {
+      for (const d of codes || []) {
+        if (!d.max_redemptions) continue;
+        const used = (regs || []).filter((r) =>
+          r.course_id === d.course_id &&
+          String(r.discount_code || "").toUpperCase() === d.code.toUpperCase() &&
+          (r.status || "active") === "active" &&
+          r.payment_status !== "refunded" && r.payment_status !== "failed").length;
+        if (used >= d.max_redemptions) hostTaken[d.course_id] = true;
+      }
+    }
   }
 
   // Admins only: the money still to come on each course, so the card
@@ -4154,7 +4177,8 @@ async function loadCourses() {
     // Whether the host has had their email with the codes, so nobody
     // has to open the course to find out (Michaela, 19 Dec 2026).
     if (isAdmin() && !isPast(c) && c.status !== "draft" && hostSent[c.id]) {
-      add("host codes sent", "on");
+      if (hostTaken[c.id]) add("host codes registered", "done");
+      else add("host codes sent", "on");
     }
     if (isLow) add(`${taken} booked · ${days}d away`, "low");
 
