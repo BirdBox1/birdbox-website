@@ -256,6 +256,39 @@ $("l-link").addEventListener("click", async () => {
   $("l-msg").className = "msg ok"; $("l-msg").textContent = "If that email has a course, a login link is on its way. Tap it and you come straight back here.";
 });
 
+// Every lesson up to the one the learner has reached in the course opens here,
+// and is saved, so going back to an earlier lesson never locks it again
+// (Nathan, 21 Dec 2026). Course lesson ids (TGC L1 English, in order) to portfolio lessons;
+// the two exam lessons count as past Lesson 17.
+const TGC_EN_COURSE = "0fe263e3-943b-480c-927e-8b7f80390b1a";
+const LESSON_UNIT = {
+  "IzPZG6EilebGJGlTwatefNdSjreagH_L": 1, "N4GO4CO01m4DtJe83PulniVsiahUMhTy": 2,
+  "q_iNgG_ftwunqz2SeGMmNipuK7H_ka3v": 3, "UnMl26SeUYhw_lfXEYbcDdhIzfkQ37A0": 4,
+  "8eEI-AW8_kzqM7THp_LGXdtSc5-acV5a": 5, "hBaLYTxLv0nJaD17mSKoz7vOrX2mIxvS": 6,
+  "wr0Wqg5l4yu9ImShkVcOPu3bJmiLvZHk": 7, "yilIcsEURga7VdfJirzeO8qUCVGy80cU": 8,
+  "a9FyP4UY0YyqUZai7-uSP0Tl9cjAyDXm": 9, "0cOuqSGitMa7C89GOpA_FMSEoE-7splE": 10,
+  "KQSItu1GGsuQhaL9Bhy87XVWTCgukIuW": 11, "GwecbfYejE34Tp-Nnj7UAV3486w0NIrQ": 12,
+  "Qss0t4RGDF2d1n98qp94hy6rMr8H1zqF": 13, "fFvtsY2zx-MNhShdOrk5MYrZfy9D-tcm": 14,
+  "_YO7Lq2kq9NuiD_11VjR53C2WEjCzhvX": 15, "sssRLBvoegYW1Nnsjuwy9Vu6KLWNXHYx": 16,
+  "Jb7W0D3Dky-2Q0W1BLN8-EGbnqfcU3iQ": 17, "BE-x_KB7F6P-c_x_t7mSZhcEk2fYQv_a": 18,
+  "FbwzLExG-HdGpLll1AUbYgqUQPgMVbfU": 18,
+};
+async function openReached(unl) {
+  try {
+    const { data: att } = await db.from("learn_attempts").select("cmi")
+      .eq("user_id", session.user.id).eq("course_id", TGC_EN_COURSE);
+    let far = 0;
+    for (const a of att || []) {
+      const m = String((a.cmi && a.cmi.location) || "").match(/lessons\/([^/?#]+)/);
+      if (m && LESSON_UNIT[m[1]]) far = Math.max(far, LESSON_UNIT[m[1]]);
+    }
+    const add = UNITS.filter((u) => u.n <= far).flatMap((u) => u.tools).filter((t) => !unl.has(t));
+    if (!add.length) return;
+    add.forEach((t) => unl.add(t));
+    await db.from("learn_portfolio").upsert({ user_id: session.user.id, tool: "_unlocked", data: { tools: [...unl] } }, { onConflict: "user_id,tool" });
+  } catch (e) { /* the buttons in the course still open each lesson */ }
+}
+
 async function boot() {
   // A lesson button: go straight to the task (it records that the learner reached it).
   const short = new URLSearchParams(location.search).get("tool");
@@ -267,6 +300,7 @@ async function boot() {
   const { data: rows } = await db.from("learn_portfolio").select("tool, data").eq("user_id", session.user.id);
   const byTool = Object.fromEntries((rows || []).map((r) => [r.tool, r]));
   const unl = new Set((byTool._unlocked && byTool._unlocked.data && byTool._unlocked.data.tools) || []);
+  await openReached(unl);
   let everything = false;
   try { const { data: st } = await db.from("learn_all_access").select("email").eq("email", session.user.email).maybeSingle(); everything = !!st; } catch (e) {}
 
