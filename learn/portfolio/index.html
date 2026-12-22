@@ -4381,7 +4381,7 @@ function anMap() {
   const el = (tag, attrs, parent) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; };
   const quizTap = anMode === "quiz" && anQuiz && anQuiz.q && anQuiz.q.type === "tap";
   const quizName = anMode === "quiz" && anQuiz && anQuiz.q && anQuiz.q.type === "name" ? anQuiz.q.id : null;
-  const hi = quizTap ? null : quizName || (anSelHidden ? null : anSel);
+  const hi = quizTap ? null : quizName || (anSelHidden || anMode === "quiz" ? null : anSel); // during a question, never show a leftover muscle
   const mid = AN_IMG[anView].mid;
   const pathsOf = (m) => { const p = []; if (m.view === anView) p.push(m.d); if (m.alsoFront && anView === "front") p.push(m.alsoFront); if (m.alsoBack && anView === "back") p.push(m.alsoBack); return p; };
   const both = (d) => [d, anMir(d, mid)];
@@ -4419,7 +4419,7 @@ function anMap() {
     el("path", { d, class: "an-on-line" }, dots);
   }
   const m = AN.find((x) => x.id === anSel);
-  if (!quizTap && !quizName && !anSelHidden && m && m.view === anView) {
+  if (anMode !== "quiz" && !anSelHidden && m && m.view === anView) {
     el("line", { x1: m.o[0], y1: m.o[1], x2: m.i[0], y2: m.i[1], stroke: "#fff", "stroke-width": 3, "stroke-dasharray": "8 6", "stroke-linecap": "round" }, dots);
     el("circle", { cx: m.o[0], cy: m.o[1], r: 11, fill: "#1F6FB2", stroke: "#fff", "stroke-width": 3.5 }, dots);
     el("circle", { cx: m.i[0], cy: m.i[1], r: 11, fill: "#E08A2E", stroke: "#fff", "stroke-width": 3.5 }, dots);
