@@ -597,6 +597,12 @@ async function moveStart(email, tier, context) {
 // back", and instead of 7 more free days the first €35 is taken the day
 // after their trial ends. Past members keep their 7 free days.
 const TRIAL_OFFER = "trial offer";
+// Free time that starts when they join (Nathan, 22 Dec 2026: Barney's trial
+// follow-ups, Fellipe and Susanna): a row with source "free until" and a
+// first_charge_on. They have no free place of their own yet: joining gives
+// them the programming now, with the card taken and nothing charged until
+// first_charge_on. Ernesto's kind (free months already running) is unchanged.
+const FREE_UNTIL = "free until";
 const COMEBACK_CENTS = 3500, COMEBACK_FREE_DAYS = 7;
 async function comebackOffer(email) {
   const { data } = await train().from("comeback_offers").select("*").eq("email", email).maybeSingle();
@@ -720,7 +726,7 @@ async function comebackView(user, email) {
   if (await onPlan(user, email, !!o.first_charge_on)) return null;
   if (o.first_charge_on) {
     const first = firstChargeOn(o);
-    return { free_months: true, trial: false, first_name: o.first_name, deadline: o.offer_until, cents: COMEBACK_CENTS, normal_cents: await tier2Normal(),
+    return { free_months: true, free_start: o.source === FREE_UNTIL, trial: false, first_name: o.first_name, deadline: o.offer_until, cents: COMEBACK_CENTS, normal_cents: await tier2Normal(),
       free_until: new Date(new Date(o.first_charge_on + "T12:00:00Z").getTime() - 86400000).toISOString().slice(0, 10), first_charge: first ? new Date(first * 1000).toISOString().slice(0, 10) : null };
   }
   const trial = o.source === TRIAL_OFFER;
@@ -743,7 +749,9 @@ async function comebackStart(user, email, context) {
   const lastDay = trial ? await trialLastDay(user, email) : null;
   const firstAt = months ? firstChargeOn(o) : comebackFirstCharge(trial, lastDay);
   const first = firstAt ? new Date(firstAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
-  const note = months ? (first ? "Your free months carry on. Nothing is taken until " + first + "; cancel before then in BirdBox Learn and you pay nothing."
+  const note = months && o.source === FREE_UNTIL ? (first ? "Your programming starts today, free. Nothing is taken until " + first + "; cancel before then in BirdBox Learn and you pay nothing."
+      : "Your free time is over, so your first month starts today.")
+    : months ? (first ? "Your free months carry on. Nothing is taken until " + first + "; cancel before then in BirdBox Learn and you pay nothing."
       : "Your free months are ending, so your first month starts today.")
     : !trial ? "Your first 7 days are free. Nothing is taken until " + first + "; cancel before then in BirdBox Learn and you pay nothing."
     : first ? "Your free trial carries on. Nothing is taken until " + first + ", the day after it ends; cancel before then in BirdBox Learn and you pay nothing."

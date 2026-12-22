@@ -2695,13 +2695,20 @@ function comebackCard(m) {
   const trial = !!m.trial;
   // on free months we gave them (Nathan, 7 Dec 2026): keep going after them
   const months = !!m.free_months;
+  // free time that starts when they join (22 Dec 2026): no free months yet
+  const fresh = months && !!m.free_start;
   c.append(el("p", "k", trial || months ? "Your offer" : "Your welcome back offer"),
-    el("h3", null, months ? (m.first_name ? m.first_name + ", k" : "K") + "eep going after your free months"
+    el("h3", null, fresh ? (m.first_name ? m.first_name + ", y" : "Y") + "our programming offer"
+      : months ? (m.first_name ? m.first_name + ", k" : "K") + "eep going after your free months"
       : trial ? (m.first_name ? m.first_name + ", k" : "K") + "eep going after your trial"
       : (m.first_name ? m.first_name + ", w" : "W") + "elcome back"));
   // one blog plan at €35 (Nathan, 13 Dec 2026): no "normally" price any more
   c.appendChild(el("p", "sub", "Gymnastics + Community is " + money(m.cents, "eur") + " a month, VAT included, for as long as you keep your plan."));
-  c.appendChild(el("p", "sub", (months ? (m.first_charge
+  c.appendChild(el("p", "sub", (fresh ? (m.first_charge
+      ? "Join now and your programming is free until " + day(m.free_until) + ". You add your card now, but nothing is taken until " + day(m.first_charge)
+        + ". Cancel before then in BirdBox Learn and you pay nothing."
+      : "Your free time is over, so your first month starts when you join.")
+    : months ? (m.first_charge
       ? "Your free months carry on to " + day(m.free_until) + ". Add your card now and nothing is taken until " + day(m.first_charge)
         + ", so your training carries on with no gap. Cancel before then in BirdBox Learn and you pay nothing."
       : "Your free months are ending, so your first month starts when you join.")
