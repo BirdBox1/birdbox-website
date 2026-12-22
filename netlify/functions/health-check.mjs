@@ -1,4 +1,5 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
+import { canDraw } from "../lib/coach-card-layout.js";
 // netlify/functions/health-check.mjs
 //
 // The hourly health check (Nathan, 30 Nov 2026). Faults like the hoodie
@@ -166,10 +167,22 @@ const __watched = async () => {
     await want(SITE + "/.netlify/functions/directory-public",
       async (r) => r.ok && ((await r.json()).coaches || []).length > 0, "Trainer Directory listing");
 
-    // a coach share card and the link preview that points to it
-    const { data: coach } = await db.from("directory_profiles").select("slug")
-      .eq("visible", true).is("hidden_at", null).not("photo_path", "is", null)
-      .order("updated_at", { ascending: false }).limit(1);
+    // a coach share card and the link preview that points to it. Cards
+    // are drawn ahead of time (coach-cards-background.mjs, every 15
+    // minutes), so this checks the stored card is served, for the most
+    // recently changed live coach whose card should be ready by now: a
+    // photo that can be drawn, and no change in the last 45 minutes.
+    let coach = null;
+    try {
+      const r = await fetch(SITE + "/.netlify/functions/directory-public");
+      const live = new Set(r.ok ? ((await r.json()).coaches || []).filter(canDraw).map((c) => c.slug) : []);
+      const settled = new Date(Date.now() - 45 * 60 * 1000).toISOString();
+      const { data } = await db.from("directory_profiles").select("slug")
+        .eq("visible", true).is("hidden_at", null).not("photo_path", "is", null)
+        .lt("updated_at", settled).order("updated_at", { ascending: false }).limit(50);
+      const pick = (data || []).find((p) => live.has(p.slug));
+      if (pick) coach = [pick];
+    } catch { /* the listing check above reports it */ }
     if (coach?.[0]) {
       await want(() => `${SITE}/share/coach/${coach[0].slug}.png?health=${Date.now()}`,
         (r) => r.status === 200 && (r.headers.get("content-type") || "").startsWith("image/png"),

@@ -56,6 +56,7 @@ const __watched = async (req) => {
     } else if (action === "delete") {
       if (profile) {
         await removePhotos(user.id);
+        await removeCards(profile.slug);
         await db.from("directory_profiles").delete().eq("id", profile.id);
       }
       await clearPublicCopies();
@@ -65,6 +66,7 @@ const __watched = async (req) => {
     }
 
     await clearPublicCopies();
+    if (profile && profile.slug) await drawCardSoon(profile.slug);
     return json(await view(await findProfile(user, email), user));
   } catch (err) {
     console.error("directory-me:", err.message || err);
@@ -326,6 +328,28 @@ async function tellOffice(profile, newCourses = 0) {
 async function removePhotos(uid) {
   const { data } = await db.storage.from("directory").list(uid);
   if (data && data.length) await db.storage.from("directory").remove(data.map((f) => `${uid}/${f.name}`));
+}
+
+// Their share card (the picture shown when their page is shared) is drawn
+// ahead of time by coach-cards-background.mjs. Ask for it now, so a new
+// photo or name is on their card within a minute rather than at the next
+// 15-minute sweep. It answers at once and only draws if the card is out
+// of date; if the call fails, the sweep draws it anyway.
+async function drawCardSoon(slug) {
+  try {
+    await fetch(`${SITE_URL}/.netlify/functions/coach-cards-background?slug=${encodeURIComponent(slug)}`, { method: "POST" });
+  } catch (err) {
+    console.warn("directory-me: card request failed", err.message || err);
+  }
+}
+
+// A deleted listing's share cards: cards/<slug>-<version>.png
+async function removeCards(slug) {
+  if (!slug) return;
+  const { data } = await db.storage.from("directory").list("cards", { search: slug, limit: 100 });
+  const mine = (data || []).map((f) => f.name)
+    .filter((n) => n.startsWith(slug + "-") && /^[a-z0-9]+\.png$/.test(n.slice(slug.length + 1)));
+  if (mine.length) await db.storage.from("directory").remove(mine.map((n) => "cards/" + n));
 }
 
 // The public directory pages are kept by Netlify's CDN for 5 minutes

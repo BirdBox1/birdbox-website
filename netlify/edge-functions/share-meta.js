@@ -22,6 +22,8 @@
 // post as an article. A course address that matches no course goes out
 // as "not found" to search engines, so old or mistyped links drop out.
 
+import { cardVersion, canDraw } from "../lib/coach-card-layout.js";
+
 const SITE = "https://birdboxcoaching.com";
 const SUPABASE_URL = "https://yvdmazpxtpuvidlcifnq.supabase.co";
 // The publishable key, the same one the pages themselves use in the
@@ -245,9 +247,10 @@ async function coach(slug, origin) {
     title: `${k.name} | BirdBox Trainer Directory`,
     description: [k.headline, where].filter(Boolean).join(" · ") || "A BirdBox-trained coach.",
     // Their own card: their photo framed as a BirdBox Trainer Directory
-    // picture (coach-card.js). ?p= changes with the photo, so a new photo
-    // is not hidden behind the cached old card.
-    image: k.photo ? `${SITE}/share/coach/${slug}.png?p=${shortHash(k.photo)}` : `${SITE}/share/coach.jpg`,
+    // picture, drawn ahead of time (coach-card.js). ?p= is the card's
+    // version, which changes with anything on it (photo, name, gym,
+    // courses), so a changed card is not hidden behind the cached old one.
+    image: canDraw(k) ? `${SITE}/share/coach/${slug}.png?p=${cardVersion(k)}` : `${SITE}/share/coach.jpg`,
   };
 }
 
@@ -261,12 +264,6 @@ function dates(start, end, tz, lang = "en") {
   if (s.d === e.d && s.m === e.m && s.y === e.y) return `${s.d} ${s.m} ${s.y}`;
   if (s.m === e.m && s.y === e.y) return `${s.d}–${e.d} ${s.m} ${s.y}`;
   return `${s.d} ${s.m} – ${e.d} ${e.m} ${e.y}`;
-}
-
-function shortHash(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
 }
 
 function countryName(code, lang = "en") {
