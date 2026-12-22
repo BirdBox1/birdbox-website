@@ -3,6 +3,15 @@
 [functions]
   included_files = ["prompts/**", "brand/email/**", "i18n/**"]
 
+# The Trainer Directory share-card drawer (22 Dec 2026) reads its fonts,
+# the bird and the drawing library's WebAssembly from disk. Only this
+# function carries them. A function's own list replaces the one above, so
+# that list is repeated here.
+[functions."coach-cards-background"]
+  included_files = ["prompts/**", "brand/email/**", "i18n/**",
+    "share/fonts/**", "brand/birdBox-silver.png",
+    "node_modules/@resvg/resvg-wasm/index_bg.wasm"]
+
 # Each coach link's WhatsApp card as a small JPEG with a plain .jpg address
 # (2 Dec 2026): drawn by edge-functions/programming-card.js, made into an
 # ~80 KB JPEG by Netlify's image service.
