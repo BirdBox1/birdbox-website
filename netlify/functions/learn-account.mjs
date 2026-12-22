@@ -13,7 +13,9 @@
 // POST { action: "move_free" }          -> { ok }   a free Tier 1 account, no card
 // POST { action: "move_upgrade", tier } -> { ok }   a reduced upgrade, 40 days
 // POST { action: "comeback_start" }     -> { url }  a past member's offer: Tier 2
-//                                                    for €35, the first 7 days free
+//                                                    for €35, the first 7 days free;
+//                                                    or an offer from the Offers page
+// GET  ?part=programming&offer=<code>  a group link: the offer is made for them
 // POST { action: "invoice", charge, company?, vat? }  -> { pdf, filename }
 // GET  ?part=me           -> { known }   false: directory-only login
 // GET  ?part=discounts    -> { discounts, name }   their Level 1 50% offers
@@ -72,7 +74,7 @@ const __watched = async (req, context) => {
         const [mine, staff, shop, trial_ok, move, comeback, one_to_one] = await Promise.all([
           programming(user, email), isStaff(user),
           athleteOf(user, email).then((a) => shopFor(context, a, String(q.get("country") || "").toUpperCase())),
-          trialOk(user, email), moveOfferView(email), comebackView(user, email), oneToOneView(email),
+          trialOk(user, email), moveOfferView(email), claimLink(user, email, q.get("offer")).then(() => comebackView(user, email)), oneToOneView(email),
         ]);
         return json({ ...mine, staff, shop, trial_ok, move, comeback: move ? null : comeback, one_to_one });
       }
@@ -604,9 +606,120 @@ const TRIAL_OFFER = "trial offer";
 // first_charge_on. Ernesto's kind (free months already running) is unchanged.
 const FREE_UNTIL = "free until";
 const COMEBACK_CENTS = 3500, COMEBACK_FREE_DAYS = 7;
+// A person can have more than one offer over time (the Offers page, 22 Dec
+// 2026): the open one if there is one, otherwise the newest.
 async function comebackOffer(email) {
-  const { data } = await train().from("comeback_offers").select("*").eq("email", email).maybeSingle();
-  return data || null;
+  const { data } = await train().from("comeback_offers").select("*").eq("email", email)
+    .order("created_at", { ascending: false }).limit(10);
+  return (data || []).find((o) => o.status === "ready" || o.status === "emailed") || data?.[0] || null;
+}
+
+// ---- offers from the Offers page (Nathan, 22 Dec 2026) ----
+// Barney (manager), Nathan and Michaela (admins) make them in the app's
+// Offers page (the app's netlify/functions/offers.mjs). A row with
+// base_cents is one of these: any plan from Tier 2 up (a coached plan is an
+// upgrade), % off the first month and/or every month, and free time: free
+// until first_charge_on, or free_days from joining. The sums are the same
+// as the app's netlify/shared/offer-mail.mjs, so the email and this card agree.
+const pctOff = (cents, pct) => Math.round(cents * (100 - (Number(pct) || 0)) / 100);
+function offerAmounts(o) {
+  const monthly = pctOff(o.base_cents, o.ongoing_pct);
+  const first = Number(o.first_pct) > Number(o.ongoing_pct) ? pctOff(o.base_cents, o.first_pct) : monthly;
+  return { monthly, first };
+}
+// the highest plan they pay for (or were given with a card), 0 if none
+async function payingTier(user, email) {
+  const a = await athleteOf(user, email);
+  if (!a) return 0;
+  const { data } = await train().from("enrolments").select("tier, is_free, stripe_subscription_id")
+    .eq("athlete_id", a.id).in("status", ["consulting", "active", "past_due", "paused"]).lte("tier", 5)
+    .not("is_trial", "is", true);
+  return Math.max(0, ...(data || []).filter((e) => !e.is_free || e.stripe_subscription_id).map((e) => e.tier));
+}
+// can they take it: the blog plan only if they pay for nothing; a coached
+// plan only above what they have
+async function offerBlocked(user, email, o) {
+  const t = await payingTier(user, email);
+  return Number(o.tier) >= 3 ? t >= Number(o.tier) : t > 0;
+}
+// when the first payment is taken (seconds), or null for straight away
+function offerFirstAt(o) {
+  if (o.first_charge_on) return firstChargeOn(o);
+  if (Number(o.free_days) > 0) return Math.floor(Date.now() / 1000) + Number(o.free_days) * 86400;
+  return null;
+}
+function offerView(o) {
+  const { monthly, first } = offerAmounts(o);
+  const at = offerFirstAt(o);
+  return { custom: true, tier: o.tier, plan: TIER[o.tier] || TIER[2], upgrade: Number(o.tier) >= 3, first_name: o.first_name,
+    deadline: o.offer_until, base_cents: o.base_cents, monthly_cents: monthly,
+    first_cents: !at && first !== monthly ? first : null, first_pct: o.first_pct, ongoing_pct: o.ongoing_pct,
+    free_days: o.first_charge_on ? 0 : Number(o.free_days) || 0,
+    free_until: at ? new Date((at - 86400) * 1000).toISOString().slice(0, 10) : null,
+    first_charge: at ? new Date(at * 1000).toISOString().slice(0, 10) : null };
+}
+async function offerStart(user, email, o, context) {
+  if (await offerBlocked(user, email, o)) return json({ error: Number(o.tier) >= 3 ? "You are already on this plan or a higher one." : "You are already on a programming plan." }, 400);
+  const product = await tierProduct(Number(o.tier));
+  if (!product) return json({ error: "That plan is not on sale yet. Write to info@birdboxcoaching.com and we'll sort it." }, 400);
+  const country = String(context?.geo?.country?.code || "").toUpperCase();
+  const meta = { app: "birdbox-train", kind: "programming", tier: String(o.tier), comeback_offer: o.id, country };
+  const { monthly, first } = offerAmounts(o);
+  const at = offerFirstAt(o);
+  const day = (t) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  // a lower first month, when they pay from joining: a one-off discount on it
+  let discounts;
+  if (!at && first < monthly) {
+    const c = await stripe.coupons.create({ amount_off: monthly - first, currency: "eur", duration: "once",
+      max_redemptions: 1, name: `First month ${o.first_pct}% off` });
+    discounts = [{ coupon: c.id }];
+  }
+  const note = at ? `Nothing is taken until ${day(at)}; cancel before then in BirdBox Learn and you pay nothing.`
+    : discounts ? `Your first month is €${(first / 100).toFixed(2)}, then €${(monthly / 100).toFixed(2)} a month.`
+    : `€${(monthly / 100).toFixed(2)} a month, starting today.`;
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    customer_email: email,
+    payment_method_types: ["card"],
+    billing_address_collection: "required",
+    automatic_tax: { enabled: vatApplies(country) },
+    line_items: [{ quantity: 1, price_data: { currency: "eur", product, unit_amount: monthly,
+      tax_behavior: "inclusive", recurring: { interval: "month" } } }],
+    ...(discounts ? { discounts } : {}),
+    subscription_data: { metadata: meta, ...(at ? { trial_end: at } : {}) },
+    metadata: meta,
+    custom_text: { submit: { message: note } },
+    success_url: site("/learn/?moved=1#programming"),
+    cancel_url: site("/learn/#programming"),
+  });
+  return json({ url: session.url });
+}
+// A group link (?offer=<code>): the first time someone signed in opens it,
+// the link's deal becomes their own offer, open until the link closes.
+// Someone who already has an open offer keeps theirs; each person once per link.
+async function claimLink(user, email, code) {
+  code = String(code || "").trim().toLowerCase();
+  if (!/^[a-z0-9-]{3,40}$/.test(code)) return;
+  const { data: l } = await train().from("offer_links").select("*").eq("code", code).maybeSingle();
+  if (!l || !l.active || l.open_until < dublinToday()) return;
+  const cur = await comebackOffer(email);
+  if (cur && (cur.status === "ready" || cur.status === "emailed") && cur.offer_until >= dublinToday()) return;
+  const { count: mine } = await train().from("comeback_offers").select("id", { count: "exact", head: true }).eq("link_id", l.id).eq("email", email);
+  if (mine) return;
+  if (l.max_uses) {
+    const { count } = await train().from("comeback_offers").select("id", { count: "exact", head: true }).eq("link_id", l.id);
+    if ((count || 0) >= l.max_uses) return;
+  }
+  if (await offerBlocked(user, email, l)) return;
+  // an old offer that ran out makes way
+  if (cur && (cur.status === "ready" || cur.status === "emailed"))
+    await train().from("comeback_offers").update({ status: "withdrawn", withdrawn_at: new Date().toISOString() }).eq("id", cur.id);
+  const a = await athleteOf(user, email);
+  const { data: who } = a ? await train().from("athletes").select("first_name, last_name").eq("id", a.id).maybeSingle() : { data: null };
+  await train().from("comeback_offers").insert({ email, first_name: who?.first_name || null, last_name: who?.last_name || null,
+    source: "link: " + l.label, status: "emailed", emailed_at: new Date().toISOString(), offer_until: l.open_until,
+    athlete_id: a?.id || null, tier: l.tier, base_cents: l.base_cents, first_pct: l.first_pct, ongoing_pct: l.ongoing_pct,
+    free_days: l.free_days || 0, link_id: l.id });
 }
 const dublinToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Dublin" });
 // a paid (or given) plan: the free trial does not count
@@ -723,6 +836,12 @@ async function oneToOneView(email) {
 async function comebackView(user, email) {
   const o = await comebackOffer(email);
   if (!o || o.status !== "emailed" || !o.offer_until || o.offer_until < dublinToday()) return null;
+  if (o.base_cents) {
+    const t = await payingTier(user, email);
+    if (Number(o.tier) >= 3 ? t >= Number(o.tier) : t > 0) return null;
+    // a coached plan ends the blog plan they pay for now (the app's webhook)
+    return { ...offerView(o), replaces: t > 0 };
+  }
   if (await onPlan(user, email, !!o.first_charge_on)) return null;
   if (o.first_charge_on) {
     const first = firstChargeOn(o);
@@ -739,6 +858,7 @@ async function comebackStart(user, email, context) {
   const o = await comebackOffer(email);
   if (!o || o.status !== "emailed" || !o.offer_until) return json({ error: "That offer could not be found. Write to info@birdboxcoaching.com and we'll sort it." }, 404);
   if (o.offer_until < dublinToday()) return json({ error: "Your offer ended on " + new Date(o.offer_until + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + ". The plans below are open to you at the normal prices." }, 400);
+  if (o.base_cents) return offerStart(user, email, o, context);
   if (await onPlan(user, email, !!o.first_charge_on)) return json({ error: "You are already on a programming plan." }, 400);
   const product = await tierProduct(2);
   if (!product) return json({ error: "That plan is not on sale yet." }, 400);
