@@ -905,6 +905,18 @@ $("login-form").addEventListener("submit", async (e) => {
 
 // From the welcome email's link (?welcome=1) or an expired one (?expired=1).
 const params = new URLSearchParams(location.search);
+// A group link from the Offers page (?offer=<code>, Nathan 22 Dec 2026):
+// kept for 30 days so it survives signing in or making a login, and sent
+// with the Programming request, which makes the offer theirs.
+const OFFER_CODE = (() => {
+  try {
+    const c = (params.get("offer") || "").trim().toLowerCase();
+    if (/^[a-z0-9-]{3,40}$/.test(c)) localStorage.setItem("bb-offer-link", JSON.stringify({ c, t: Date.now() }));
+    const k = JSON.parse(localStorage.getItem("bb-offer-link") || "null");
+    return k && Date.now() - k.t < 30 * 86400000 ? k.c : "";
+  } catch { return ""; }
+})();
+const offerQ = () => OFFER_CODE ? "&offer=" + encodeURIComponent(OFFER_CODE) : "";
 // read once on arrival: other steps tidy the address bar later
 const COURSE_LINK = (params.get("course") || "").toLowerCase();
 if (params.get("expired")) {
@@ -1195,7 +1207,7 @@ function arrive() {
   // Anyone with a CoachRx or welcome back offer still to take opens on it,
   // however they logged in (the link's ?move_offer=1 can be dropped).
   if (!TABS.includes(location.hash.slice(1))) {
-    progPrefetch = account("?part=programming");
+    progPrefetch = account("?part=programming" + offerQ());
     const noHash = () => !location.hash || location.hash === "#";
     const email = $("who-email").textContent || "";
     const mentorP = db.from("learn_mentorships").select("id")
@@ -2686,7 +2698,41 @@ function existingPayCard(m, c, el, first, coach) {
   c.append(btns, el("p", "sub", "You add your card on the next page. Your receipts come by email and are kept here in BirdBox Learn."));
   return c;
 }
+// An offer from the Offers page (Nathan, 22 Dec 2026): any plan from
+// Gymnastics + Community up, with % off and free time, as its email said.
+function offerCard(m) {
+  const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; };
+  const c = el("div", "plan movecard"); c.style.setProperty("--c", BRAND.tgc.c);
+  const msg = el("div", "msg");
+  const name = m.first_name ? m.first_name + ", y" : "Y";
+  c.append(el("p", "k", "Your offer"), el("h3", null, name + "our " + m.plan + " offer"));
+  const off = m.ongoing_pct > 0 ? " (" + m.ongoing_pct + "% off the usual " + money(m.base_cents, "eur") + ")" : "";
+  const lines = [];
+  if (m.first_charge) {
+    lines.push(m.free_days > 0 ? "Your first " + m.free_days + " days are free." : "Join now and it is free until " + day(m.free_until) + ".");
+    lines.push("You add your card now, but nothing is taken until " + day(m.first_charge) + ". Then it is " + money(m.monthly_cents, "eur") + " a month, VAT included, for as long as you keep your plan" + off + ".");
+    lines.push("Cancel before then in BirdBox Learn and you pay nothing.");
+  } else if (m.first_cents != null) {
+    lines.push("Your first month is " + money(m.first_cents, "eur") + " (" + m.first_pct + "% off), paid when you join. Then it is " + money(m.monthly_cents, "eur") + " a month, VAT included, for as long as you keep your plan" + off + ".");
+  } else {
+    lines.push(m.plan + " is " + money(m.monthly_cents, "eur") + " a month, VAT included, for as long as you keep your plan" + off + ", starting when you join.");
+  }
+  if (m.upgrade && m.replaces) lines.push("Your current plan ends when this one starts, so you never pay for both.");
+  c.appendChild(el("p", "sub", lines.join(" ") + " This offer is open until " + day(m.deadline) + "."));
+  const btns = el("div", "btns");
+  const b = el("button", "btn main", (m.upgrade ? "Move up to " : "Join ") + m.plan + " →"); b.type = "button";
+  b.onclick = async () => {
+    b.disabled = true; const label = b.textContent; b.textContent = "Opening…"; msg.textContent = "";
+    try { const r = await account("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "comeback_start" }) });
+      if (r.url) { location.href = r.url; return; } }
+    catch (e) { msg.className = "msg err"; msg.textContent = e.message; b.disabled = false; b.textContent = label; }
+  };
+  btns.appendChild(b);
+  c.append(btns, msg);
+  return c;
+}
 function comebackCard(m) {
+  if (m.custom) return offerCard(m);
   const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; };
   const c = el("div", "plan movecard"); c.style.setProperty("--c", BRAND.tgc.c);
   const msg = el("div", "msg");
@@ -2841,7 +2887,7 @@ async function loadProgramming() {
   let d;
   // the check at login already fetched it: use that rather than ask twice
   const pre = !chosenCountry ? progPrefetch : null; progPrefetch = null;
-  try { d = await (pre || account("?part=programming" + (chosenCountry ? "&country=" + encodeURIComponent(chosenCountry) : ""))); }
+  try { d = await (pre || account("?part=programming" + (chosenCountry ? "&country=" + encodeURIComponent(chosenCountry) : "") + offerQ())); }
   catch (e) { box.innerHTML = '<p class="msg err"></p>'; box.firstChild.textContent = e.message; loaded.programming = null; return; }
   box.innerHTML = "";
   const card = (x, kind) => {
