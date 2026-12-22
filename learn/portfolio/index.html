@@ -912,7 +912,7 @@
   <section id="leadership" class="hidden">
     <p class="kicker"><a href="?" style="color:inherit;text-decoration:none">← My portfolio</a> · The Coaches Course · Leadership</p>
     <h1>Four-way coaching model reflective report</h1>
-    <p class="lede">Think about some of your recent coaching sessions. Using the four-way coaching model from the video (adapted from Oakley, 2009, and Bird, 2018), decide where each athlete or group was on experience and commitment, the style you used, and whether it was the right fit.</p>
+    <p class="lede">Think about some of your recent coaching sessions. Using the four-way coaching model from the video (adapted from Oakley, 2009, and Bird, 2018), decide how much experience and commitment the athlete had, the style you used, and whether it was the right fit.</p>
 
     <div class="panel">
       <h2>The four styles</h2>
@@ -2705,12 +2705,10 @@ const SL = {
   dele: { name: "Delegation", tag: "High experience / high commitment", does: "Hand them the task and guide them, so their own motivation drives their training.", fit: "experienced and committed, with good self-awareness." },
 };
 const SL_KEYS = ["tell", "coach", "sell", "dele"];
-const SL_READY = [
-  ["tell", "New and not yet committed", "Little experience, and their motivation has dropped"],
-  ["coach", "Committed, building experience", "Keen and motivated, but new to this"],
-  ["sell", "Experienced, losing commitment", "Knows the process, but their drive or motivation has dropped"],
-  ["dele", "Experienced and committed", "Understands the purpose of training and is driven"],
-];
+// The video: experience and commitment, each high or low, give the style.
+const SL_FROM = { "high-high": "dele", "high-low": "sell", "low-high": "coach", "low-low": "tell" };
+const SL_TO = { dele: ["high", "high"], sell: ["high", "low"], coach: ["low", "high"], tell: ["low", "low"] };
+const slReady = (it) => (it.exp && it.com ? SL_FROM[it.exp + "-" + it.com] : "");
 // Reports saved before 22 Dec 2026 used Hersey and Blanchard's styles. Their
 // closest match in the four-way model: a "keen but not ready" athlete is
 // committed but inexperienced (coaching), a "capable, needs support" one is
@@ -2721,13 +2719,14 @@ function slUpgrade(d) {
   for (const x of d.situations || []) {
     x.ready = ({ sell: "coach", part: "sell" })[x.ready] || x.ready;
     if (x.used === "part") x.used = "coach";
+    if (x.ready && SL_TO[x.ready] && !x.exp && !x.com) [x.exp, x.com] = SL_TO[x.ready];
   }
   if (d.styles && d.styles.part && !d.styles.coach) { d.styles.coach = d.styles.part; delete d.styles.part; }
   d.model = "four-way";
 }
 let sl = null;
 let slTimer = null;
-const blankSit = () => ({ what: "", ready: "", used: "", said: "", response: "", why: "", next: "" });
+const blankSit = () => ({ what: "", exp: "", com: "", ready: "", used: "", said: "", response: "", why: "", next: "" });
 
 async function openLeadership() {
   const { data } = await db.from("learn_portfolio").select("*").eq("user_id", session.user.id).eq("tool", "leadership").maybeSingle();
@@ -2766,12 +2765,12 @@ function slRender() {
       t.oninput = () => { it[key] = t.value; slChanged(); };
       w.append(l, t); return w;
     };
-    p.appendChild(field("The situation — who, what and when", "what", "e.g. Saturday team class, two new members on their first snatch session", true));
+    p.appendChild(field("The athlete and the situation — who, what and when", "what", "e.g. Sam, a member of three years, in Saturday's pull-up workout", true));
 
     const pick = (label, key, opts) => {
       const w = document.createElement("div");
       const l = document.createElement("label"); l.textContent = label; l.style.cssText = "display:block;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 6px";
-      const g = document.createElement("div"); g.className = "pick4";
+      const g = document.createElement("div"); g.className = "pick4"; if (opts.length === 2) g.style.gridTemplateColumns = "1fr 1fr";
       for (const [k, title, sub] of opts) {
         const b = document.createElement("button"); b.type = "button"; b.className = it[key] === k ? "on" : "";
         b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = title; b.lastChild.textContent = sub;
@@ -2780,19 +2779,21 @@ function slRender() {
       }
       w.append(l, g); return w;
     };
-    p.appendChild(pick("Where was the athlete or group?", "ready", SL_READY));
+    p.appendChild(pick("The athlete's experience", "exp", [["high", "High experience", "Understands the purpose and process of training"], ["low", "Low experience", "New to this, or still learning it"]]));
+    p.appendChild(pick("The athlete's commitment", "com", [["high", "High commitment", "Motivated and driven"], ["low", "Low commitment", "Has lost some passion, drive or motivation"]]));
     p.appendChild(pick("The style I used", "used", SL_KEYS.map((k) => [k, SL[k].name, SL[k].tag])));
 
+    it.ready = slReady(it);
     if (it.ready && it.used) {
       const m = document.createElement("div");
       const ok = it.ready === it.used;
       m.className = "match" + (ok ? "" : " off");
-      m.textContent = ok ? "Good fit — " + SL[it.used].name.toLowerCase() + " suits an athlete or group who is " + SL[it.ready].fit
-        : "Worth reflecting on — for where they were, " + SL[it.ready].name.toLowerCase() + " may have fitted better (" + SL[it.ready].does.toLowerCase().replace(/\.$/, "") + "). Was there a reason you chose " + SL[it.used].name.toLowerCase() + "?";
+      m.textContent = ok ? "Good fit — " + SL[it.used].name.toLowerCase() + " suits an athlete who is " + SL[it.ready].fit
+        : "Worth reflecting on — for this athlete, " + SL[it.ready].name.toLowerCase() + " may have fitted better (" + SL[it.ready].does.toLowerCase().replace(/\.$/, "") + "). Was there a reason you chose " + SL[it.used].name.toLowerCase() + "?";
       p.appendChild(m);
     }
     p.appendChild(field("What did I say and do?", "said"));
-    p.appendChild(field("How did the athlete or group respond?", "response"));
+    p.appendChild(field("How did the athlete respond?", "response"));
     p.appendChild(field("Why did I choose that style? What circumstances affected me at the time?", "why", "e.g. The class was running late, I was stressed, the athlete had done this before…"));
     p.appendChild(field("Looking back, what would I do next time?", "next"));
     box.appendChild(p);
