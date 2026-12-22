@@ -471,7 +471,7 @@
       </a>
       <a class="tool" href="?tool=leadership">
         <h3>Four-way coaching model reflective report</h3>
-        <p>Reflect on recent sessions with Hersey and Blanchard's four styles: telling, selling, participating and delegating.</p>
+        <p>Reflect on recent sessions with the four-way coaching model: telling, coaching, selling and delegation, by each athlete's experience and commitment.</p>
         <span id="leadership-status">Open →</span>
       </a>
       <a class="tool" href="?tool=characters">
@@ -912,13 +912,13 @@
   <section id="leadership" class="hidden">
     <p class="kicker"><a href="?" style="color:inherit;text-decoration:none">← My portfolio</a> · The Coaches Course · Leadership</p>
     <h1>Four-way coaching model reflective report</h1>
-    <p class="lede">Think about some of your recent coaching sessions. Using the four-way coaching model — Hersey and Blanchard's (1977) four leadership styles — reflect on the style you used, the situation you were in, and whether it was the right fit.</p>
+    <p class="lede">Think about some of your recent coaching sessions. Using the four-way coaching model from the video (adapted from Oakley, 2009, and Bird, 2018), decide where each athlete or group was on experience and commitment, the style you used, and whether it was the right fit.</p>
 
     <div class="panel">
       <h2>The four styles</h2>
       <div class="sl-grid" id="sl-grid"></div>
-      <div class="sl-axis"><span>← Low task</span><span>High task (directive) →</span></div>
-      <p class="hist" style="margin:6px 0 0">Top row: high relationship (supportive). Bottom row: low relationship. The numbers show how often you used each style in the situations below.</p>
+      <div class="sl-axis"><span>← High commitment</span><span>Low commitment →</span></div>
+      <p class="hist" style="margin:6px 0 0">Top row: high experience. Bottom row: low experience. The numbers show how often you used each style in the sessions below.</p>
     </div>
 
     <div id="sl-sits"></div>
@@ -2695,19 +2695,36 @@ $("ax-start").onclick = () => {
 };
 $("ax-reset").onclick = () => { clearInterval(axClock.run); axClock = { left: 600, run: null }; $("ax-start").textContent = "Start"; axTick(); };
 
-// ---------------- leadership styles (Hersey & Blanchard, 1977) ----------------
+// ---------------- the four-way coaching model (Oakley, 2009; Bird, 2018) ----------------
+// As taught in the video in the Leadership unit: each athlete's experience and
+// commitment, high or low, decide the style (Marcus and Nathan, 22 Dec 2026).
 const SL = {
-  tell: { name: "Telling", tag: "High task / low relationship", does: "Provide specific instructions and closely supervise performance.", fit: "New members of the group, with a high task priority." },
-  sell: { name: "Selling", tag: "High task / high relationship", does: "Explain your decisions and provide opportunity for clarification.", fit: "Motivated, but not yet ready to be left to the task." },
-  part: { name: "Participating", tag: "High relationship / low task", does: "Share ideas and facilitate the making of decisions.", fit: "Capable, and needs support and involvement in decisions." },
-  dele: { name: "Delegating", tag: "Low relationship / low task", does: "Turn over responsibility for decisions and implementation.", fit: "Knows what to do and is motivated." },
+  tell: { name: "Telling", tag: "Low experience / low commitment", does: "Tell them what to do, when to do it and how to do it, and lead them firmly through the whole session.", fit: "low in experience and low in commitment, such as a new member who has not seen the quick results they hoped for." },
+  coach: { name: "Coaching", tag: "Low experience / high commitment", does: "Build the coach-athlete relationship and develop their experience through quality, guided coaching.", fit: "committed and keen, but still building experience, often a new member." },
+  sell: { name: "Selling", tag: "High experience / low commitment", does: "Sell them the purpose: their scaling, why you scaled it and why the workout matters, to bring their commitment back up to match their experience.", fit: "experienced, but has lost some commitment, passion or drive." },
+  dele: { name: "Delegation", tag: "High experience / high commitment", does: "Hand them the task and guide them, so their own motivation drives their training.", fit: "experienced and committed, with good self-awareness." },
 };
+const SL_KEYS = ["tell", "coach", "sell", "dele"];
 const SL_READY = [
-  ["tell", "New to this", "Needs a lot of direction; the task is the priority"],
-  ["sell", "Keen but not ready", "Motivated, but not ready to be left to it"],
-  ["part", "Capable, needs support", "Can do it, but needs encouragement or to be involved"],
-  ["dele", "Knows what to do", "Capable and motivated — can be trusted with it"],
+  ["tell", "New and not yet committed", "Little experience, and their motivation has dropped"],
+  ["coach", "Committed, building experience", "Keen and motivated, but new to this"],
+  ["sell", "Experienced, losing commitment", "Knows the process, but their drive or motivation has dropped"],
+  ["dele", "Experienced and committed", "Understands the purpose of training and is driven"],
 ];
+// Reports saved before 22 Dec 2026 used Hersey and Blanchard's styles. Their
+// closest match in the four-way model: a "keen but not ready" athlete is
+// committed but inexperienced (coaching), a "capable, needs support" one is
+// experienced but needs their commitment rebuilt (selling); participating
+// (involving and supporting) is closest to coaching.
+function slUpgrade(d) {
+  if (d.model === "four-way") return;
+  for (const x of d.situations || []) {
+    x.ready = ({ sell: "coach", part: "sell" })[x.ready] || x.ready;
+    if (x.used === "part") x.used = "coach";
+  }
+  if (d.styles && d.styles.part && !d.styles.coach) { d.styles.coach = d.styles.part; delete d.styles.part; }
+  d.model = "four-way";
+}
 let sl = null;
 let slTimer = null;
 const blankSit = () => ({ what: "", ready: "", used: "", said: "", response: "", why: "", next: "" });
@@ -2717,17 +2734,18 @@ async function openLeadership() {
   sl = data || { tool: "leadership", data: {} };
   sl.data.situations = sl.data.situations && sl.data.situations.length ? sl.data.situations : [blankSit()];
   sl.data.styles = sl.data.styles || {};
+  slUpgrade(sl.data);
   $("sl-notes").value = sl.data.notes || "";
   slRender(); slExp();
   show("leadership");
 }
 
 function slGrid() {
-  const counts = { tell: 0, sell: 0, part: 0, dele: 0 };
+  const counts = { tell: 0, coach: 0, sell: 0, dele: 0 };
   for (const x of sl.data.situations) if (counts[x.used] != null) counts[x.used]++;
-  // Same layout as the diagram: participating | selling / delegating | telling
-  $("sl-grid").innerHTML = ["part", "sell", "dele", "tell"].map((k, i) =>
-    `<div><span class="n">${counts[k] || ""}</span><b>${[3, 2, 4, 1][i]}. ${SL[k].name}</b><small>${SL[k].tag}</small><small>${SL[k].does}</small></div>`).join("");
+  // Same layout as the video: delegation | selling / coaching | telling
+  $("sl-grid").innerHTML = ["dele", "sell", "coach", "tell"].map((k) =>
+    `<div><span class="n">${counts[k] || ""}</span><b>${SL[k].name}</b><small>${SL[k].tag}</small><small>${SL[k].does}</small></div>`).join("");
 }
 
 function slRender() {
@@ -2763,13 +2781,13 @@ function slRender() {
       w.append(l, g); return w;
     };
     p.appendChild(pick("Where was the athlete or group?", "ready", SL_READY));
-    p.appendChild(pick("The style I used", "used", ["tell", "sell", "part", "dele"].map((k) => [k, SL[k].name, SL[k].tag])));
+    p.appendChild(pick("The style I used", "used", SL_KEYS.map((k) => [k, SL[k].name, SL[k].tag])));
 
     if (it.ready && it.used) {
       const m = document.createElement("div");
       const ok = it.ready === it.used;
       m.className = "match" + (ok ? "" : " off");
-      m.textContent = ok ? "Good fit — " + SL[it.used].name.toLowerCase() + " suits an athlete or group who is: " + SL[it.ready].fit.toLowerCase()
+      m.textContent = ok ? "Good fit — " + SL[it.used].name.toLowerCase() + " suits an athlete or group who is " + SL[it.ready].fit
         : "Worth reflecting on — for where they were, " + SL[it.ready].name.toLowerCase() + " may have fitted better (" + SL[it.ready].does.toLowerCase().replace(/\.$/, "") + "). Was there a reason you chose " + SL[it.used].name.toLowerCase() + "?";
       p.appendChild(m);
     }
@@ -2785,7 +2803,7 @@ $("sl-add").onclick = () => { sl.data.situations.push(blankSit()); slRender(); s
 
 function slExp() {
   const box = $("sl-exp"); box.innerHTML = "";
-  for (const k of ["tell", "sell", "part", "dele"]) {
+  for (const k of SL_KEYS) {
     const e = sl.data.styles[k] = sl.data.styles[k] || { coach: "", coached: "" };
     const d = document.createElement("div"); d.className = "vr";
     const h = document.createElement("h3"); h.textContent = SL[k].name; const sm = document.createElement("small"); sm.textContent = SL[k].tag; h.appendChild(sm);
@@ -3403,13 +3421,13 @@ const PH = [
   { k: "standards", short: "Standards", title: "04 Establish standards", type: "list", item: "Standard", eg: ["e.g. Prepared for every session", "e.g. I arrive 15 minutes early with the session planned, the equipment ready and a plan for every athlete's scaling"],
     intro: "Now that you understand what needs to be achieved, set standards that show the expected level of performance. They must apply to you as well as your clients. Lead by example, set standards everyone in your programme needs to achieve, and have a way to evaluate success.",
     prompt: "What standards show your expected performance level? Write at least four standards for yourself as a coach and two for your athletes, and define each one in your own words." },
-  { k: "leadership", short: "Leadership", title: "05 Choose your leadership style", type: "text", eg: ["", "e.g. I lead mostly by selling and participating: I explain why, involve athletes in decisions…"],
+  { k: "leadership", short: "Leadership", title: "05 Choose your leadership style", type: "text", eg: ["", "e.g. I lead mostly by selling and coaching: I explain why, and build the relationship so athletes gain experience…"],
     intro: "This is a crucial part of your coaching philosophy. Set out a leadership style early in your career, and keep developing it as your experience grows.",
     prompt: "Write a paragraph or two in each box: your current coaching style, the techniques you wish to use, and how you intend to be this type of leader." },
 ];
 const PH_LEAD = [
   ["current", "My current coaching style", "e.g. Right now I mostly tell: I give clear instructions and keep the class moving, but I rarely involve athletes in decisions…"],
-  ["techniques", "The techniques I wish to use", "e.g. Selling and participating from Hersey and Blanchard, a three-second feedback delay, asking what they felt, triangulated metaphors…"],
+  ["techniques", "The techniques I wish to use", "e.g. Selling and coaching from the four-way coaching model, a three-second feedback delay, asking what they felt, triangulated metaphors…"],
   ["how", "How I intend to be this type of leader", "e.g. Each week I will film one class, check my values and standards are visible, and ask two athletes what they want more of…"],
 ];
 // Old single-box answers move into the first box.
