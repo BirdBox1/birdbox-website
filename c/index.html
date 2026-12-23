@@ -1040,7 +1040,11 @@ function renderBuyBox() {
     options[0].amount = exactMoney(dueToday("full"));
     options[0].note = "The seminar and the online course, all paid today";
     const dep = options.find((o) => o.key === "deposit");
-    if (dep) dep.amount = exactMoney(dueToday("deposit"));
+    if (dep) {
+      dep.amount = exactMoney(dueToday("deposit"));
+      dep.note = "Balance of " + exactMoney(addVat(balance, state.vatPercent)) + " charged automatically " +
+        BALANCE_DAYS_BEFORE + " days before the course";
+    }
   }
 
   for (const opt of options) {
