@@ -12,6 +12,10 @@
 // progress JSON squeezed with LZW. Inside: { cpv, progress: { p, lessons:
 // { "0": { c: 1, p: 100, i: {...} }, "1": ... } }, score }, keyed by the
 // lesson's position in the course, not its id.
+//
+// Newer Rise packages (TGC Level 1 English since Oct 2026) save
+// {"v":4,"d":"..."} instead: the same progress JSON, but d is a string
+// squeezed with lz-string (compressToBase64 / EncodedURIComponent).
 
 const BASE = (process.env.SUPABASE_URL || "https://yvdmazpxtpuvidlcifnq.supabase.co").replace(/\/+$/, "");
 
@@ -32,11 +36,65 @@ function lzwDecode(codes) {
   return out.join("");
 }
 
+// lz-string's decompressor, for v4. Reads both of its text alphabets.
+const LZ_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+function lzValue(ch) {
+  const i = LZ_ALPHABET.indexOf(ch);
+  if (i >= 0) return i;
+  if (ch === "+") return 62;
+  if (ch === "/" || ch === "-") return 63;
+  return 0; // padding
+}
+
+function lzStringDecode(input) {
+  let at = 1, value = lzValue(input[0]), mask = 32;
+  const bits = (n) => {
+    let out = 0;
+    for (let i = 0; i < n; i++) {
+      if (value & mask) out += 2 ** i;
+      mask >>= 1;
+      if (!mask) {
+        if (at > input.length + 1) throw new Error("bad progress data");
+        mask = 32;
+        value = lzValue(input[at++] || "=");
+      }
+    }
+    return out;
+  };
+
+  const dict = [null, null, null];
+  const kind = bits(2);
+  if (kind === 2) return "";
+  if (kind === 3) throw new Error("bad progress data");
+  let w = String.fromCharCode(bits(kind === 0 ? 8 : 16));
+  dict.push(w);
+  const out = [w];
+  let width = 3, room = 4;
+  const grow = () => { if (--room === 0) { room = 2 ** width; width++; } };
+  for (;;) {
+    let code = bits(width);
+    if (code === 2) return out.join("");
+    if (code < 2) {
+      dict.push(String.fromCharCode(bits(code === 0 ? 8 : 16)));
+      code = dict.length - 1;
+      grow();
+    }
+    const entry = code < dict.length ? dict[code] : code === dict.length ? w + w[0] : null;
+    if (entry == null) throw new Error("bad progress data");
+    out.push(entry);
+    dict.push(w + entry[0]);
+    w = entry;
+    grow();
+  }
+}
+
 // The learner's saved progress, or null if it cannot be read.
 export function readProgress(suspendData) {
   try {
     const outer = typeof suspendData === "string" ? JSON.parse(suspendData) : suspendData;
-    if (!outer || !Array.isArray(outer.d) || !outer.d.length) return null;
+    if (!outer || !outer.d || !outer.d.length) return null;
+    if (typeof outer.d === "string") return JSON.parse(lzStringDecode(outer.d));
+    if (!Array.isArray(outer.d)) return null;
     return JSON.parse(lzwDecode(outer.d));
   } catch (e) {
     return null;
