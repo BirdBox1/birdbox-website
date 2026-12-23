@@ -17,6 +17,7 @@ const supabase = createClient(
 );
 
 const __watched = async () => {
+  await clearOldParentHealthNotes();
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
   // A course finishes at ends_at where there is one, otherwise at
@@ -58,6 +59,30 @@ const __watched = async () => {
   );
   return new Response("ok", { status: 200 });
 };
+
+// The parent consent form promises that health notes are deleted 12
+// months after the course (Nathan, 23 Dec 2026). The rest of the consent
+// is kept as the record that a parent agreed.
+async function clearOldParentHealthNotes() {
+  const yearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+  const { data, error } = await supabase
+    .from("parent_consents")
+    .select("id, courses(starts_at, ends_at)")
+    .not("health_notes", "is", null);
+  if (error) { console.error("auto-archive could not read parent consents:", error.message); return; }
+  const old = (data || []).filter((r) => {
+    const c = r.courses;
+    const finished = c && (c.ends_at || c.starts_at);
+    return finished && new Date(finished) < yearAgo;
+  });
+  if (!old.length) return;
+  const { error: clearError } = await supabase
+    .from("parent_consents")
+    .update({ health_notes: null })
+    .in("id", old.map((r) => r.id));
+  if (clearError) console.error("auto-archive could not clear parent health notes:", clearError.message);
+  else console.log(`auto-archive: cleared health notes on ${old.length} parent consent(s)`);
+}
 
 export const config = { schedule: "@daily" };
 
