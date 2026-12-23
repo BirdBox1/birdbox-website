@@ -69,6 +69,7 @@ import { localise } from "../lib/email-lang.mjs";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
+import { onlineTee, teeForPage, quoteTee, readTee, teeShare, completeTee } from "../lib/tee.mjs";
 import { findCard, applyCard, redeemCard } from "../lib/gift-cards.mjs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -262,6 +263,8 @@ async function offer(req, context) {
     months: PLAN_CHOICES,
     country,
     vat,
+    // the online course tee that can be added (lib/tee.mjs), by currency
+    tees: Object.fromEntries(Object.keys(prices).map((c) => [c, teeForPage(onlineTee(brand, level, c))]).filter((x) => x[1])),
     sale: sale ? { percent: sale.percent, ends: new Date(sale.to).toISOString(), was: full } : null,
   }, 200, { "Cache-Control": "no-store" });
 }
@@ -363,6 +366,15 @@ async function checkout(req, body) {
     if (option === "plan" && gift.free) return json({ error: "Your gift card covers the whole course. Choose Pay in full." }, 400);
   }
 
+  // The online course tee in the same payment, paid today on a plan too.
+  // Not with a gift card: a card is for courses, and its discount would be
+  // spread over the tee. They can buy the tee in Learn afterwards.
+  let tee = null;
+  if (body.tee && !gift) {
+    tee = quoteTee({ tee: onlineTee(brand, level, currency), asked: body.tee, currency, lang: siteLangPath(body) ? body.lang : "", vat: await vatList() });
+    if (tee.error) return json({ error: tee.error }, 400);
+  }
+
   const planBase = gift && option === "plan" ? gift.remainingNet : price;
   const each = Math.round(planBase / months);
   if (option === "plan" && each < 100) return json({ error: "What is left after your gift card is too small to split into monthly payments. Choose Pay in full." }, 400);
@@ -389,6 +401,7 @@ async function checkout(req, body) {
     gift2_code: gift && gift.second ? gift.second.card.code : "",
     sale: sale ? sale.key : "",
     full_price_cents: sale ? String(fullPrice) : "",
+    ...(tee ? tee.metadata : {}),
   };
 
   const lineItem = {
@@ -415,7 +428,7 @@ async function checkout(req, body) {
     locale: stripeWords(product.language).locale,
     mode: option === "plan" ? "subscription" : "payment",
     payment_method_types: ["card"],
-    line_items: [lineItem],
+    line_items: [lineItem, ...(tee ? tee.lines : [])],
     billing_address_collection: "required",
     consent_collection: { terms_of_service: "required" },
     custom_text: {
@@ -445,7 +458,7 @@ async function checkout(req, body) {
       enabled: true,
       invoice_data: { description: name, metadata: { kind: KIND, label: name } },
     };
-    session.payment_intent_data = { description: name };
+    session.payment_intent_data = { description: name, ...(tee ? { metadata: tee.intentMetadata } : {}) };
   }
 
   // Paying in full, the card's share comes off as a one-off Stripe
@@ -864,6 +877,10 @@ export async function onOnlineSaleCompleted(session) {
   const { data: existing } = await supabase
     .from("online_sales").select("*").eq("stripe_session_id", full.id).maybeSingle();
 
+  // The tee bought with it is not the course's money (lib/tee.mjs)
+  const tee = paid ? readTee(meta) : null;
+  const teePart = tee ? await teeShare(full) : { gross: 0, tax: 0 };
+
   let row = existing;
   if (!row) {
     const { data, error } = await supabase.from("online_sales").insert({
@@ -883,8 +900,8 @@ export async function onOnlineSaleCompleted(session) {
       months: parseInt(meta.months, 10) || 1,
       currency: meta.currency || String(full.currency || "").toUpperCase(),
       price_cents: parseInt(meta.price_cents, 10) || null,
-      amount_paid_cents: full.amount_total ?? null,
-      tax_cents: full.total_details?.amount_tax ?? null,
+      amount_paid_cents: full.amount_total == null ? null : full.amount_total - teePart.gross,
+      tax_cents: full.total_details?.amount_tax == null ? null : full.total_details.amount_tax - teePart.tax,
       status: paid ? "paid" : "pending",
       offer_id: meta.offer_id || null,
       deposit_cents: parseInt(meta.deposit_cents, 10) || null,
@@ -920,6 +937,10 @@ export async function onOnlineSaleCompleted(session) {
       vatCountry: meta.country,
       vatPercent: meta.vat_percent,
     });
+  }
+  if (tee) {
+    await completeTee({ full, tee, share: teePart, onlineSaleId: row.id, email, firstName: first, lastName: last,
+      lang: meta.site_language, learnLink: learnStartLink(email), alert });
   }
   if (row.learnworlds_status === "enrolled") return;
 
@@ -971,11 +992,12 @@ export async function onOnlineSaleCompleted(session) {
     user_was_created: result.status === "enrolled" ? !!result.userWasCreated : null,
   }).eq("id", row.id);
 
-  const money = `${((full.amount_total || 0) / 100).toFixed(2)} ${String(full.currency || "").toUpperCase()}`;
+  const money = `${(((full.amount_total || 0) - teePart.gross) / 100).toFixed(2)} ${String(full.currency || "").toUpperCase()}`;
   const how = (row.option === "plan"
     ? `first of ${row.months} monthly payments`
     : "paid in full") + (row.offer_id ? ", seminar rate" : "") +
     (meta.gift_code ? `, gift card ${meta.gift_code} paid ${(Number(meta.gift_cents) / 100).toFixed(2)}` : "") +
+    (tee ? `, plus a ${tee.label} (${(teePart.gross / 100).toFixed(2)})` : "") +
     (meta.gift2_code ? `, gift card ${meta.gift2_code} paid ${(Number(meta.gift2_cents) / 100).toFixed(2)}` : "");
 
   if (result.status !== "enrolled") {

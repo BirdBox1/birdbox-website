@@ -38,6 +38,7 @@ import { isOnlineInvoice, onOnlineInvoicePaid, onOnlineInvoiceOverdue } from "./
 import { isOnlineSale, onOnlineSaleCompleted, onlinePlanMeta, onOnlinePlanFailed } from "./online-checkout.mjs";
 import { readBoltOn, onlineShare, completeBoltOn, addOnlineLine, bothMetadata, seminarShare, isOnlineInstalment, onOnlineInstalmentFailed, BOTH } from "../lib/online-bolt-on.mjs";
 import { isGiftSale, onGiftSaleCompleted, redeemCard } from "../lib/gift-cards.mjs";
+import { readTee, teeShare, completeTee, WITH_TEE } from "../lib/tee.mjs";
 import { bookingEarnsHoodie } from "../lib/hoodie.mjs";
 import { learnerHistory, welcomeBack } from "../lib/learner-history.mjs";
 import { localise, siteLang, langName } from "../lib/email-lang.mjs";
@@ -301,8 +302,17 @@ async function onCheckoutCompleted(session) {
   // full.amount_total, which would count the online course as seminar money.
   const bolt = readBoltOn(meta);
   const boltShare = bolt ? await onlineShare(full) : null;
-  const seminarPaid = full.amount_total - (boltShare ? boltShare.gross : 0);
+  // and the seminar's tee (lib/tee.mjs)
+  const tee = readTee(meta);
+  const teePart = tee ? await teeShare(full) : null;
+  const seminarPaid = full.amount_total - (boltShare ? boltShare.gross : 0) - (teePart ? teePart.gross : 0);
   const addOnline = async (registrationId) => {
+    if (tee) {
+      await completeTee({
+        full, tee, share: teePart, registrationId, firstName, lastName, alert, lang: meta.site_language,
+        email: meta.locked_email || details.email, learnLink: learnStartLink(meta.locked_email || details.email),
+      });
+    }
     if (!bolt) return;
     const pi = full.payment_intent;
     await completeBoltOn({
@@ -414,7 +424,7 @@ async function onCheckoutCompleted(session) {
     charged_at: new Date().toISOString(),
     status: "paid",
     paid_cents: seminarPaid,
-    ...(bolt ? { kind: BOTH } : {}),
+    ...(bolt ? { kind: BOTH } : tee ? { kind: WITH_TEE } : {}),
     stripe_payment_intent_id: intentId,
   });
 

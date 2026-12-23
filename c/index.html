@@ -354,6 +354,11 @@
   .planrow.onlinepay { align-items: flex-end; }
   .planrow.onlinepay > div { flex: 1 1 16rem; min-width: 0; }
   .planrow.onlinepay label { display: block; margin: 0 0 0.25rem; }
+  .bolt .teepics { display: flex; gap: 0.4rem; flex: none; margin-left: auto; }
+  .bolt .teepics img { width: 84px; height: 84px; object-fit: cover; background: #fff; border-radius: 4px; display: block; }
+  .teenote { display: block; }
+  .bolt.tee .ask { grid-template-columns: 1fr; }
+  @media (max-width: 480px) { .bolt .teepics { display: block; } .bolt .teepics img + img { display: none; } }
   .bolt .sum { list-style: none; margin: 0.9rem 0 0; padding: 0.75rem 0 0; border-top: 1px solid var(--rule); font-size: 0.9rem; }
   .bolt .sum li { display: flex; justify-content: space-between; gap: 1rem; margin: 0.2rem 0; }
   .bolt .sum li span:last-child { white-space: nowrap; }
@@ -424,6 +429,7 @@
       </div>
 
       <div class="bolt hidden" id="bolt"></div>
+      <div class="bolt tee hidden" id="teebox"></div>
 
       <div class="options" id="options"></div>
 
@@ -607,6 +613,8 @@ const state = {
   discount: 0,
   vatPercent: 0,    // the seminar's VAT (the venue's country)
   online: null,     // the online course on offer with this seminar, if any
+  teeOffer: null,   // the seminar's tee, if there is one for its year
+  tee: { on: false, country: "" }, // and whether they want it
   bolt: { on: false, language: "", country: "", months: 0 }, // what they chose
   money: (c) => String(c),
 };
@@ -823,9 +831,10 @@ async function load() {
   fetch("/.netlify/functions/course-vat?slug=" + encodeURIComponent(course.slug))
     .then((r) => r.json())
     .then((v) => {
-      if (!v || (!v.vat && !v.online)) return;
+      if (!v || (!v.vat && !v.online && !v.tee)) return;
       if (v.vat) { state.vat = true; state.vatPercent = v.percent; }
       state.online = v.online || null;
+      state.teeOffer = v.tee || null;
       renderBuyBox();
     })
     .catch(() => {});
@@ -986,6 +995,7 @@ function renderBuyBox() {
   // ---- options ---------------------------------------------------
   $("options").innerHTML = "";
   renderBolt();
+  renderTee();
 
   // A code covering the whole price is a free place. Stripe cannot
   // take a zero-amount payment and there is nothing to take anyway, so
@@ -1033,12 +1043,12 @@ function renderBuyBox() {
     options.push({ key: "plan" });
   }
 
-  // With the online course added, every amount is what the card pays
-  // today for both, VAT included: the two carry different VAT.
-  const both = boltReady();
+  // With the online course or the tee added, every amount is what the card
+  // pays today for all of it, VAT included: each carries its own VAT.
+  const both = boltReady() || teeReady();
   if (both) {
     options[0].amount = exactMoney(dueToday("full"));
-    options[0].note = "The seminar and the online course, all paid today";
+    if (boltReady()) options[0].note = "The seminar and the online course, all paid today";
     const dep = options.find((o) => o.key === "deposit");
     if (dep) {
       dep.amount = exactMoney(dueToday("deposit"));
@@ -1059,7 +1069,8 @@ function renderBuyBox() {
     label.textContent = opt.label;
     const note = document.createElement("span");
     note.className = "note";
-    note.textContent = opt.note;
+    note.append(make("span", "", opt.note));
+    if (opt.key === "deposit") teeNote(note);
     text.append(label, note);
 
     const amount = document.createElement("span");
@@ -1101,24 +1112,38 @@ const addVat = (net, percent) => net + Math.round(net * (percent || 0) / 100);
 const onlineRate = () => ((state.online.vat || []).find((v) => v.code === state.bolt.country) || {}).rate || 0;
 const boltOffered = () => !!(state.online && !state.pass && !state.free && !state.isFull && !state.finished);
 const boltReady = () => boltOffered() && state.bolt.on && !!state.bolt.country;
-const anyVat = () => !!(state.vatPercent || onlineRate());
+const anyVat = () => !!(state.vatPercent || (boltReady() && onlineRate()));
 
-// What the card pays today for both, VAT included.
+// ---- the seminar's tee, added to the same payment -----------------
+// Price and postage include VAT (netlify/lib/tee.mjs works them out again).
+const teeOffered = () => !!(state.teeOffer && !state.free && !state.isFull && !state.finished);
+const teeZone = (c) => { const z = state.teeOffer.zones; return ["near", "mid", "far"].find((k) => z[k].includes(c)) || null; };
+const teeReady = () => teeOffered() && state.tee.on && !!teeZone(state.tee.country);
+const teeCost = () => teeReady() ? state.teeOffer.price_cents + state.teeOffer.postage[teeZone(state.tee.country)] : 0;
+function teeNote(note) {
+  if (teeReady()) note.append(make("span", "teenote", "Your tee is paid in full today."));
+}
+
+// What the card pays today for everything, VAT included.
 function dueToday(option, months) {
-  const on = state.online.price_cents;
-  if (option === "full") return addVat(state.total, state.vatPercent) + addVat(on, onlineRate());
+  return teeCost() + coursesToday(option, months);
+}
+function coursesToday(option, months) {
+  const on = boltReady() ? state.online.price_cents : 0;
+  const onRate = on ? onlineRate() : 0;
+  if (option === "full") return addVat(state.total, state.vatPercent) + addVat(on, onRate);
   if (option === "deposit") {
     return addVat(state.deposit, state.vatPercent) +
-      addVat(state.bolt.months ? Math.floor(on / state.bolt.months) : on, onlineRate());
+      addVat(state.bolt.months ? Math.floor(on / state.bolt.months) : on, onRate);
   }
   const rate = planFigures(state.course, state.total, months).rate;
-  return addVat(Math.round(state.total * rate), state.vatPercent) + addVat(Math.round(on * rate), onlineRate());
+  return addVat(Math.round(state.total * rate), state.vatPercent) + addVat(Math.round(on * rate), onRate);
 }
-// Each monthly payment for both, VAT included.
+// Each monthly payment, VAT included.
 function monthlyBoth(months) {
-  const on = state.online.price_cents;
+  const on = boltReady() ? state.online.price_cents : 0;
   const s = planFigures(state.course, state.total, months);
-  return addVat(s.each, state.vatPercent) + addVat(Math.floor((on - Math.round(on * s.rate)) / months), onlineRate());
+  return addVat(s.each, state.vatPercent) + addVat(Math.floor((on - Math.round(on * s.rate)) / months), on ? onlineRate() : 0);
 }
 
 function inclVat() {
@@ -1203,6 +1228,53 @@ function renderBolt() {
   box.append(sum);
 }
 
+function renderTee() {
+  const box = $("teebox");
+  box.innerHTML = "";
+  box.classList.toggle("hidden", !teeOffered());
+  if (!teeOffered()) return;
+  const o = state.teeOffer, t = state.tee;
+  box.classList.toggle("on", t.on);
+
+  const tick = make("label", "tick");
+  const input = make("input");
+  input.type = "checkbox";
+  input.id = "tee-on";
+  input.checked = t.on;
+  input.addEventListener("change", () => {
+    t.on = input.checked;
+    if (t.on && !t.country && teeZone(state.bolt.country)) t.country = state.bolt.country;
+    $("msg").textContent = "";
+    renderBuyBox();
+    $("tee-on").focus();
+  });
+  const text = make("span");
+  text.append(make("b", "", "Add your Class of " + String(state.course.starts_at).slice(0, 4) + " tee"));
+  const cost = make("span", "cost");
+  cost.append(make("span", "", exactMoney(o.price_cents)), document.createTextNode(" "), make("span", "", "+ postage"));
+  text.append(cost, make("span", "why", "Made for your seminar and your year. After booking you choose your size and give your address in BirdBox Learn, and we print it and post it to you."));
+  const pics = make("span", "teepics");
+  for (const src of [o.back, o.front]) { const im = make("img"); im.src = src; im.alt = ""; im.loading = "lazy"; pics.append(im); }
+  tick.append(input, text, pics);
+  box.append(tick);
+  if (!t.on) return;
+
+  const names = Object.values(o.zones).flat().map((c) => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1]));
+  const ask = make("div", "ask");
+  ask.append(pick("tee-country", "The country to post it to", [["", "Choose…"], ...names], t.country,
+    (v) => { t.country = v; $("msg").textContent = ""; renderBuyBox(); $("tee-country").focus(); }));
+  box.append(ask);
+  if (!teeReady()) {
+    box.append(make("span", "why", "Postage depends on where we send it, so we need this before you pay."),
+      make("span", "why", "Not listed? You can order your tee in BirdBox Learn after paying."));
+    return;
+  }
+  const line = (name, cents, cls) => { const li = make("li", cls); li.append(make("span", "", name), make("span", "", exactMoney(cents))); return li; };
+  const sum = make("ul", "sum");
+  sum.append(line("Tee", o.price_cents), line("Postage", o.postage[teeZone(t.country)]), line("Tee and postage", teeCost(), "total"));
+  box.append(sum);
+}
+
 // Under "Pay a deposit": the online course in full today, or monthly.
 function onlinePayRow(start) {
   const on = state.online.price_cents, ready = boltReady();
@@ -1271,8 +1343,17 @@ function planBox(course, money, total) {
     if (boltReady()) {
       amount.textContent = exactMoney(dueToday("plan", m));
       if (anyVat()) amount.append(inclVat());
-      note.textContent = "Seminar and online course together: " + Math.round(f.rate * 100) + "% today, then " + m + " monthly payments of about " +
-        exactMoney(monthlyBoth(m)) + " from the same card. 0% interest — you pay exactly the same total as paying in full.";
+      note.replaceChildren(make("span", "", "Seminar and online course together: " + Math.round(f.rate * 100) + "% today, then " + m + " monthly payments of about " +
+        exactMoney(monthlyBoth(m)) + " from the same card. 0% interest — you pay exactly the same total as paying in full."));
+      teeNote(note);
+      return;
+    }
+    if (teeReady()) {
+      amount.textContent = exactMoney(dueToday("plan", m));
+      if (anyVat()) amount.append(inclVat());
+      note.replaceChildren(make("span", "", Math.round(f.rate * 100) + "% today, then " + m + " monthly payments of about " +
+        exactMoney(monthlyBoth(m)) + " from the same card. 0% interest — you pay exactly the same total as paying in full."));
+      teeNote(note);
       return;
     }
     amount.textContent = money(f.first);
@@ -1722,6 +1803,12 @@ async function checkout(slug, option, btn, months) {
     $("bolt-country").focus();
     return;
   }
+  if (teeOffered() && state.tee.on && !teeReady()) {
+    msg.className = "msg err";
+    msg.textContent = "Choose the country to post your tee to.";
+    $("tee-country").focus();
+    return;
+  }
   const buttons = document.querySelectorAll(".opt, .planrow .go, .planrow select, .bolt input, .bolt select");
   buttons.forEach((b) => (b.disabled = true));
   const label = btn.querySelector(".label");
@@ -1737,6 +1824,7 @@ async function checkout(slug, option, btn, months) {
         ? { slug: slug, option: option, months: months || undefined, pass: state.pass }
         : { slug: slug, option: option, months: months || undefined, code: state.code || undefined, gift: state.giftCode || undefined, gift2: state.giftCode2 || undefined },
         boltReady() ? { online: { language: state.bolt.language, country: state.bolt.country, months: option === "deposit" && state.bolt.months || undefined } } : {},
+        teeReady() ? { tee: { country: state.tee.country } } : {},
         state.prereq ? { prereq: state.prereq.token, prereq_answer: $("l1answer").value.trim() || undefined } : {},
         window.BB_LANG ? { lang: window.BB_LANG } : {})),
     });

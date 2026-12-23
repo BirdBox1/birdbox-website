@@ -15,6 +15,8 @@
 // The Level 1 online course can be added to the same payment at 50%
 // (body.online = { language, country, months }). It is its own line with
 // its own VAT, for the BUYER's country: see netlify/lib/online-bolt-on.mjs.
+// So can the seminar's "Class of" tee (body.tee = { country }), with VAT for
+// the country it is posted to: see netlify/lib/tee.mjs.
 // Courses in countries with no vat_rates row are charged no tax, nor
 // are courses in a country flagged seminars_exempt (Ireland).
 //
@@ -39,6 +41,8 @@ import { createClient } from "@supabase/supabase-js";
 import { priceWithDiscount, priceWithPass } from "./validate-discount.mjs";
 import { withLocalPrice } from "../lib/local-price.mjs";
 import { needsLevel1, readPrereqToken } from "../lib/prereq.mjs";
+import { seminarTee, quoteTee } from "../lib/tee.mjs";
+import { vatList } from "./online-checkout.mjs";
 import { quoteBoltOn, boltOnLineItem, boltOnSubmit, boltOnTerms } from "../lib/online-bolt-on.mjs";
 
 // Bump this whenever the wording at /agreements/ changes.
@@ -531,6 +535,13 @@ const __watched = async (req) => {
       if (bolt.error) return json({ error: bolt.error }, 400);
     }
 
+    // ---- the seminar tee, added to the same payment -------------
+    let tee = null;
+    if (body.tee) {
+      tee = quoteTee({ tee: seminarTee(course), asked: body.tee, currency: course.currency, lang, vat: await vatList() });
+      if (tee.error) return json({ error: tee.error }, 400);
+    }
+
     const currency = course.currency.toLowerCase();
     const money = (cents) =>
       new Intl.NumberFormat("en", {
@@ -682,7 +693,7 @@ const __watched = async (req) => {
 
       custom_fields: customFields,
 
-      line_items: bolt ? [lineItem, boltOnLineItem(bolt, currency, lang)] : [lineItem],
+      line_items: [lineItem, ...(bolt ? [boltOnLineItem(bolt, currency, lang)] : []), ...(tee ? tee.lines : [])],
 
       payment_intent_data: {
         description: `${course.brand.toUpperCase()} — ${course.title}`,
@@ -742,6 +753,8 @@ const __watched = async (req) => {
 
         // the online course added to this booking, if any
         ...(bolt ? bolt.metadata : {}),
+        // and the tee
+        ...(tee ? tee.metadata : {}),
       },
 
       success_url: `${origin}${langPath}/registration-complete/?session_id={CHECKOUT_SESSION_ID}`,
@@ -805,8 +818,10 @@ const __watched = async (req) => {
       };
     }
 
+    if (bolt || tee) {
+      session.payment_intent_data.metadata = { course_id: course.id, ...(bolt ? bolt.intentMetadata : {}), ...(tee ? tee.intentMetadata : {}) };
+    }
     if (bolt) {
-      session.payment_intent_data.metadata = bolt.intentMetadata;
       // cents shown when there are any: these are smaller amounts
       const exact = (cents) => new Intl.NumberFormat("en", {
         style: "currency", currency: course.currency, minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2,
