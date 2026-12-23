@@ -225,7 +225,8 @@ async function accountMonth(a, from, to) {
   for (const r of okRefunds) {
     const c = typeof r.charge === "object" ? r.charge : null;
     // a refund of a shared payment is the seminar's part (course-admin.mjs)
-    const { online_cents, online_label, ...sorted } = (c && sortOf.get(c.id)) || { kind: "other", label: "" };
+    const { online_cents, online_label, tee_cents, tee_label, ...paidFor } = (c && sortOf.get(c.id)) || { kind: "other", label: "" };
+    const sorted = r.metadata?.part === "tee" ? { kind: "other", label: tee_label || "Tee" } : paidFor;
     const eur = await settledEur(r.balance_transaction, r.amount, r.currency, r.created);
     items.push({
       ...sorted, label: "Refund: " + (sorted.label || "payment"), refund: true, account: a.name, at: r.created,
@@ -247,16 +248,26 @@ async function accountMonth(a, from, to) {
 // A seminar payment that also paid for the online course added at booking
 // (lib/online-bolt-on.mjs) is shown as two: the seminar's part and the
 // online course's, each with its share of the fee.
-function withOnlineApart({ online_cents, online_label, ...p }) {
-  if (!online_cents || online_cents >= p.cents) return [p];
-  const part = online_cents / p.cents;
-  const eur = p.eur === null ? null : Math.round(p.eur * part);
-  const fee = Math.round((p.fee_eur || 0) * part);
-  return [
-    { ...p, cents: p.cents - online_cents, eur: eur === null ? null : p.eur - eur, fee_eur: (p.fee_eur || 0) - fee },
-    { ...p, kind: "online", courseId: null, label: online_label || "Online course", cents: online_cents, eur, fee_eur: fee },
-  ];
+// The tee bought in the same payment (lib/tee.mjs) likewise, under Other.
+function withOnlineApart({ online_cents, online_label, tee_cents, tee_label, ...p }) {
+  const extras = [
+    { kind: "online", cents: online_cents, label: online_label || "Online course" },
+    { kind: "other", cents: tee_cents, label: tee_label || "Tee" },
+  ].filter((x) => x.cents);
+  if (!extras.length || extras.reduce((n, x) => n + x.cents, 0) >= p.cents) return [p];
+  const main = { ...p };
+  const rows = extras.map((x) => {
+    const part = x.cents / p.cents;
+    const eur = p.eur === null ? null : Math.round(p.eur * part);
+    const fee = Math.round((p.fee_eur || 0) * part);
+    main.cents -= x.cents;
+    if (eur !== null) main.eur -= eur;
+    main.fee_eur = (main.fee_eur || 0) - fee;
+    return { ...p, kind: x.kind, courseId: null, label: x.label, cents: x.cents, eur, fee_eur: fee };
+  });
+  return [main, ...rows];
 }
+const teePart = (md) => (Number(md.tee_gross) > 0 ? { tee_cents: Number(md.tee_gross), tee_label: md.tee_label } : {});
 const onlinePart = (md) => (Number(md.online_gross) > 0 ? { online_cents: Number(md.online_gross), online_label: md.online_label } : {});
 
 // The euro Stripe actually booked for a payment. An account that settles
@@ -360,8 +371,8 @@ function sortByCharge(c) {
   const md = c.metadata || {};
   const d = (c.description || "").trim();
   if (md.kind === "gift_card" || md.gift_card_id) return { kind: "gift_cards", label: "Gift card" };
-  if (md.course_id || SEMINAR_KINDS.has(md.kind)) return { kind: "seminars", courseId: md.course_id || null, label: d.replace(/^(TGC|TCC|TEC|TWC) — /, "") || null, ...onlinePart(md) };
-  if (/online/i.test(d)) return { kind: "online", label: d.split(" — ")[0] };
+  if (md.course_id || SEMINAR_KINDS.has(md.kind)) return { kind: "seminars", courseId: md.course_id || null, label: d.replace(/^(TGC|TCC|TEC|TWC) — /, "") || null, ...onlinePart(md), ...teePart(md) };
+  if (/online/i.test(d)) return { kind: "online", label: d.split(" — ")[0], ...teePart(md) };
   if (/^(TGC|TCC|TEC|TWC) — /.test(d)) return { kind: "seminars", label: d.replace(/^(TGC|TCC|TEC|TWC) — /, "") };
   if (/^Subscription (creation|update)$/i.test(d)) return { kind: "programming", label: "Programming" };
   return null;

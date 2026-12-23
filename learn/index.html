@@ -482,6 +482,10 @@
       <a href="#receipts" data-tab="receipts">Receipts</a>
     </nav>
 
+    <!-- a tee paid for with a seminar or online course: size and address
+         chosen here, on whichever tab they are (Nathan, 23 Dec 2026) -->
+    <section id="paidtee" class="hood hidden"></section>
+
     <!-- My seminars: live seminars and workshops, separate from the online
          courses (Nathan, 20 Nov 2026). A seminar booker opens here. -->
     <div class="pane hidden" id="t-seminars">
@@ -1116,6 +1120,7 @@ async function boot() {
   });
   certName = defaultName;
   discountsP = account("?part=discounts").catch((e) => { quietFail("GET /.netlify/functions/learn-account?part=discounts", e); return { discounts: [] }; });
+  showPaidTees().catch((e) => quietFail("GET /.netlify/functions/learn-tee", e));
   showHoodie().catch((e) => quietFail("GET /.netlify/functions/learn-hoodie", e));
   ownedCount = owned.length;
   liveP = showLive(session, owned, finished).catch(() => null);
@@ -1475,7 +1480,8 @@ function nearCard(c) {
 // LearnWorlds imports (Nathan, 28 Nov 2026): people who finished on the old
 // academy get the tee too, for the year they finished (we don't have the year
 // they enrolled there). Not finished there = no tee.
-function showOnlineTee(enr) {
+async function showOnlineTee(enr) {
+  const have = await paidTeeKeys();
   const L = window.BB_LEARNER_TEES;
   const NAME = { tgc: "TGC", tcc: "TCC" };
   const seen = new Set(), list = [];
@@ -1487,7 +1493,7 @@ function showOnlineTee(enr) {
     if (!bought && !lw) continue;
     const year = String((bought ? e.created_at : e.lw_completed_at) || "").slice(0, 4);
     const key = c.brand + "-online-" + year;
-    if (seen.has(key) || !L.tees[key]) continue;
+    if (seen.has(key) || have.has(key) || !L.tees[key]) continue;
     seen.add(key);
     list.push({ key, tee: L.tees[key], label: NAME[c.brand] + " Online", year });
   }
@@ -1502,7 +1508,8 @@ function showOnlineTee(enr) {
 // that tee exists (Level 1 from 2019, Level 2 from 2026; not online courses,
 // workshops or the old TGC Advanced). Past years are 20% off, this year 25%.
 // A tee already offered for an upcoming seminar is not offered twice.
-function showPastTee(live, earlier, upcoming) {
+async function showPastTee(live, earlier, upcoming) {
+  const have = await paidTeeKeys();
   const L = window.BB_LEARNER_TEES;
   const NAME = { tgc: "TGC", tcc: "TCC" };
   const soon = new Set(upcoming.map((c) => c.brand + "-" + c.level + "-" + String(c.starts_at || "").slice(0, 4)));
@@ -1511,7 +1518,7 @@ function showPastTee(live, earlier, upcoming) {
     if (!L || c.kind !== "seminar" || !NAME[c.brand] || !["1", "2"].includes(String(c.level))) continue;
     const year = String(c.awarded_on || c.date || "").slice(0, 4);
     const key = c.brand + "-" + c.level + "-" + year;
-    if (seen.has(key) || soon.has(key) || !L.tees[key]) continue;
+    if (seen.has(key) || soon.has(key) || have.has(key) || !L.tees[key]) continue;
     seen.add(key);
     list.push({ key, tee: L.tees[key], label: NAME[c.brand] + " Level " + c.level, year });
   }
@@ -1553,7 +1560,8 @@ function showAthleteTee(d) {
   });
 }
 
-function showSeminarTee(upcoming) {
+async function showSeminarTee(upcoming) {
+  const have = await paidTeeKeys();
   const L = window.BB_LEARNER_TEES;
   const NAME = { tgc: "TGC", tcc: "TCC" };
   const seen = new Set(), list = [];
@@ -1561,7 +1569,7 @@ function showSeminarTee(upcoming) {
     if (!L || c.kind !== "seminar" || !NAME[c.brand] || !["1", "2"].includes(String(c.level))) continue;
     const year = String(c.starts_at || "").slice(0, 4);
     const key = c.brand + "-" + c.level + "-" + year;
-    if (seen.has(key) || !L.tees[key]) continue;
+    if (seen.has(key) || have.has(key) || !L.tees[key]) continue;
     seen.add(key);
     list.push({ key, tee: L.tees[key], label: NAME[c.brand] + " Level " + c.level, year });
   }
@@ -2207,6 +2215,90 @@ async function hoodieApi(opts = {}) {
 }
 
 const COUNTRY_CODES = "IE GB ES FR DE IT PT NL BE LU AT CH DK SE NO FI IS PL CZ SK HU SI HR RO BG GR CY MT EE LV LT US CA MX BR AR CL CO PE UY AU NZ JP KR SG HK TW TH MY PH ID IN AE SA QA KW BH OM IL TR ZA EG MA".split(" ");
+
+// ---- a tee paid for with a seminar or online course (Nathan, 23 Dec 2026) --
+// They choose the size and give the address here; it is then ordered from
+// Printful at once (learn-tee.mjs). The country is the one they paid postage for.
+async function teeApi(opts = {}) {
+  const { data: { session } } = await db.auth.getSession();
+  const r = await fetch("/.netlify/functions/learn-tee", {
+    ...opts, headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : ""), ...(window.BB_LANG ? { "X-BB-Lang": window.BB_LANG } : {}) },
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || "Something went wrong."), { status: r.status });
+  return d;
+}
+let teesP = null;
+const paidTees = () => (teesP = teesP || teeApi());
+// the tees they already have, so they are not offered them again
+const paidTeeKeys = () => paidTees().then((d) => new Set((d.orders || []).map((o) => o.key)), () => new Set());
+
+async function showPaidTees() {
+  const box = $("paidtee"), d = await paidTees(), all = d.orders || [];
+  const open = all.filter((o) => o.status === "paid");
+  const done = all.filter((o) => o.status !== "paid" && Date.now() - new Date(o.ordered_at || Date.now()) < 30 * 86400000);
+  box.innerHTML = "";
+  box.classList.toggle("hidden", !open.length && !done.length);
+  if (!open.length && !done.length) return;
+  const add = (tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; box.append(n); return n; };
+  add("h2", open.length ? "Choose the size of your tee" : "Your tee is ordered");
+  for (const o of done) {
+    const p = add("p"); p.style.margin = "4px 0";
+    const a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = "✓ " + o.label + " · " + o.size; b.textContent = "Printed to order, so allow 2 to 3 weeks.";
+    p.append(a, " ", b);
+  }
+  if (!open.length) return;
+
+  const o = open[0];
+  add("p", o.label).style.cssText = "margin:0;font-weight:700";
+  add("p", "This tee is paid for, postage included. Choose your size and tell us where to send it.").style.margin = "0";
+  const pics = add("div", "", "pics");
+  for (const [src, cap] of [[o.back, "Back"], [o.front, "Front"]]) {
+    if (!src) continue;
+    const f = document.createElement("figure"), im = document.createElement("img"), c = document.createElement("figcaption");
+    im.src = src; im.alt = ""; c.textContent = cap; f.append(im, c); pics.append(f);
+  }
+  if (o.problem) { add("p", o.problem, "msg err"); return; }
+
+  let country = o.country;
+  try { country = new Intl.DisplayNames([window.BB_LANG || "en"], { type: "region" }).of(o.country) || o.country; } catch (e) { /* the code then */ }
+  const needs = ["US", "CA", "AU", "JP"].includes(o.country);
+  const field = (id, label, auto, opt) => '<label for="pt-' + id + '"><span>' + label + "</span>" + (opt ? " <span>(optional)</span>" : "") + '</label><input id="pt-' + id + '" ' + (opt ? "" : "required ") + 'autocomplete="' + auto + '">';
+  const form = add("form");
+  form.innerHTML = '<label for="pt-size">Size</label><select id="pt-size" required><option value="">Choose a size</option>' +
+    o.sizes.map((s) => "<option>" + s + "</option>").join("") + "</select>" +
+    field("name", "Full name", "name") + field("a1", "Address", "address-line1") + field("a2", "Address line 2", "address-line2", true) +
+    '<div class="row2"><div>' + field("city", "Town or city", "address-level2") + "</div><div>" + field("zip", "Postcode", "postal-code") + "</div></div>" +
+    (needs ? field("state", "State or province code (e.g. CA, NSW)", "address-level1") : "") +
+    field("phone", "Phone, for the courier", "tel", true) +
+    '<label>Country</label><p style="margin:0;font-weight:700" id="pt-country"></p><p style="margin:2px 0 0;font-size:13px;color:var(--muted)">Your postage was paid for this country. To send it somewhere else, write to info@birdboxcoaching.com first.</p>' +
+    '<p style="margin:18px 0 0"><button class="btn main" type="submit" id="pt-go">Order my tee</button></p><div class="msg" id="pt-msg"></div>';
+  form.querySelector("#pt-country").textContent = country;
+  form.querySelector("#pt-name").value = o.name || "";
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = form.querySelector("#pt-msg"), go = form.querySelector("#pt-go");
+    const v = (id) => { const x = form.querySelector("#pt-" + id); return x ? x.value.trim() : ""; };
+    // the button asks once more: a printed tee cannot be changed
+    if (!go.dataset.sure) {
+      go.dataset.sure = "1"; go.textContent = "Yes, order it"; msg.className = "msg";
+      msg.textContent = "Check your size and address: it is printed to order, so it cannot be changed afterwards.";
+      return;
+    }
+    go.disabled = true; msg.className = "msg"; msg.textContent = "Ordering…";
+    try {
+      await teeApi({ method: "POST", body: JSON.stringify({ id: o.id, size: v("size"),
+        recipient: { name: v("name"), address1: v("a1"), address2: v("a2"), city: v("city"), zip: v("zip"), state_code: v("state"), phone: v("phone") } }) });
+      teesP = null;
+      await showPaidTees();
+      box.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      go.disabled = false; delete go.dataset.sure; go.textContent = "Order my tee";
+      msg.className = "msg err"; msg.textContent = err.message;
+    }
+  };
+}
 
 async function showHoodie() {
   const box = $("hoodie");

@@ -233,6 +233,14 @@ const __watched = async () => {
     }
   });
 
+  await run("Tees bought with a course", async (fail) => {
+    const { data } = await db.from("tee_orders").select("email, label, status, updated_at, email_sent_at, created_at").in("status", ["paid", "ordering", "refunding"]);
+    for (const t of data || []) {
+      if (t.status !== "paid" && new Date(t.updated_at) < new Date(ago(HOUR))) fail(`${t.label} for ${t.email}: stuck at "${t.status}" for over an hour. Check it in Printful and Stripe`);
+      else if (!t.email_sent_at && new Date(t.created_at) < new Date(ago(HOUR / 2)) && new Date(t.created_at) > new Date(ago(14 * 24 * HOUR))) fail(`${t.label} for ${t.email}: paid for, but the email asking for their size was not sent`);
+    }
+  });
+
   await run("Course emails (portal)", async (fail) => {
     const { data } = await db.from("course_emails")
       .select("subject, status, send_error, failed_registration_ids, updated_at, courses(title)")

@@ -11,7 +11,8 @@
 // past years are €31.20 (20% off, for past learners; not built yet).
 // Each January: last year's tees move to €31.20 and a new year is added
 // (reminder task "learner-tees-yearly-update").
-window.BB_LEARNER_TEES = {
+// (also read by the website's server, netlify/lib/tee.mjs, which has no window)
+(typeof window === "undefined" ? globalThis : window).BB_LEARNER_TEES = {
   sizes: ["S", "M", "L", "XL", "2XL"],
   was: 39,
   tees: {

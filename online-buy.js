@@ -23,7 +23,7 @@
   var level = box.getAttribute("data-level");
   var API = "/.netlify/functions/online-checkout";
   var SYMBOL = { EUR: "€", GBP: "£", USD: "US$", AUD: "A$", CAD: "C$" };
-  var state = { offer: null, currency: null, language: null, option: "full", months: null, country: "", giftCode: "", gift: null, giftOpen: false, giftErr: "", giftCode2: "", giftOpen2: false };
+  var state = { offer: null, currency: null, language: null, option: "full", months: null, country: "", giftCode: "", gift: null, teeOn: false, teeCountry: "", giftOpen: false, giftErr: "", giftCode2: "", giftOpen2: false };
 
   // Each language named, and described, in its own words.
   var LANG_NAME = { en: "English", es: "Español", fr: "Français", it: "Italiano", de: "Deutsch", pt: "Português" };
@@ -315,6 +315,17 @@
     ".ob-small{font-size:14px;line-height:1.6;color:var(--muted);margin:14px 0 0}",
     ".ob-err{color:#F0797D;font-size:14px;margin:12px 0 0}",
     ".ob-sale{background:var(--tcc);color:#0C1116;font-weight:800;font-size:17px;letter-spacing:.02em;padding:12px 16px;margin:0 0 22px}",
+    ".ob-tee{border:1px solid #5A5456;background:#38322F;padding:16px 18px;margin:14px 0 18px;color:var(--ink)}",
+    ".ob-tee.on{border-color:var(--tcc);box-shadow:inset 0 0 0 1px var(--tcc)}",
+    ".ob-tee__tick{display:flex;gap:14px;align-items:flex-start;cursor:pointer}",
+    ".ob-tee__tick input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--tcc)}",
+    ".ob-tee__tick b{display:block;font-size:17px;line-height:1.35}",
+    ".ob-tee__pics{display:flex;gap:6px;margin-left:auto;flex:none}",
+    ".ob-tee__pics img{width:88px;height:88px;object-fit:cover;background:#fff;display:block}",
+    "@media(max-width:620px){.ob-tee{padding:14px}.ob-tee__tick{gap:10px}.ob-tee__pics img{width:64px;height:64px}.ob-tee__pics img+img{display:none}}",
+    ".ob-tee__tick>span:nth-child(2){min-width:0}",
+    ".ob-tee .ob-field{margin-top:14px}",
+    ".ob-tee .ob-field select{min-width:0;width:100%;max-width:420px;box-sizing:border-box}",
     ".ob-was{font-size:15px;font-weight:600;color:#B7B1B3;margin-top:2px}",
     ".ob-was s{color:#B7B1B3}",
     "@media(min-width:1001px){.ob-tiles{grid-template-columns:repeat(4,1fr)!important}}",
@@ -502,6 +513,8 @@
     box.appendChild(opts);
 
     box.appendChild(giftBox());
+    var tb = teeBox();
+    if (tb) box.appendChild(tb);
 
     var go = el("button", "tcc-cta ob-go", w.go);
     go.type = "button";
@@ -524,6 +537,67 @@
     err.id = "ob-err";
     err.hidden = true;
     box.appendChild(err);
+  }
+
+  // The "Class of" online course tee in the same payment (netlify/lib/tee.mjs):
+  // paid in full today, price and postage including VAT. Not with a gift card,
+  // which is for courses; the tee can still be bought in Learn afterwards.
+  function teeOffer() { return !state.gift && state.offer.tees && state.offer.tees[state.currency] || null; }
+  function teeZone(t, c) {
+    for (var k in t.zones) if (t.zones[k].indexOf(c) > -1) return k;
+    return null;
+  }
+  function teeBox() {
+    var t = teeOffer();
+    if (!t) return null;
+    var wrap = el("div", "ob-tee" + (state.teeOn ? " on" : ""));
+    var tick = el("label", "ob-tee__tick");
+    var input = el("input");
+    input.type = "checkbox"; input.id = "ob-tee"; input.checked = state.teeOn;
+    input.onchange = function () {
+      state.teeOn = input.checked;
+      if (state.teeOn && !state.teeCountry && teeZone(t, state.country)) state.teeCountry = state.country;
+      render(); document.getElementById("ob-tee").focus();
+    };
+    var text = el("span");
+    text.appendChild(el("b", null, "Add your Class of " + t.label.slice(-4) + " tee"));
+    var cost = el("span");
+    cost.appendChild(el("span", null, money(t.price_cents, state.currency)));
+    cost.appendChild(document.createTextNode(" "));
+    cost.appendChild(el("span", null, "+ postage"));
+    text.appendChild(cost);
+    text.appendChild(el("div", "ob-opt__note", "Made for people on this course, for your year. After paying you choose your size and give your address in BirdBox Learn, and we print it and post it to you."));
+    var pics = el("span", "ob-tee__pics");
+    [t.back, t.front].forEach(function (src) { var im = el("img"); im.src = src; im.alt = ""; im.loading = "lazy"; pics.appendChild(im); });
+    tick.appendChild(input); tick.appendChild(text); tick.appendChild(pics);
+    wrap.appendChild(tick);
+    if (!state.teeOn) return wrap;
+
+    var f = el("div", "ob-field");
+    var l = el("label", null, "The country to post it to"); l.htmlFor = "ob-tee-country";
+    var s = el("select"); s.id = "ob-tee-country";
+    var blank = el("option", null, W().choose); blank.value = ""; s.appendChild(blank);
+    countries().forEach(function (c) {
+      if (!teeZone(t, c.code)) return;
+      var op = el("option", null, c.name); op.value = c.code; s.appendChild(op);
+    });
+    s.value = state.teeCountry;
+    s.onchange = function () { state.teeCountry = s.value; render(); document.getElementById("ob-tee-country").focus(); };
+    f.appendChild(l); f.appendChild(s);
+    wrap.appendChild(f);
+    var z = teeZone(t, state.teeCountry);
+    var note = el("div", "ob-opt__note");
+    if (z) {
+      note.appendChild(el("span", null, "Tee and postage"));
+      note.appendChild(document.createTextNode(": " + money(t.price_cents + t.postage[z], state.currency) + ". "));
+      note.appendChild(el("span", null, "Your tee is paid in full today."));
+    } else {
+      note.appendChild(el("span", null, "Postage depends on where we send it, so we need this before you pay."));
+      note.appendChild(document.createTextNode(" "));
+      note.appendChild(el("span", null, "Not listed? You can order your tee in BirdBox Learn after paying."));
+    }
+    wrap.appendChild(note);
+    return wrap;
   }
 
   // "Have a gift card?" — checked against the server for the chosen
@@ -644,6 +718,12 @@
       if (k) k.focus();
       return;
     }
+    var tee = teeOffer();
+    if (tee && state.teeOn && !teeZone(tee, state.teeCountry)) {
+      showError("Choose the country to post your tee to.");
+      document.getElementById("ob-tee-country").focus();
+      return;
+    }
     btn.disabled = true;
     btn.textContent = W().opening;
     fetch(API, {
@@ -658,6 +738,7 @@
         option: state.option,
         months: state.months,
         country: state.country,
+        tee: tee && state.teeOn ? { country: state.teeCountry } : undefined,
         code: state.gift ? state.gift.code : undefined,
         code2: state.gift && state.gift.second ? state.gift.second.code : undefined,
         return_path: location.pathname,

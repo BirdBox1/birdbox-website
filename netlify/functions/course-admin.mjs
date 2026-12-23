@@ -14,6 +14,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { sendConfirmation, recordInstalmentPaid, invoiceIntent } from "./stripe-webhook.mjs";
 import { BOTH, keepOnlineOnly } from "../lib/online-bolt-on.mjs";
+import { WITH_TEE, cancelTee } from "../lib/tee.mjs";
 import { secondHost } from "./course-email-send.mjs";
 import { localise, siteLang, langName } from "../lib/email-lang.mjs";
 
@@ -542,6 +543,9 @@ async function cancel({ courseId, reason }, me) {
       problems.push(...stop.problems.map((p) => `${person.name}: ${p}`));
     }
 
+    person.tee = await cancelTee(person.registration_id);
+    if (person.tee?.problem) problems.push(`${person.name}: ${person.tee.problem}.`);
+
     await supabase
       .from("registrations")
       .update({ status: "cancelled", payment_status: person.refundedNow && !person.owedCents ? "refunded" : "pending" })
@@ -567,7 +571,7 @@ async function cancel({ courseId, reason }, me) {
       : "";
     // "If it has not appeared within a week" only when money is on its
     // way back: after "nothing to refund" it made no sense (Gus, 17 Dec).
-    const money = [back, owed, person.hasOnline ? ONLINE_STAYS : ""].filter(Boolean).join("\n\n")
+    const money = [back, owed, teeWords(person.tee, L), person.hasOnline ? ONLINE_STAYS : ""].filter(Boolean).join("\n\n")
       || "Nothing was taken from your card, so there is nothing to refund.";
 
     const sentAs = await send({
@@ -805,6 +809,9 @@ async function refundRegistration({ courseId, registrationId, reason }, me) {
     problems.push(`${formatMoney(stuckCents, reg.currency || "EUR")} was taken but has no Stripe reference — refund it by hand in Stripe.`);
   }
 
+  const tee = await cancelTee(reg.id);
+  if (tee?.problem) problems.push(tee.problem);
+
   // Free their place and set the record.
   await supabase.from("registrations")
     .update({ status: "cancelled", payment_status: refunded ? "refunded" : "pending" })
@@ -836,7 +843,7 @@ Your place on ${title}, due to run on ${when}, has been cancelled.
 ${reason ? reason + "\n\n" : ""}WHAT HAPPENS WITH YOUR MONEY
 
 ${moneyLine}
-${rows.some((p) => p.kind === BOTH) ? "\n" + ONLINE_STAYS + "\n" : toCancel.length || planStopped ? "\nAny payment still scheduled has been stopped, so nothing further will be taken from your card.\n" : ""}
+${teeWords(tee, L) ? "\n" + teeWords(tee, L) + "\n" : ""}${rows.some((p) => p.kind === BOTH) ? "\n" + ONLINE_STAYS + "\n" : toCancel.length || planStopped ? "\nAny payment still scheduled has been stopped, so nothing further will be taken from your card.\n" : ""}
 If anything here is not what you expected, just reply to this email and we will sort it out.
 
 BirdBox Coaching
@@ -1036,10 +1043,16 @@ async function reconcilePayments(b) {
 // online course to that booking: what they get back is the seminar's part.
 const ONLINE_STAYS = "Your online course is separate from the seminar. It stays open in your account, and any monthly payments left on it carry on as agreed.";
 
-// A card payment that also paid for the online course added at booking:
-// give back the seminar's part only (netlify/lib/online-bolt-on.mjs).
+// The tee they bought with it: refunded too unless it has gone to print
+// (netlify/lib/tee.mjs cancelTee). Said on its own line in the email.
+const teeWords = (t, L) => !t ? "" : t.refunded
+  ? `We have also refunded the ${formatMoney(t.refunded, t.currency, L)} you paid for your tee and its postage.`
+  : t.printing ? "Your tee had already gone to print, so it will still be sent to you." : "";
+
+// A card payment that also paid for the online course or a tee added at
+// booking: give back the seminar's part only (lib/online-bolt-on.mjs, tee.mjs).
 function seminarOnly(pay) {
-  if (pay.kind !== BOTH) return {};
+  if (pay.kind !== BOTH && pay.kind !== WITH_TEE) return {};
   return { amount: (pay.paid_cents ?? pay.amount_cents ?? 0) - (pay.refunded_cents || 0) };
 }
 
