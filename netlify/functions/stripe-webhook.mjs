@@ -2088,6 +2088,15 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
     const leadName = leads?.[0]?.staff?.full_name || null;
     const leadLine = (leadName ? "Your lead coach, " + leadName + "," : "Your lead coach") + " will be in touch with you before the course.";
 
+    // Two weeks of TGC programming, free, for anyone who has never had
+    // programming with us (Nathan, 23 Dec 2026). Last in the email, so the
+    // booking details stay first.
+    const trial = !history.programming;
+    const TRIAL_URL = SITE_URL + "/tgc/trial/";
+    const trialIntro = "While you wait for your course, try two weeks of our gymnastics programming. You follow the same sessions as our members, with demo videos to help you, and you choose the level that suits you each day.";
+    const trialCoaches = "You can also ask our coaches questions, share your training videos for feedback and join the weekly group call.";
+    const trialNoCard = "No card needed, and nothing is charged when the two weeks end.";
+
     const logo = await confirmLogo(brandKey);
 
     const subject = "You're registered — " + courseName +
@@ -2146,6 +2155,12 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
       "",
       "Any questions, just reply to this email or contact " + REPLY_TO + ".",
       "",
+      trial ? "TRAIN WITH US FREE FOR TWO WEEKS" : null,
+      trial ? trialIntro : null,
+      trial ? trialCoaches : null,
+      trial ? TRIAL_URL : null,
+      trial ? trialNoCard : null,
+      trial ? "" : null,
       "BirdBox Coaching Limited",
       "19 Baggot Street Lower, Dublin 2, D02 X658, Ireland",
     ].filter((line) => line !== null).join("\n");
@@ -2231,6 +2246,18 @@ export async function sendConfirmation({ courseId, email, firstName, option, bal
   <p style="margin:28px 0 0;">${esc(leadLine)}</p>
   <p style="margin:12px 0 0;">Any questions, just reply to this email or contact
     <a href="mailto:${REPLY_TO}" style="color:${accent};">${REPLY_TO}</a>.</p>
+
+  ${trial ? `
+  <div style="background:#f4f4f4;border-radius:8px;padding:20px 20px 18px;margin:32px 0 0;">
+    <h3 style="font-size:18px;line-height:1.3;color:#1a1a1a;margin:0 0 8px;">Train with us free for two weeks</h3>
+    <p style="margin:0 0 10px;">${esc(trialIntro)}</p>
+    <p style="margin:0 0 14px;">${esc(trialCoaches)}</p>
+    <p style="margin:0;">
+      <a href="${TRIAL_URL}" style="display:inline-block;background:${accent};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:5px;">Start my two free weeks</a>
+    </p>
+    <p style="color:#666;font-size:14px;margin:10px 0 0;">${esc(trialNoCard)}</p>
+  </div>
+  ` : ""}
 
   <p style="color:#888;font-size:13px;margin-top:32px;border-top:1px solid #e0e0e0;padding-top:16px;">
     BirdBox Coaching Limited · 19 Baggot Street Lower, Dublin 2, D02 X658, Ireland
