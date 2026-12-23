@@ -134,6 +134,13 @@ export async function lockedName(user, email) {
   return split(m.full_name || m.name);
 }
 
+async function boughtWithSeminar(regs) {
+  if (!regs.length) return false;
+  const { data } = await db.from("online_offers").select("id")
+    .in("registration_id", regs.map((r) => r.id)).not("online_sale_id", "is", null).limit(1);
+  return !!(data && data.length);
+}
+
 // What they are owed, for the My courses tab
 export async function discountsFor(user, email) {
   const [online, live, verified, recent] = await Promise.all([onlineL1(email), liveL1(email), verifiedLiveL1(user, email), recentPastL1(email)]);
@@ -145,7 +152,9 @@ export async function discountsFor(user, email) {
     // no older Level 1 seminar verified on their directory listing or
     // sent through SimpleCert either (Nathan, 16 Nov 2026: both bought
     // already means no offer)
-    if (online.has(b) && !active.length && !verified.has(b)) out.push({ kind: "seminar", brand: b });
+    // and not when the online course was itself bought at 50% with a seminar
+    // booking they have since cancelled (Nathan, 23 Dec 2026)
+    if (online.has(b) && !active.length && !verified.has(b) && !(await boughtWithSeminar(lives))) out.push({ kind: "seminar", brand: b });
     // live -> online: attended, and no online course yet
     const attended = active.find((r) => r.attended === true);
     if (attended && !online.has(b)) out.push({ kind: "online", brand: b, registration_id: attended.id });

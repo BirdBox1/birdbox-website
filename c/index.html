@@ -338,6 +338,27 @@
   .hidden { display: none !important; }
   .plusvat { margin-left: .3em; font-size: .55em; font-weight: 600; opacity: .75; white-space: nowrap; }
   .amount .plusvat { font-size: .7em; }
+
+  /* the online course, added to the same payment */
+  .bolt { border: 1px solid var(--rule); border-radius: 6px; padding: 0.95rem 1rem; margin: 1.15rem 0 0; background: rgba(255,255,255,0.04); }
+  .bolt.on { border-color: var(--ink); }
+  .bolt .tick { display: flex; gap: 0.75rem; align-items: flex-start; cursor: pointer; margin: 0; }
+  .bolt .tick input { width: 22px; height: 22px; margin: 0.1rem 0 0; flex: none; accent-color: var(--brandcolour, #2f7fd0); }
+  .bolt .tick b { display: block; font-size: 1rem; line-height: 1.35; }
+  .bolt .cost { display: block; margin-top: 0.2rem; font-weight: 650; }
+  .bolt .cost s { color: var(--muted); font-weight: 400; margin-left: 0.4rem; }
+  .bolt .why { display: block; color: var(--muted); font-size: 0.88rem; margin-top: 0.3rem; line-height: 1.45; }
+  .bolt .ask { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0.9rem 0 0; }
+  .bolt .ask label { display: block; font-size: 0.82rem; color: var(--muted); margin: 0 0 0.25rem; }
+  .bolt .ask select, .planrow.onlinepay select { width: 100%; font: inherit; font-size: 16px; padding: 0.55rem 0.6rem; border-radius: 4px; border: 1px solid var(--rule); background: #15181c; color: var(--ink); }
+  .planrow.onlinepay { align-items: flex-end; }
+  .planrow.onlinepay > div { flex: 1 1 16rem; min-width: 0; }
+  .planrow.onlinepay label { display: block; margin: 0 0 0.25rem; }
+  .bolt .sum { list-style: none; margin: 0.9rem 0 0; padding: 0.75rem 0 0; border-top: 1px solid var(--rule); font-size: 0.9rem; }
+  .bolt .sum li { display: flex; justify-content: space-between; gap: 1rem; margin: 0.2rem 0; }
+  .bolt .sum li span:last-child { white-space: nowrap; }
+  .bolt .sum .total { font-weight: 700; }
+  @media (max-width: 480px) { .bolt .ask { grid-template-columns: 1fr; } }
 </style>
 <script src="/pixel.js"></script>
 <link rel="icon" href="/favicon-birdbox.ico" sizes="any">
@@ -401,6 +422,8 @@
           <input id="l1answer" type="text" maxlength="300" placeholder="e.g. CrossFit Madrid, May 2024">
         </div>
       </div>
+
+      <div class="bolt hidden" id="bolt"></div>
 
       <div class="options" id="options"></div>
 
@@ -582,6 +605,9 @@ const state = {
   total: 0,
   deposit: 0,
   discount: 0,
+  vatPercent: 0,    // the seminar's VAT (the venue's country)
+  online: null,     // the online course on offer with this seminar, if any
+  bolt: { on: false, language: "", country: "", months: 0 }, // what they chose
   money: (c) => String(c),
 };
 
@@ -796,7 +822,12 @@ async function load() {
   // not Irish seminars). Drawn without it first, then redrawn.
   fetch("/.netlify/functions/course-vat?slug=" + encodeURIComponent(course.slug))
     .then((r) => r.json())
-    .then((v) => { if (v && v.vat) { state.vat = true; renderBuyBox(); } })
+    .then((v) => {
+      if (!v || (!v.vat && !v.online)) return;
+      if (v.vat) { state.vat = true; state.vatPercent = v.percent; }
+      state.online = v.online || null;
+      renderBuyBox();
+    })
     .catch(() => {});
 
   // ---- spec chips ------------------------------------------------
@@ -954,6 +985,7 @@ function renderBuyBox() {
 
   // ---- options ---------------------------------------------------
   $("options").innerHTML = "";
+  renderBolt();
 
   // A code covering the whole price is a free place. Stripe cannot
   // take a zero-amount payment and there is nothing to take anyway, so
@@ -1001,6 +1033,20 @@ function renderBuyBox() {
     options.push({ key: "plan" });
   }
 
+  // With the online course added, every amount is what the card pays
+  // today for both, VAT included: the two carry different VAT.
+  const both = boltReady();
+  if (both) {
+    options[0].amount = exactMoney(dueToday("full"));
+    options[0].note = "The seminar and the online course, all paid today";
+    const dep = options.find((o) => o.key === "deposit");
+    if (dep) {
+      dep.amount = exactMoney(dueToday("deposit"));
+      dep.note = "Balance of " + exactMoney(addVat(balance, state.vatPercent)) + " charged automatically " +
+        BALANCE_DAYS_BEFORE + " days before the course";
+    }
+  }
+
   for (const opt of options) {
     if (opt.key === "plan") { $("options").append(planBox(course, money, total)); continue; }
     const btn = document.createElement("button");
@@ -1019,12 +1065,157 @@ function renderBuyBox() {
     const amount = document.createElement("span");
     amount.className = "amount";
     amount.textContent = opt.amount;
-    if (state.vat) amount.append(plusVat());
+    if (both) { if (anyVat()) amount.append(inclVat()); }
+    else if (state.vat) amount.append(plusVat());
 
     btn.append(text, amount);
     btn.addEventListener("click", () => checkout(course.slug, opt.key, btn));
+    if (opt.key === "deposit" && state.bolt.on && state.online) {
+      // the online course's own payments, beside the seminar's deposit
+      const wrap = document.createElement("div");
+      wrap.className = "planbox";
+      wrap.append(btn, onlinePayRow(() => checkout(course.slug, "deposit", btn)));
+      $("options").append(wrap);
+      continue;
+    }
     $("options").append(btn);
   }
+}
+
+// ---- the online course, added to the same payment ----------------
+// 50% off with a Level 1 seminar (Nathan, 23 Dec 2026). The server works
+// everything out again: netlify/lib/online-bolt-on.mjs.
+const COUNTRIES = ("AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FR GA GB GD GE GH GI GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KM KN KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NZ OM PA PE PG PH PK PL PR PS PT PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS SV SY SZ TD TG TH TJ TL TM TN TO TR TT TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW").split(" ");
+let regionNames = null;
+try { regionNames = new Intl.DisplayNames([window.BB_LANG || "en"], { type: "region" }); } catch (e) { /* codes then */ }
+const regionName = (c) => { try { return c === "XK" ? "Kosovo" : (regionNames && regionNames.of(c)) || c; } catch (e) { return c; } };
+
+// Cents shown when there are any: these are amounts with VAT in them.
+function exactMoney(cents) {
+  return new Intl.NumberFormat(window.BB_LANG || "en", {
+    style: "currency", currency: state.course.currency,
+    minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2,
+  }).format(cents / 100);
+}
+const addVat = (net, percent) => net + Math.round(net * (percent || 0) / 100);
+const onlineRate = () => ((state.online.vat || []).find((v) => v.code === state.bolt.country) || {}).rate || 0;
+const boltOffered = () => !!(state.online && !state.pass && !state.free && !state.isFull && !state.finished);
+const boltReady = () => boltOffered() && state.bolt.on && !!state.bolt.country;
+const anyVat = () => !!(state.vatPercent || onlineRate());
+
+// What the card pays today for both, VAT included.
+function dueToday(option, months) {
+  const on = state.online.price_cents;
+  if (option === "full") return addVat(state.total, state.vatPercent) + addVat(on, onlineRate());
+  if (option === "deposit") {
+    return addVat(state.deposit, state.vatPercent) +
+      addVat(state.bolt.months ? Math.floor(on / state.bolt.months) : on, onlineRate());
+  }
+  const rate = planFigures(state.course, state.total, months).rate;
+  return addVat(Math.round(state.total * rate), state.vatPercent) + addVat(Math.round(on * rate), onlineRate());
+}
+// Each monthly payment for both, VAT included.
+function monthlyBoth(months) {
+  const on = state.online.price_cents;
+  const s = planFigures(state.course, state.total, months);
+  return addVat(s.each, state.vatPercent) + addVat(Math.floor((on - Math.round(on * s.rate)) / months), onlineRate());
+}
+
+function inclVat() {
+  const s = document.createElement("span");
+  s.className = "plusvat";
+  s.textContent = "incl. VAT";
+  return s;
+}
+
+function make(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function pick(id, labelText, options, value, onchange) {
+  const wrap = make("div");
+  const lab = make("label", "", labelText);
+  lab.htmlFor = id;
+  const sel = make("select");
+  sel.id = id;
+  for (const [v, t] of options) { const o = make("option", "", t); o.value = v; sel.append(o); }
+  sel.value = value;
+  sel.addEventListener("change", () => onchange(sel.value));
+  wrap.append(lab, sel);
+  return wrap;
+}
+
+function renderBolt() {
+  const box = $("bolt");
+  box.innerHTML = "";
+  box.classList.toggle("hidden", !boltOffered());
+  if (!boltOffered()) return;
+  const o = state.online, b = state.bolt;
+  box.classList.toggle("on", b.on);
+
+  const tick = make("label", "tick");
+  const input = make("input");
+  input.type = "checkbox";
+  input.id = "bolt-on";
+  input.checked = b.on;
+  input.addEventListener("change", () => { b.on = input.checked; $("msg").textContent = ""; renderBuyBox(); $("bolt-on").focus(); });
+  const text = make("span");
+  text.append(make("b", "", "Add the Level 1 online course for 50% off"));
+  const cost = make("span", "cost");
+  cost.append(make("span", "", exactMoney(o.price_cents)), make("s", "", exactMoney(o.full_cents)));
+  text.append(cost, make("span", "why", "Start learning today, arrive prepared, and go back to it after the seminar. It is a full course with its own certificate."));
+  tick.append(input, text);
+  box.append(tick);
+  if (!b.on) return;
+
+  if (!b.language) {
+    const mine = o.languages.find((l) => l.language === (window.BB_LANG || "en"));
+    b.language = (mine || o.languages[0]).language;
+  }
+  const ask = make("div", "ask");
+  if (o.languages.length > 1) {
+    ask.append(pick("bolt-language", "Online course language", o.languages.map((l) => [l.language, l.label]), b.language, (v) => { b.language = v; }));
+  }
+  const names = COUNTRIES.map((c) => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1]));
+  ask.append(pick("bolt-country", "The country you live in", [["", "Choose…"], ...names], b.country,
+    (v) => { b.country = v; $("msg").textContent = ""; renderBuyBox(); $("bolt-country").focus(); }));
+  box.append(ask);
+
+  if (!b.country) {
+    box.append(make("span", "why", "VAT on an online course depends on where you live, so we need this before you pay."));
+    return;
+  }
+  const line = (name, percent, cents, cls) => {
+    const li = make("li", cls);
+    const left = make("span");
+    left.append(make("span", "", name));
+    if (percent != null) left.append(document.createTextNode(percent ? " " : " · "), make("span", "", percent ? "+ " + percent + "% VAT" : "no VAT"));
+    li.append(left, make("span", "", exactMoney(cents)));
+    return li;
+  };
+  const sum = make("ul", "sum");
+  sum.append(
+    line("Seminar", state.vatPercent, addVat(state.total, state.vatPercent)),
+    line("Online course", onlineRate(), addVat(o.price_cents, onlineRate())),
+    line("Total", null, addVat(state.total, state.vatPercent) + addVat(o.price_cents, onlineRate()), "total"));
+  box.append(sum);
+}
+
+// Under "Pay a deposit": the online course in full today, or monthly.
+function onlinePayRow(start) {
+  const on = state.online.price_cents, ready = boltReady();
+  const row = make("div", "planrow onlinepay");
+  const each = (m) => exactMoney(ready ? addVat(Math.floor(on / m), onlineRate()) : Math.floor(on / m));
+  row.append(pick("bolt-months", "How to pay for the online course",
+    [["0", "In full today"], ...state.online.months.map((m) => [String(m), m + " monthly payments of " + each(m)])],
+    String(state.bolt.months), (v) => { state.bolt.months = parseInt(v, 10); renderBuyBox(); $("bolt-months").focus(); }));
+  const go = make("button", "go", "Continue →");
+  go.type = "button";
+  go.addEventListener("click", start);
+  row.append(go);
+  return row;
 }
 
 function planFigures(course, total, months) {
@@ -1077,6 +1268,13 @@ function planBox(course, money, total) {
     const m = parseInt(sel.value, 10);
     state.planMonths = m;
     const f = planFigures(course, total, m);
+    if (boltReady()) {
+      amount.textContent = exactMoney(dueToday("plan", m));
+      if (anyVat()) amount.append(inclVat());
+      note.textContent = "Seminar and online course together: " + Math.round(f.rate * 100) + "% today, then " + m + " monthly payments of about " +
+        exactMoney(monthlyBoth(m)) + " from the same card. 0% interest — you pay exactly the same total as paying in full.";
+      return;
+    }
     amount.textContent = money(f.first);
     if (state.vat) amount.append(plusVat());
     note.textContent = Math.round(f.rate * 100) + "% today, then " + m + " monthly payments of about " +
@@ -1518,7 +1716,13 @@ async function checkout(slug, option, btn, months) {
     (state.prereq ? $("l1answer") : $("l1email")).focus();
     return;
   }
-  const buttons = document.querySelectorAll(".opt, .planrow .go, .planrow select");
+  if (boltOffered() && state.bolt.on && !state.bolt.country) {
+    msg.className = "msg err";
+    msg.textContent = "Choose the country you live in, so we can work out the VAT on the online course.";
+    $("bolt-country").focus();
+    return;
+  }
+  const buttons = document.querySelectorAll(".opt, .planrow .go, .planrow select, .bolt input, .bolt select");
   buttons.forEach((b) => (b.disabled = true));
   const label = btn.querySelector(".label");
   const original = label.textContent;
@@ -1532,6 +1736,7 @@ async function checkout(slug, option, btn, months) {
       body: JSON.stringify(Object.assign(state.pass
         ? { slug: slug, option: option, months: months || undefined, pass: state.pass }
         : { slug: slug, option: option, months: months || undefined, code: state.code || undefined, gift: state.giftCode || undefined, gift2: state.giftCode2 || undefined },
+        boltReady() ? { online: { language: state.bolt.language, country: state.bolt.country, months: option === "deposit" && state.bolt.months || undefined } } : {},
         state.prereq ? { prereq: state.prereq.token, prereq_answer: $("l1answer").value.trim() || undefined } : {},
         window.BB_LANG ? { lang: window.BB_LANG } : {})),
     });

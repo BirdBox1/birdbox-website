@@ -13,6 +13,7 @@ import { levelIn } from "../../i18n/core.js"; // "Level" in course names, per la
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { sendConfirmation, recordInstalmentPaid, invoiceIntent } from "./stripe-webhook.mjs";
+import { BOTH, keepOnlineOnly } from "../lib/online-bolt-on.mjs";
 import { secondHost } from "./course-email-send.mjs";
 import { localise, siteLang, langName } from "../lib/email-lang.mjs";
 
@@ -375,7 +376,7 @@ async function cancelPlan(courseId) {
 
   const { data: pays, error: pErr } = await supabase
     .from("payments")
-    .select("id, registration_id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at")
+    .select("id, registration_id, sequence, amount_cents, kind, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at")
     .in("registration_id", active.map((r) => r.id));
 
   if (pErr) throw new Error("payments: " + pErr.message);
@@ -413,6 +414,7 @@ async function cancelPlan(courseId) {
       name: [r.first_name, r.last_name].filter(Boolean).join(" ").trim(),
       email: r.email,
       lang: r.site_language || null,
+      hasOnline: rows.some((p) => p.kind === BOTH),
       currency: r.currency || "EUR",
       refundCents: toRefund.reduce((n, p) => n + (p.amount_cents || 0), 0),
       cancelCents: toCancel.reduce((n, p) => n + (p.amount_cents || 0), 0),
@@ -501,7 +503,7 @@ async function cancel({ courseId, reason }, me) {
     for (const paymentId of person.refundIds) {
       const { data: pay } = await supabase
         .from("payments")
-        .select("id, amount_cents, status, charged_at, stripe_payment_intent_id, refunded_at")
+        .select("id, amount_cents, paid_cents, kind, status, charged_at, stripe_payment_intent_id, refunded_at, refunded_cents")
         .eq("id", paymentId)
         .single();
 
@@ -514,6 +516,7 @@ async function cancel({ courseId, reason }, me) {
       try {
         const refund = await stripe.refunds.create({
           payment_intent: pay.stripe_payment_intent_id,
+          ...seminarOnly(pay),
           reason: "requested_by_customer",
         });
 
@@ -564,7 +567,7 @@ async function cancel({ courseId, reason }, me) {
       : "";
     // "If it has not appeared within a week" only when money is on its
     // way back: after "nothing to refund" it made no sense (Gus, 17 Dec).
-    const money = [back, owed].filter(Boolean).join("\n\n")
+    const money = [back, owed, person.hasOnline ? ONLINE_STAYS : ""].filter(Boolean).join("\n\n")
       || "Nothing was taken from your card, so there is nothing to refund.";
 
     const sentAs = await send({
@@ -580,7 +583,7 @@ I am very sorry. We have had to cancel ${title}, which was due to run on ${when}
 ${reason ? reason + "\n\n" : `This is not a decision we wanted to make. There were not enough registrations to cover bringing a coach out to you, and running it anyway was not something we could do. That is on us rather than on you, and I know it does not make it any less annoying to read.\n\n`}WHAT HAPPENS WITH YOUR MONEY
 
 ${money}
-${person.cancelCents ? "\nAny payment still scheduled has been stopped, so nothing further will be taken from your card.\n" : ""}${(person.refundedNow || person.owedCents) ? "\nYou do not need to ask for it or chase it. If it has not appeared within a week, reply to this email and we will look into it.\n" : ""}
+${person.cancelCents && !person.hasOnline ? "\nAny payment still scheduled has been stopped, so nothing further will be taken from your card.\n" : ""}${(person.refundedNow || person.owedCents) ? "\nYou do not need to ask for it or chase it. If it has not appeared within a week, reply to this email and we will look into it.\n" : ""}
 IF YOU STILL WANT TO DO THE COURSE
 
 We would very much like you there. Reply to this email and we will find you a place on another date — and we will keep an eye out for anything running near you.
@@ -738,7 +741,7 @@ async function refundRegistration({ courseId, registrationId, reason }, me) {
   // money moved; status is only a label. Never refund what was not taken.
   const { data: pays } = await supabase
     .from("payments")
-    .select("id, sequence, amount_cents, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at")
+    .select("id, sequence, amount_cents, kind, status, charged_at, stripe_payment_intent_id, stripe_invoice_id, refunded_at")
     .eq("registration_id", reg.id);
 
   const rows = await fillMissingIntents(pays || []);
@@ -754,7 +757,7 @@ async function refundRegistration({ courseId, registrationId, reason }, me) {
     // Re-check at the moment of refunding, so two admins cannot double-refund.
     const { data: pay } = await supabase
       .from("payments")
-      .select("id, amount_cents, status, charged_at, stripe_payment_intent_id, refunded_at, refunded_cents")
+      .select("id, amount_cents, paid_cents, kind, status, charged_at, stripe_payment_intent_id, refunded_at, refunded_cents")
       .eq("id", row.id)
       .single();
     if (!pay || pay.refunded_at || pay.status === "refunded") continue;
@@ -763,6 +766,7 @@ async function refundRegistration({ courseId, registrationId, reason }, me) {
     try {
       const refund = await stripe.refunds.create({
         payment_intent: pay.stripe_payment_intent_id,
+        ...seminarOnly(pay),
         reason: "requested_by_customer",
       });
       await supabase.from("payments").update({
@@ -832,7 +836,7 @@ Your place on ${title}, due to run on ${when}, has been cancelled.
 ${reason ? reason + "\n\n" : ""}WHAT HAPPENS WITH YOUR MONEY
 
 ${moneyLine}
-${toCancel.length || planStopped ? "\nAny payment still scheduled has been stopped, so nothing further will be taken from your card.\n" : ""}
+${rows.some((p) => p.kind === BOTH) ? "\n" + ONLINE_STAYS + "\n" : toCancel.length || planStopped ? "\nAny payment still scheduled has been stopped, so nothing further will be taken from your card.\n" : ""}
 If anything here is not what you expected, just reply to this email and we will sort it out.
 
 BirdBox Coaching
@@ -1028,11 +1032,22 @@ async function reconcilePayments(b) {
 // row is only marked cancelled once Stripe has let go of it. One that
 // Stripe has already charged is recorded as paid instead, and flagged,
 // because that money will need refunding by hand.
+// In the email to somebody whose seminar is cancelled, when they added the
+// online course to that booking: what they get back is the seminar's part.
+const ONLINE_STAYS = "Your online course is separate from the seminar. It stays open in your account, and any monthly payments left on it carry on as agreed.";
+
+// A card payment that also paid for the online course added at booking:
+// give back the seminar's part only (netlify/lib/online-bolt-on.mjs).
+function seminarOnly(pay) {
+  if (pay.kind !== BOTH) return {};
+  return { amount: (pay.paid_cents ?? pay.amount_cents ?? 0) - (pay.refunded_cents || 0) };
+}
+
 async function stopScheduled(paymentIds) {
   const problems = [];
   const { data: rows, error } = await supabase
     .from("payments")
-    .select("id, sequence, stripe_invoice_id")
+    .select("id, sequence, kind, stripe_invoice_id")
     .in("id", paymentIds);
   if (error) return { problems: [`could not stop the balance — ${error.message}`] };
 
@@ -1043,10 +1058,12 @@ async function stopScheduled(paymentIds) {
       const inv = await stripe.invoices.retrieve(row.stripe_invoice_id);
       if (inv.status === "paid") {
         await recordInstalmentPaid(inv);
-        problems.push(`payment ${row.sequence} had already been taken by Stripe — refund it by hand in Stripe`);
+        problems.push(`payment ${row.sequence} had already been taken by Stripe — refund it by hand in Stripe${row.kind === BOTH ? " (only the seminar's part: it also paid for their online course)" : ""}`);
         continue;
       }
-      if (inv.status === "draft") await stripe.invoices.del(inv.id);
+      // shared with their online course, which carries on without the seminar
+      if (inv.metadata?.pays_for === BOTH) await keepOnlineOnly(inv);
+      else if (inv.status === "draft") await stripe.invoices.del(inv.id);
       else if (inv.status === "open") await stripe.invoices.voidInvoice(inv.id);
       stopped.push(row.id);
     } catch (err) {

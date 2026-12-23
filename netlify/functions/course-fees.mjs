@@ -215,8 +215,10 @@ function addCharge(row, ch) {
   row.currency = (ch.currency || "").toUpperCase();
   row.payment_intent = row.payment_intent || (typeof ch.payment_intent === "string"
     ? ch.payment_intent : ch.payment_intent && ch.payment_intent.id) || null;
-  row.gross_cents += ch.amount || 0;
-  row.fee_cents += Math.round((bt.fee || 0) / rate);
+  // a payment that also bought the online course: the seminar's share only
+  const mine = ch.amount ? 1 - Math.min(1, (Number(ch.metadata?.online_gross) || 0) / ch.amount) : 1;
+  row.gross_cents += Math.round((ch.amount || 0) * mine);
+  row.fee_cents += Math.round((bt.fee || 0) / rate * mine);
 }
 
 // Per course, counting each payment intent once. Only the payments

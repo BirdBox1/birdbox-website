@@ -36,6 +36,7 @@ import { grantOnlineCourse, learnStartLink } from "./learnworlds.mjs";
 import { addPlace } from "./invoice-admin.mjs";
 import { isOnlineInvoice, onOnlineInvoicePaid, onOnlineInvoiceOverdue } from "./online-invoice.mjs";
 import { isOnlineSale, onOnlineSaleCompleted, onlinePlanMeta, onOnlinePlanFailed } from "./online-checkout.mjs";
+import { readBoltOn, onlineShare, completeBoltOn, addOnlineLine, bothMetadata, seminarShare, isOnlineInstalment, onOnlineInstalmentFailed, BOTH } from "../lib/online-bolt-on.mjs";
 import { isGiftSale, onGiftSaleCompleted, redeemCard } from "../lib/gift-cards.mjs";
 import { bookingEarnsHoodie } from "../lib/hoodie.mjs";
 import { learnerHistory, welcomeBack } from "../lib/learner-history.mjs";
@@ -295,6 +296,22 @@ async function onCheckoutCompleted(session) {
   // A deposit is not full payment — the balance is still owed.
   const paymentStatus = option === "deposit" || option === "plan" ? "deposit_paid" : "paid_in_full";
 
+  // The online course added to the same payment (online-bolt-on.mjs).
+  // Everything about the seminar below uses seminarPaid, never
+  // full.amount_total, which would count the online course as seminar money.
+  const bolt = readBoltOn(meta);
+  const boltShare = bolt ? await onlineShare(full) : null;
+  const seminarPaid = full.amount_total - (boltShare ? boltShare.gross : 0);
+  const addOnline = async (registrationId) => {
+    if (!bolt) return;
+    const pi = full.payment_intent;
+    await completeBoltOn({
+      full, bolt, share: boltShare, registrationId, firstName, lastName, alert,
+      email: details.email, lang: meta.site_language,
+      paymentMethod: pi && typeof pi === "object" ? pi.payment_method : null,
+    });
+  };
+
   // Cheaper than relying on the constraint, and it keeps the log
   // honest: a redelivered event stops here rather than looking like a
   // failure further down.
@@ -305,6 +322,8 @@ async function onCheckoutCompleted(session) {
       .eq("stripe_session_id", full.id)
       .maybeSingle();
     if (already) {
+      // safe to repeat: finishes the online course if the first try stopped short
+      await addOnline(already.id);
       console.log("Session already handled, nothing to do", { session: full.id });
       return;
     }
@@ -324,7 +343,7 @@ async function onCheckoutCompleted(session) {
       waiver_signed_at: signedAt,
       waiver_version: accepted ? meta.waiver_version : null,
       payment_status: paymentStatus,
-      amount_paid_cents: full.amount_total,
+      amount_paid_cents: seminarPaid,
       currency: (full.currency || "eur").toUpperCase(),
       stripe_customer_id: full.customer,
       stripe_session_id: full.id,
@@ -390,11 +409,12 @@ async function onCheckoutCompleted(session) {
   await addPayment({
     registration_id: registration.id,
     sequence: 1,
-    amount_cents: full.amount_total,
+    amount_cents: seminarPaid,
     due_date: today(),
     charged_at: new Date().toISOString(),
     status: "paid",
-    paid_cents: full.amount_total,
+    paid_cents: seminarPaid,
+    ...(bolt ? { kind: BOTH } : {}),
     stripe_payment_intent_id: intentId,
   });
 
@@ -478,6 +498,8 @@ async function onCheckoutCompleted(session) {
     language: onlineLanguage,
   });
 
+  await addOnline(registration.id);
+
   // ---- the confirmation email ----------------------------------
   // Never allowed to break the webhook: the seat is already booked
   // and the money is taken, so a failed send is logged and flagged,
@@ -495,7 +517,7 @@ async function onCheckoutCompleted(session) {
 
   // ---- monthly payments -----------------------------------------
   if (option === "plan") {
-    await schedulePlan({ full, meta, registrationId: registration.id, intent, intentId, firstName, lastName, email: details.email });
+    await schedulePlan({ full, meta, registrationId: registration.id, intent, intentId, firstName, lastName, email: details.email, bolt });
     return;
   }
 
@@ -740,7 +762,8 @@ export async function recordInstalmentPaid(invoice) {
   if (!row) return { recorded: false, reason: "no payment row" };
   if (row.paid_cents != null) return { recorded: false, reason: "already recorded" };
 
-  const amount = invoice.amount_paid ?? invoice.total ?? 0;
+  // the seminar's share, when the online course is on the same plan
+  const amount = seminarShare(invoice);
   const paidAt = invoice.status_transitions?.paid_at
     ? new Date(invoice.status_transitions.paid_at * 1000).toISOString()
     : new Date().toISOString();
@@ -861,7 +884,7 @@ async function clearOverdue(filter) {
 // its date, from the card saved at checkout — the same way a deposit
 // booking's balance is taken. Each one is a row in payments; the
 // registration becomes paid_in_full when none are left unpaid.
-async function schedulePlan({ full, meta, registrationId, intent, intentId, firstName, lastName, email }) {
+async function schedulePlan({ full, meta, registrationId, intent, intentId, firstName, lastName, email, bolt }) {
   const parts = String(meta.plan_parts || "").split("|").filter(Boolean).map((p) => {
     const [n, cents, due] = p.split(":");
     return { n: Number(n), cents: Number(cents), due };
@@ -882,6 +905,8 @@ async function schedulePlan({ full, meta, registrationId, intent, intentId, firs
   const problems = [];
   for (const part of parts) {
     const sequence = part.n + 1;
+    // the online course on the same plan: one invoice, two lines, two VAT rates
+    const online = bolt && bolt.mode === "together" ? bolt.parts.find((p) => p.n === part.n) : null;
     try {
       const invoice = await stripe.invoices.create({
         customer: full.customer,
@@ -890,7 +915,7 @@ async function schedulePlan({ full, meta, registrationId, intent, intentId, firs
         auto_advance: true,
         automatically_finalizes_at: dueStamp(part.due),
         currency: full.currency,
-        default_tax_rates: meta.vat_rate_id ? [meta.vat_rate_id] : [],
+        default_tax_rates: meta.vat_rate_id && !online ? [meta.vat_rate_id] : [],
         description: `Payment ${part.n + 1} of ${parts.length + 1} — ${meta.course_slug}`,
         metadata: {
           registration_id: registrationId,
@@ -898,6 +923,7 @@ async function schedulePlan({ full, meta, registrationId, intent, intentId, firs
           course_slug: meta.course_slug,
           sequence: String(sequence),
           kind: "reg_instalment",
+          ...(online ? bothMetadata(bolt, online) : {}),
         },
       });
       await stripe.invoiceItems.create({
@@ -906,7 +932,9 @@ async function schedulePlan({ full, meta, registrationId, intent, intentId, firs
         amount: part.cents,
         currency: full.currency,
         description: `Monthly payment ${part.n} of ${parts.length} — ${meta.course_slug}`,
+        ...(online ? { tax_rates: meta.vat_rate_id ? [meta.vat_rate_id] : [], metadata: { part: "seminar" } } : {}),
       });
+      if (online) await addOnlineLine({ invoice, customer: full.customer, currency: full.currency, bolt, part: online, of: parts.length + 1 });
       await addPayment({
         registration_id: registrationId,
         sequence,
@@ -914,6 +942,7 @@ async function schedulePlan({ full, meta, registrationId, intent, intentId, firs
         due_date: part.due,
         status: "pending",
         stripe_invoice_id: invoice.id,
+        ...(online ? { kind: BOTH } : {}),
       });
     } catch (err) {
       console.error("Could not schedule monthly payment", registrationId, part.n, err);
@@ -1637,6 +1666,10 @@ async function onInvoiceFailed(invoice) {
     await onOnlinePlanFailed(invoice);
     return;
   }
+  if (isOnlineInstalment(invoice)) {
+    await onOnlineInstalmentFailed(invoice, alert, false);
+    return;
+  }
   if (invoice.metadata?.kind === "plan_instalment") {
     await onPlanInstalmentFailed(invoice);
     return;
@@ -1663,6 +1696,10 @@ async function onInvoiceFailed(invoice) {
 // ---------------------------------------------------------------
 async function onInvoiceGivenUp(invoice) {
   if (isMentorshipCall(invoice)) return;
+  if (isOnlineInstalment(invoice)) {
+    await onOnlineInstalmentFailed(invoice, alert, true);
+    return;
+  }
   if (isOnlineInvoice(invoice)) {
     await onOnlineInvoiceOverdue(invoice);
     return;
