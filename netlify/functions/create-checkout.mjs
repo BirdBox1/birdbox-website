@@ -12,6 +12,9 @@
 // and attach that fixed Stripe tax rate to the line item. We do NOT
 // use automatic_tax, which would tax the buyer's country instead, and
 // which cannot be combined with tax_rates anyway.
+// The Level 1 online course can be added to the same payment at 50%
+// (body.online = { language, country, months }). It is its own line with
+// its own VAT, for the BUYER's country: see netlify/lib/online-bolt-on.mjs.
 // Courses in countries with no vat_rates row are charged no tax, nor
 // are courses in a country flagged seminars_exempt (Ireland).
 //
@@ -36,6 +39,7 @@ import { createClient } from "@supabase/supabase-js";
 import { priceWithDiscount, priceWithPass } from "./validate-discount.mjs";
 import { withLocalPrice } from "../lib/local-price.mjs";
 import { needsLevel1, readPrereqToken } from "../lib/prereq.mjs";
+import { quoteBoltOn, boltOnLineItem, boltOnSubmit, boltOnTerms } from "../lib/online-bolt-on.mjs";
 
 // Bump this whenever the wording at /agreements/ changes.
 const WAIVER_VERSION = "2026-12-v1";
@@ -481,10 +485,12 @@ const __watched = async (req) => {
     // payments, the last one taking any rounding.
     let planParts = [];
     let planFirst = 0;
+    let planRate = 0;
     if (option === "plan") {
       if (course.type === "workshop") return json({ error: "Monthly payments are not available on workshops" }, 409);
       const daysToGo = (new Date(course.starts_at) - Date.now()) / 86400000;
       const rate = daysToGo < PLAN_LATE_DAYS ? PLAN_FIRST_RATE_LATE : PLAN_FIRST_RATE;
+      planRate = rate;
       planFirst = Math.round(full * rate);
       const rest = full - planFirst;
       const each = Math.floor(rest / months);
@@ -511,6 +517,18 @@ const __watched = async (req) => {
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       balanceDueAt = (due > tomorrow ? due : tomorrow).toISOString();
+    }
+
+    // ---- the online course, added to the same payment ----------
+    // Not with a BirdBox Learn pass: they already have it.
+    let bolt = null;
+    if (body.online && !locked) {
+      const today = new Date().toISOString().slice(0, 10);
+      bolt = await quoteBoltOn({
+        course, asked: body.online, option, months, rate: planRate,
+        dates: planParts.map((p) => p.due), addMonths, today,
+      });
+      if (bolt.error) return json({ error: bolt.error }, 400);
     }
 
     const currency = course.currency.toLowerCase();
@@ -656,14 +674,15 @@ const __watched = async (req) => {
       },
       custom_text: {
         terms_of_service_acceptance: {
-          message: es ? es.terms :
-            "I have read and agree to the BirdBox Coaching terms of sale and the assumption of risk and waiver of liability.",
+          message: (es ? es.terms :
+            "I have read and agree to the BirdBox Coaching terms of sale and the assumption of risk and waiver of liability.") +
+            (bolt ? " " + boltOnTerms(lang) : ""),
         },
       },
 
       custom_fields: customFields,
 
-      line_items: [lineItem],
+      line_items: bolt ? [lineItem, boltOnLineItem(bolt, currency, lang)] : [lineItem],
 
       payment_intent_data: {
         description: `${course.brand.toUpperCase()} — ${course.title}`,
@@ -720,6 +739,9 @@ const __watched = async (req) => {
         locked_first: locked ? locked.first : "",
         locked_last: locked ? locked.last : "",
         locked_email: locked ? locked.email : "",
+
+        // the online course added to this booking, if any
+        ...(bolt ? bolt.metadata : {}),
       },
 
       success_url: `${origin}${langPath}/registration-complete/?session_id={CHECKOUT_SESSION_ID}`,
@@ -781,6 +803,16 @@ const __watched = async (req) => {
       session.custom_text.submit = es ? { message: es.depositSubmit(money(deposit), plusVat, money(balance), BALANCE_DAYS_BEFORE) } : {
         message: `You are paying a deposit of ${money(deposit)}${plusVat}. The remaining ${money(balance)}${plusVat} will be charged to this card ${BALANCE_DAYS_BEFORE} days before the course starts.`,
       };
+    }
+
+    if (bolt) {
+      session.payment_intent_data.metadata = bolt.intentMetadata;
+      // cents shown when there are any: these are smaller amounts
+      const exact = (cents) => new Intl.NumberFormat("en", {
+        style: "currency", currency: course.currency, minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2,
+      }).format(cents / 100);
+      const about = boltOnSubmit(bolt, exact, lang);
+      session.custom_text.submit = { message: [session.custom_text.submit?.message, about].filter(Boolean).join("\n\n").slice(0, 1200) };
     }
 
     const created = await stripe.checkout.sessions.create(session);

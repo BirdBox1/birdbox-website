@@ -53,6 +53,7 @@ const ACCOUNTS = [
 const SEMINAR_KINDS = new Set(["plan_deposit", "plan_deposit_invoice", "plan_instalment", "group_invoice",
   "reg_instalment", "balance_invoice", "retro_invoice", "instalment", "deposit", "seminar"]);
 const ONLINE_PLAN_KIND = "online_course_sale";
+const ONLINE_INSTALMENT = "online_instalment"; // lib/online-bolt-on.mjs
 const KINDS = ["seminars", "online", "programming", "gift_cards", "other"];
 
 const __watched = async (req) => {
@@ -202,14 +203,14 @@ async function accountMonth(a, from, to) {
   const items = [];
   for (const c of ok) {
     const bt = c.balance_transaction;
-    items.push({
+    items.push(...withOnlineApart({
       ...sortOf.get(c.id), account: a.name, at: c.created,
       cents: c.amount, currency: c.currency.toUpperCase(),
       eur: await settledEur(bt, c.amount, c.currency, c.created),
       fee_eur: bt && typeof bt === "object" && bt.fee
         ? (bt.currency === "eur" ? bt.fee : await dayRateEur(bt.fee, bt.currency, c.created)) || 0
         : 0,
-    });
+    }));
   }
   // invoices marked paid in Stripe because the money came by bank transfer
   for (const { inv, at, cents } of bankPaid) {
@@ -223,7 +224,8 @@ async function accountMonth(a, from, to) {
   }
   for (const r of okRefunds) {
     const c = typeof r.charge === "object" ? r.charge : null;
-    const sorted = (c && sortOf.get(c.id)) || { kind: "other", label: "" };
+    // a refund of a shared payment is the seminar's part (course-admin.mjs)
+    const { online_cents, online_label, ...sorted } = (c && sortOf.get(c.id)) || { kind: "other", label: "" };
     const eur = await settledEur(r.balance_transaction, r.amount, r.currency, r.created);
     items.push({
       ...sorted, label: "Refund: " + (sorted.label || "payment"), refund: true, account: a.name, at: r.created,
@@ -241,6 +243,21 @@ async function accountMonth(a, from, to) {
 
   return { items, payouts: outs };
 }
+
+// A seminar payment that also paid for the online course added at booking
+// (lib/online-bolt-on.mjs) is shown as two: the seminar's part and the
+// online course's, each with its share of the fee.
+function withOnlineApart({ online_cents, online_label, ...p }) {
+  if (!online_cents || online_cents >= p.cents) return [p];
+  const part = online_cents / p.cents;
+  const eur = p.eur === null ? null : Math.round(p.eur * part);
+  const fee = Math.round((p.fee_eur || 0) * part);
+  return [
+    { ...p, cents: p.cents - online_cents, eur: eur === null ? null : p.eur - eur, fee_eur: (p.fee_eur || 0) - fee },
+    { ...p, kind: "online", courseId: null, label: online_label || "Online course", cents: online_cents, eur, fee_eur: fee },
+  ];
+}
+const onlinePart = (md) => (Number(md.online_gross) > 0 ? { online_cents: Number(md.online_gross), online_label: md.online_label } : {});
 
 // The euro Stripe actually booked for a payment. An account that settles
 // in another currency is converted at that day's ECB rate, so the figure
@@ -343,7 +360,7 @@ function sortByCharge(c) {
   const md = c.metadata || {};
   const d = (c.description || "").trim();
   if (md.kind === "gift_card" || md.gift_card_id) return { kind: "gift_cards", label: "Gift card" };
-  if (md.course_id || SEMINAR_KINDS.has(md.kind)) return { kind: "seminars", courseId: md.course_id || null, label: d.replace(/^(TGC|TCC|TEC|TWC) — /, "") || null };
+  if (md.course_id || SEMINAR_KINDS.has(md.kind)) return { kind: "seminars", courseId: md.course_id || null, label: d.replace(/^(TGC|TCC|TEC|TWC) — /, "") || null, ...onlinePart(md) };
   if (/online/i.test(d)) return { kind: "online", label: d.split(" — ")[0] };
   if (/^(TGC|TCC|TEC|TWC) — /.test(d)) return { kind: "seminars", label: d.replace(/^(TGC|TCC|TEC|TWC) — /, "") };
   if (/^Subscription (creation|update)$/i.test(d)) return { kind: "programming", label: "Programming" };
@@ -357,7 +374,9 @@ function sortByInvoice(inv) {
   const line = inv.lines?.data?.[0] || {};
   const d = (line.description || inv.description || "").trim();
   if (md.kind === "gift_card") return { kind: "gift_cards", label: "Gift card" };
-  if (md.kind === "online_course_sale" || md.kind === "online_course_invoice" || md.kind === "online" || /online/i.test(d)) {
+  // the seminar and the online course on one monthly payment
+  if (md.online_gross) return { kind: "seminars", courseId: md.course_id || null, label: inv.description || null, ...onlinePart(md) };
+  if (md.kind === ONLINE_INSTALMENT || md.kind === "online_course_sale" || md.kind === "online_course_invoice" || md.kind === "online" || /online/i.test(d)) {
     return { kind: "online", label: md.label || d.split(" — ").slice(-1)[0] };
   }
   if (md.course_id || md.registration_id || md.plan_id || SEMINAR_KINDS.has(md.kind)) {
@@ -378,7 +397,7 @@ async function soldThisMonth(fromIso, toIso, perCourse) {
     db.from("registrations")
       .select("id, course_id, status, currency, amount_paid_cents, courses!registrations_course_id_fkey ( title )")
       .gte("created_at", fromIso).lt("created_at", toIso).neq("status", "cancelled"),
-    db.from("online_sales").select("id, option, months, amount_paid_cents, deposit_cents, currency")
+    db.from("online_sales").select("id, option, months, amount_paid_cents, tax_cents, price_cents, deposit_cents, currency")
       .gte("created_at", fromIso).lt("created_at", toIso),
     db.from("online_invoices").select("id, total_cents, currency")
       .eq("status", "paid").gte("paid_at", fromIso).lt("paid_at", toIso),
@@ -406,7 +425,10 @@ async function soldThisMonth(fromIso, toIso, perCourse) {
 
   // an online course: every monthly payment of a plan, or the one payment
   for (const s of onl || []) {
-    const full = s.option === "plan" ? (s.amount_paid_cents || 0) * (s.months || 1) : (s.amount_paid_cents || 0);
+    // on one plan with a seminar the payments are not all the same size:
+    // the whole price, with VAT at the rate the first payment carried
+    const net = (s.amount_paid_cents || 0) - (s.tax_cents || 0);
+    const full = s.option === "with_seminar" && net > 0 ? Math.round((s.price_cents || 0) * s.amount_paid_cents / net) : s.option === "plan" ? (s.amount_paid_cents || 0) * (s.months || 1) : (s.amount_paid_cents || 0);
     add(value.online, s.currency, full + (s.deposit_cents || 0));
   }
   for (const i of invs || []) add(value.online, i.currency, i.total_cents);
@@ -448,6 +470,14 @@ async function outlook(accounts) {
       // seminar instalments Stripe is set to take on their date
       for (const inv of drafts) {
         const md = inv.metadata || {};
+        const at = inv.automatically_finalizes_at || null;
+        if (md.kind === ONLINE_INSTALMENT) { rows.push({ at, cents: inv.amount_due, currency: inv.currency, kind: "online" }); continue; }
+        if (md.online_gross) {
+          const online = Number(md.online_gross);
+          rows.push({ at, cents: inv.amount_due - online, currency: inv.currency, kind: "seminars" },
+            { at, cents: online, currency: inv.currency, kind: "online" });
+          continue;
+        }
         if (!(md.registration_id || md.course_id || SEMINAR_KINDS.has(md.kind))) continue;
         rows.push({ at: inv.automatically_finalizes_at || null, cents: inv.amount_due, currency: inv.currency, kind: "seminars" });
       }

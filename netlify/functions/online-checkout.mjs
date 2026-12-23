@@ -202,7 +202,7 @@ const __watched = async (req, context) => {
 // what the page shows
 // ---------------------------------------------------------------
 
-async function loadOffer(brand, level) {
+export async function loadOffer(brand, level) {
   const { data: priceRows, error: pErr } = await supabase
     .from("course_prices")
     .select("brand, type, level, currency, price_cents")
@@ -302,7 +302,7 @@ async function viesCheck(prefix, number) {
   }
 }
 
-async function vatList() {
+export async function vatList() {
   const { data } = await supabase
     .from("vat_rates")
     .select("code, rate, stripe_tax_rate_id");
