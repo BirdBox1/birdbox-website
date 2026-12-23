@@ -4526,6 +4526,7 @@ async function openCourse(course) {
   await loadWelcomes(course.id);
   await loadAdhoc(course.id);
   await loadPrecourse(course.id);
+  await loadParentConsents(course.id);
   showPrecourseBar(course);
   showCertBar(course);
   await loadFeedbackState(course);
@@ -4625,6 +4626,7 @@ async function openCourse(course) {
       addPill("payment overdue — no entry", "bad");
     }
     if (!r.waiver_signed_at) addPill("no waiver", "warn");
+    if (parentByReg[r.id]) addPill("parent consent ✓", "on");
     // The Level 1 check for TGC Level 2 (Nathan, 20 Nov 2026)
     if (r.prereq_answer && /^Level 1 to check/.test(r.prereq_answer)) {
       addPill("Level 1 to check", "warn");
@@ -10884,6 +10886,71 @@ function wireCertificates() {
 // Which participants have already had one. Read from course_emails,
 // which is also what the sending function writes to, so the pill can
 // never disagree with what actually went out.
+/* ---------- parent or guardian consent (under 18) ---------- */
+let parentByReg = {};
+async function loadParentConsents(courseId) {
+  parentByReg = {};
+  const { data, error } = await db.from("parent_consents")
+    .select("id, registration_id, child_name, child_dob, parent_name, relationship, parent_email, parent_phone, emergency_name, emergency_phone, health_notes, media_consent, signature_png, signed_at, version")
+    .eq("course_id", courseId).order("signed_at", { ascending: true });
+  if (error) { console.error("Could not load parent consents:", error.message); return; }
+  for (const row of data || []) if (row.registration_id) parentByReg[row.registration_id] = row; // newest wins
+}
+
+function openParentConsent(reg) {
+  const pc = parentByReg[reg.id];
+  const link = location.origin + "/parent-consent/?r=" + reg.id;
+  const wrap = document.createElement("div");
+  wrap.className = "overlay";
+  const box = document.createElement("div");
+  box.className = "dialog";
+  const h = document.createElement("h3");
+  h.textContent = "Parent or guardian consent";
+  box.append(h);
+  const p = (text, strong) => {
+    const el = document.createElement("p");
+    if (strong) { const b = document.createElement("strong"); b.textContent = strong + " "; el.append(b); }
+    el.append(text); box.append(el); return el;
+  };
+  if (pc) {
+    const day = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    p(`${pc.parent_name} (${pc.relationship}) signed for ${pc.child_name} on ${day(pc.signed_at)}.`);
+    p(`${day(pc.child_dob)}`, "Date of birth:");
+    p([pc.parent_email, pc.parent_phone].join(" · "), "Parent:");
+    if (pc.emergency_name || pc.emergency_phone) p([pc.emergency_name, pc.emergency_phone].filter(Boolean).join(" · "), "Other emergency contact:");
+    p(pc.health_notes || "Nothing given", "Health:");
+    p(pc.media_consent ? "Yes" : "No, do not photograph or film", "Photos and video:");
+    const img = document.createElement("img");
+    img.src = pc.signature_png; img.alt = "Signature";
+    img.style.cssText = "width:100%;border:1px solid #e0ddd7;border-radius:4px;background:#fff;margin:0 0 0.8rem";
+    box.append(img);
+    p(`Version ${pc.version}`).style.cssText = "font-size:0.8rem;color:#6c7178";
+  } else {
+    p(`Send this link to ${reg.first_name}'s parent or guardian. They fill it in and sign on their phone or computer, and it appears here.`);
+    const code = document.createElement("p");
+    code.textContent = link;
+    code.style.cssText = "word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:0.8rem;background:#f4f3f0;padding:0.5rem;border-radius:4px";
+    box.append(code);
+  }
+  const row = document.createElement("div");
+  row.className = "row";
+  const copy = document.createElement("button");
+  copy.type = "button"; copy.className = "btn ghost";
+  copy.textContent = pc ? "Copy link to sign again" : "Copy link";
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(link); copy.textContent = "Link copied"; }
+    catch (e) { window.prompt("Copy this link:", link); }
+  };
+  const close = document.createElement("button");
+  close.type = "button"; close.className = "btn"; close.textContent = "Close";
+  close.onclick = () => wrap.remove();
+  row.append(copy, close);
+  box.append(row);
+  wrap.append(box);
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+  document.body.append(wrap);
+}
+
 let welcomeByReg = {};
 
 // How many extra emails each participant has had. Shown on their row,
@@ -11106,6 +11173,11 @@ function buildActions(box, course, reg, status) {
     add(signed ? "Agreement" : "Sign agreement",
         signed ? "ghost small" : "small",
         () => openSignature(reg));
+
+    // Under 18: the parent or guardian signs at /parent-consent/ (Nathan,
+    // 23 Dec 2026). Shown on every booking because we do not ask ages.
+    const pc = parentByReg[reg.id];
+    add(pc ? "Parent consent ✓" : "Parent consent", "ghost small", () => openParentConsent(reg));
   }
 
   if (!isAdmin()) return;
