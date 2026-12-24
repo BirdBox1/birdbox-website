@@ -216,11 +216,14 @@ const __watched = async () => {
     }
   });
 
+  // Dated cards go out at 07:00 UTC (gift-card-send). send_on is a plain
+  // date, so stepping back 7.5 hours means a card only counts as late once
+  // that day's send has had its chance, not from midnight.
   await run("Gift cards", async (fail) => {
     const { data } = await db.from("gift_cards")
       .select("code, recipient_name, recipient_email, send_on, kind")
       .is("sent_at", null).not("recipient_email", "is", null)
-      .lte("send_on", ago(HOUR)).gte("send_on", ago(14 * 24 * HOUR));
+      .lte("send_on", ago(7.5 * HOUR)).gte("send_on", ago(14 * 24 * HOUR));
     for (const g of data || []) fail(`Gift card ${g.code} for ${g.recipient_name || g.recipient_email} was due on ${String(g.send_on).slice(0, 10)} and has not been sent`);
   });
 
