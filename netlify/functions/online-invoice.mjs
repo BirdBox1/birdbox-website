@@ -46,6 +46,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
+import { trialLines } from "../lib/trial-offer.mjs";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
 
 const supabase = createClient(
@@ -639,10 +640,12 @@ async function enrolAndEmail(row, invoiceNumber) {
 // Our own short note, so they know what to look for. The academy's
 // emails can land in spam; this one comes from an address they have
 // just been invoiced from.
-async function sendWelcome(row, isNewAccount, onSite) {
+// exported for the local email checks
+export async function sendWelcome(row, isNewAccount, onSite) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
 
+  const trial = await trialLines(row.email);
   const lines = [
     `Hi ${row.first_name},`,
     "",
@@ -660,6 +663,7 @@ async function sendWelcome(row, isNewAccount, onSite) {
       "",
       "No code is needed. Any problems getting in, just reply to this email.",
       "",
+      ...trial,
       "BirdBox Coaching",
     );
   } else if (isNewAccount) {
@@ -681,6 +685,7 @@ async function sendWelcome(row, isNewAccount, onSite) {
     "",
     "No code is needed. Any problems getting in, just reply to this email.",
     "",
+    ...trial,
     "BirdBox Coaching",
   );
 
