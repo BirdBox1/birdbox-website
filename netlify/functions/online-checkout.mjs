@@ -66,6 +66,7 @@
 import { watch } from "../lib/watch.mjs"; // first: see lib/watch.mjs
 import { LANGUAGES } from "../../i18n/core.js"; // the website's translated languages
 import { localise } from "../lib/email-lang.mjs";
+import { trialLines } from "../lib/trial-offer.mjs";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { enrolById, isOnSite, LEARN_URL, learnStartLink } from "./learnworlds.mjs";
@@ -1040,10 +1041,12 @@ export async function onOnlinePlanFailed(invoice) {
 // helpers
 // ---------------------------------------------------------------
 
-async function sendWelcome({ email, first, label, isNew, onSite, lang }) {
+// offerTrial: false when their booking confirmation already offers it.
+async function sendWelcome({ email, first, label, isNew, onSite, lang, offerTrial = true }) {
   const key = process.env.RESEND_API_KEY;
   if (!key || !email) return false;
 
+  const trial = offerTrial ? await trialLines(email) : [];
   const lines = [
     `Hi ${first || "there"},`,
     "",
@@ -1061,6 +1064,7 @@ async function sendWelcome({ email, first, label, isNew, onSite, lang }) {
       "",
       "Any problems getting in, just reply to this email.",
       "",
+      ...trial,
       "BirdBox Coaching",
     );
   } else if (isNew) {
@@ -1082,6 +1086,7 @@ async function sendWelcome({ email, first, label, isNew, onSite, lang }) {
     "",
     "Any problems getting in, just reply to this email.",
     "",
+    ...trial,
     "BirdBox Coaching",
   );
 

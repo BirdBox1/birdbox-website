@@ -270,7 +270,7 @@ export async function completeBoltOn({ full, bolt, share, registrationId, email,
         await alert("Online course SOLD with a seminar but NOT enrolled",
           `${who} added ${bolt.label} to their seminar booking and has paid, but opening the course failed:\n\n${result.error}\n\nAdd them to it by hand.`);
       } else {
-        const sent = await sendWelcome({ email, first: firstName, label: bolt.label, isNew: !!result.userWasCreated, onSite: !!result.onSite, lang });
+        const sent = await sendWelcome({ email, first: firstName, label: bolt.label, isNew: !!result.userWasCreated, onSite: !!result.onSite, lang, offerTrial: false });
         if (sent) await db.from("online_sales").update({ welcome_sent_at: new Date().toISOString() }).eq("id", row.id);
         const money = `${(share.gross / 100).toFixed(2)} ${String(full.currency || "").toUpperCase()}`;
         await alert("Online course sold with a seminar",
